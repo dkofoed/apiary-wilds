@@ -19,10 +19,6 @@ const aerial=(()=>{
   for(let u=0;u<2;u++)for(let v=0;v<2;v++){
    const cell=wilds.farTile(q.i*2+u,q.j*2+v)
    for(const p of cell.plants)if(p.size>=3)list.push({...p,ground:wilds.land(p.x,p.z)})
-   for(const site of cell.sites){
-    const a=Math.atan2(-site.x,-site.z)
-    list.push({x:site.x+2.17*cos(a)-4.3*sin(a),z:site.z-2.17*sin(a)-4.3*cos(a),size:4.8,pic:'lodge',ground:wilds.land(site.x,site.z)})
-   }
   }
   return list
  }
@@ -81,7 +77,7 @@ const aerial=(()=>{
      for(let m=col-stepW;m<end;m++){
       const a=(col-m)/stepW,b=1-a
       const u=floor(prevU*a+tx*b),v=floor(prevV*a+tz*b)
-      const grain=grass[((v&2047)<<11)+(u&2047)]
+      const grain=grass[((v&2047)<<11)+(u&2047)]??0x7200
       const salt=Math.imul(u,73856093)^Math.imul(v,19349663)
       const fleck=(Math.imul(salt^(salt>>>13),2246822519)>>>28)-7.5
       const water=B>R+58
@@ -102,13 +98,6 @@ const aerial=(()=>{
   const c=crowns[name]=document.createElement('canvas'),g=c.getContext('2d')
   c.width=c.height=186;g.translate(93,93)
   const pine=name==='fir',pink=name==='cherry',r=rng(pine?200:pink?502:861)
-  if(name==='lodge'){
-   g.fillStyle='#653723';g.fillRect(-76,-49,152,101)
-   g.fillStyle='#b85831';g.fillRect(-76,-49,152,49)
-   g.fillStyle='#d99763';g.fillRect(-77,-1,154,3)
-   g.fillStyle='#46352b';g.fillRect(45,-35,14,15)
-   return c
-  }
   const palette=pine?['#183a2b','#13442c','#275433','#366636','#629449','#9eaf56']:
    pink?['#55313d','#965361','#b9697e','#e28a91','#ffc6b7','#fff1d8']:['#1f3821','#3e521e','#61702a','#919634','#b5bb52','#dfd46b']
   for(let i=0;i<135;i++){

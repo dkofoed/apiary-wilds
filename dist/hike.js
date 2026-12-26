@@ -19,13 +19,13 @@ const hike=(()=>{
    if(q.bed||wilds.land(q.x,q.z)<.04)continue
    const h=q.size
    if(q.pic==='rocks')add(q,max(.35,.77*h),h,'Rock')
-   if(q.pic==='lodge')add(q,3,h,'Cabin')
+   if(q.pic==='lodge')add(q,3.25,h,'Cabin')
    if(['cherry','fir','oak'].includes(q.pic))add(q,max(.37,h*(q.pic==='fir'?.076:.084)),h,'Tree')
   }
   for(const q of home)add(q,.43,1.52,'Hive')
   for(const q of wilds.plots){
-   const plan=hardware.plan(q.owner)
-   add(q,.43*plan[5],(plan[8]+59.8+(q.boxes-2)*17+plan[7])*plan[6]*.013,'Hive')
+   const dim=hardware.dimensions(q)
+   add(q,.49*dim.width,dim.height,'Hive')
   }
  }
  function blocked(x,z,pad=.29,flight=0){

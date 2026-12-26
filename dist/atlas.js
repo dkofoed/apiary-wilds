@@ -14,17 +14,17 @@ const wilds=(()=>{
  ]
  const nearby=named.map(([name,x,z,keeper,count],i)=>({name,x,z,keeper,count,kind:'yard',id:'local'+i}))
  const height=new Float32Array(512*512),pigment=new Uint32Array(512*512)
- const cells=new Map()
+ const cells=new Map(),districts=new Map()
  let seed=0,startScene=3,phase=0,centerX=Infinity,centerZ=Infinity
  let yards=[],patches=[],critters=[],trees=[],near=[],plots=[]
  function random(a,b,k){return stream(seed^imul(1079449,k),a,b)}
  function initialize(s,scene){
   seed=s;startScene=scene;phase=(s%2003)*.013
-  cells.clear();centerX=centerZ=Infinity
+  cells.clear();districts.clear();centerX=centerZ=Infinity
  }
  // A level clearing, then hills and lake basins. The four nearest
  // neighbours have their own raised clearings.
- function land(x,z){
+ function natural(x,z){
   const r=x*x+z*z
   if(r<=55)return 1.62
   const lake=max(0,1-((x+11)**2*.00345+(z+24)**2*.0052))
@@ -43,6 +43,76 @@ const wilds=(()=>{
   // Keep an apron of dry ground under the far side of Cedar Hollow.
   if(r>=6400&&r<9600){const d=(x+54)**2+(z+61)**2;if(d<225)level=max(level,2.15-.016*d)}
   return level
+ }
+ // Derive siting from the original terrain so existing seasons retain their
+ // yard IDs, names and positions. A level bench is then blended into the hill.
+ function settlement(i,j,rand){
+   const x=i*16,z=j*16
+   let X=x+5,Z=z+6
+   for(let k=0;k<8&&(natural(X,Z)<.85||natural(X+3,Z-4)<.5);k++){X=x+rand()*23-7;Z=z+rand()*23-7}
+   if(natural(X,Z)>.6&&natural(X+3,Z)>.14&&natural(X-3,Z)>.14&&natural(X,Z+3)>.14&&natural(X,Z-3)>.14){
+    return {name:starts[floor(rand()*starts.length)]+' '+ends[floor(rand()*ends.length)],x:X,z:Z,id:'yard'+i+','+j,kind:'yard',
+      keeper:hosts[floor(rand()*hosts.length)],count:2+floor(rand()*4)}
+   }
+  }
+
+ function district(i,j){
+  if(!i&&!j)return
+  const k=i+','+j
+  if(!districts.has(k)){
+   if(districts.size>256)districts.delete(districts.keys().next().value)
+   const a=settlement(i,j,random(i,j,32))
+   if(a)a.level=natural(a.x,a.z)
+   districts.set(k,a)
+  }
+  return districts.get(k)
+ }
+ function closestSite(x,z){
+  if(abs(x)<72&&abs(z)<78){
+   for(const a of nearby)if(abs(x-a.x)<15&&abs(z-a.z)<15)return a
+  }
+  const i=Math.round(x/96),j=Math.round(z/96)
+  if(abs(x-i*96-4)<27&&abs(z-j*96-4)<27)return district(i*6,j*6)
+ }
+ function land(x,z){
+  const a=closestSite(x,z)
+  if(!a)return natural(x,z)
+  const d=(x-a.x)**2+(z-a.z)**2
+  if(d>=196)return natural(x,z)
+  const level=a.level??natural(a.x,a.z)
+  if(d<=72.25)return level
+  const t=(Math.sqrt(d)-8.5)/5.5
+  return level+(natural(x,z)-level)*t*t*(3-2*t)
+ }
+ function clearing(x,z){
+  const a=closestSite(x,z)
+  return a&&(a.x-x)**2+(a.z-z)**2<8.55**2
+ }
+ function layout(a){
+  const bearing=Math.atan2(-a.x,-a.z),s=sin(bearing),c=cos(bearing)
+  const local=(right,front)=>({x:a.x+right*c+front*s,z:a.z-right*s+front*c})
+  const cabin={...local(2.17,-4.3),a:bearing,pic:'lodge',size:4.8,yard:a}
+  const hives=[]
+  for(let k=0;k<a.count;k++)hives.push({...local((k-(a.count-1)/2)*1.55,.15*cos(k)),a:bearing+.08*sin(k),station:k,n:k%3,boxes:2+(k+a.count)%3,owner:a})
+  return {cabin,hives}
+ }
+ // Include the hand-placed yards and the same generated districts at
+ // every viewing distance, independently of the near collision grid.
+ function buildings(x,z){
+  const list=nearby.slice()
+  for(let i=Math.round(x/96)-3;i<=Math.round(x/96)+3;i++)
+   for(let j=Math.round(z/96)-3;j<=Math.round(z/96)+3;j++){
+    const a=district(i*6,j*6)
+    if(a)list.push(a)
+   }
+  return list.filter(a=>(a.x-x)**2+(a.z-z)**2<280**2).map(layout)
+ }
+ function occupied(x,z){
+  const a=closestSite(x,z)
+  if(!a)return false
+  const angle=Math.atan2(-a.x,-a.z),s=sin(angle),c=cos(angle)
+  const u=(x-a.x)*c-(z-a.z)*s,v=(x-a.x)*s+(z-a.z)*c
+  return (abs(u-2.17)<2.42&&abs(v+4.3)<2.61)||(abs(u)<(a.count-1)*.775+.64&&abs(v)<.85)
  }
  function region(x,z,y=land(x,z)){
   if(x*x+z*z<260)return startScene
@@ -97,17 +167,13 @@ const wilds=(()=>{
   const far=hypot(x+8,z+8)
   // One bee farm per 96 metre district, with the nearest four hand-placed.
   if(i%6===0&&j%6===0&&(i||j)){
-   let X=x+5,Z=z+6
-   for(let k=0;k<8&&(land(X,Z)<.85||land(X+3,Z-4)<.5);k++){X=x+rand()*23-7;Z=z+rand()*23-7}
-   if(land(X,Z)>.6&&land(X+3,Z)>.14&&land(X-3,Z)>.14&&land(X,Z+3)>.14&&land(X,Z-3)>.14){
-    tile.sites.push({name:starts[floor(rand()*starts.length)]+' '+ends[floor(rand()*ends.length)],x:X,z:Z,id:'yard'+i+','+j,kind:'yard',
-      keeper:hosts[floor(rand()*hosts.length)],count:2+floor(rand()*4)})
-   }
+   const site=settlement(i,j,rand)
+   if(site)tile.sites.push(site)
   }
   const chance=rand()
   if(far>19&&chance<.66){
    const X=x+3+rand()*10,Z=z+3+rand()*10
-   if(land(X,Z)>.34&&path(X,Z)>1.5&&!tile.sites.length)
+   if(land(X,Z)>.34&&path(X,Z)>1.5&&!tile.sites.length&&!clearing(X,Z))
     tile.beds.push(spot(X,Z,floor(rand()*6),'b'+i+','+j,1+rand()*.97))
   }
   if(far>15&&rand()<.45){
@@ -117,7 +183,7 @@ const wilds=(()=>{
   }
   for(let n=0;n<19;n++){
    const X=x+rand()*16,Z=z+rand()*16,d=land(X,Z)
-   if(d<.14||path(X,Z)<1.3||X*X+Z*Z<118||tile.sites.some(a=>hypot(X-a.x,Z-a.z)<7)||nearby.some(a=>hypot(X-a.x,Z-a.z)<6))continue
+   if(d<.14||path(X,Z)<1.3||X*X+Z*Z<118||clearing(X,Z))continue
    if(X>-14&&X<18&&Z<0&&Z>-29)continue
    const b=region(X,Z,d),t=rand()
    if(n<(b===3?9:b===2?6:b===1?5:2)){
@@ -139,7 +205,7 @@ const wilds=(()=>{
     for(let j=0;j<4;j++)a.push({x:x+r()*1.15,z:z+r()*1.2,pic,size:.25+r()*.43,flip:r()<.5})
    }else a.push({x,z,pic:'tuft'+id,size:.16+r()*.2})
   }
-  return tile.details=a
+  return tile.details=a.filter(q=>!occupied(q.x,q.z))
  }
  const byDistance=(x,z)=>(a,b)=>(a.x-x)**2+(a.z-z)**2-(b.x-x)**2-(b.z-z)**2
  function streamAround(x,z){
@@ -162,11 +228,8 @@ const wilds=(()=>{
   }
   for(const a of yards){
    if(hypot(a.x-x,a.z-z)>90)continue
-   const bearing=Math.atan2(-a.x,-a.z),s=sin(bearing),c=cos(bearing)
-   const local=(right,front)=>({x:a.x+right*c+front*s,z:a.z-right*s+front*c})
-   const cabin=local(2.17,-4.3)
-   if(land(cabin.x,cabin.z)>.04)trees.push({...cabin,pic:'lodge',size:4.8,yard:a})
-   for(let k=0;k<a.count;k++)plots.push({...local((k-(a.count-1)/2)*1.55,.15*cos(k)),a:bearing+.08*sin(k),station:k,n:k%3,boxes:2+(k+a.count)%3,owner:a})
+   const {cabin,hives}=layout(a)
+   trees.push(cabin);plots.push(...hives)
   }
   for(const p of patches){
    if(hypot(p.x-x,p.z-z)>70)continue
@@ -175,7 +238,7 @@ const wilds=(()=>{
   }
   return true
  }
- return {initialize,streamAround,land,ground,shade,farTile:(i,j)=>makeTile(i,j,true),path,idx,region,places,species,wildlife,height,pigment,home,byDistance,detail,
+ return {initialize,streamAround,buildings,land,ground,shade,farTile:(i,j)=>makeTile(i,j,true),path,idx,region,places,species,wildlife,height,pigment,home,byDistance,detail,
   get tiles(){return cells.size},get yards(){return yards},get trees(){return trees},get animals(){return critters},
   get patches(){return patches},get plots(){return plots},get near(){return near}}
 })()

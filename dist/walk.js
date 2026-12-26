@@ -17,7 +17,7 @@ const walkMode=(()=>{
  const homeBase=()=>flying<0?wilds.home:home[flying]
  let lastPaint=0,savedSeed,savedScene
  const assets=['panorama','pilot','grass','oak','fir','cherry','lodge','rocks','shrub','wild0','wild1','wild2','bloom0','bloom1','bloom2','doe','fox','elk','goat','rabbit','duck']
- const landscape=['fir','oak','cherry','rocks','shrub','lodge']
+ let view3d,estates=[],loadedTrees,usingTerrain=false
  const shadeTile=document.createElement('canvas')
  shadeTile.width=shadeTile.height=96
  const sh=shadeTile.getContext('2d'),sg=sh.createRadialGradient(48,48,6,48,48,48)
@@ -66,12 +66,12 @@ const walkMode=(()=>{
   }
   for(let i=0;i<380;i++){
    const x=(r()-.5)*10,z=(r()-.5)*10
-   if(z>1&&Math.abs(x-.33*sin(z))<.62||home.some(q=>hypot(q.x-x,q.z-z)<.41))continue
+   if(z>1&&Math.abs(x-.33*sin(z))<.62||home.some(q=>hypot(q.x-x,q.z-z)<.68))continue
    plant(x,z,3+i%5,.23+r()*.42)
   }
   for(let q of home)for(let j=0;j<40;j++){
-   let a=r()*tau,d=.32+r()*.29
-   plant(q.x+sin(a)*d,q.z+cos(a)*d,3+j%5,.17+r()*.28)
+   let a=r()*tau,d=.52+r()*.26
+   if(cos(a)<.45)plant(q.x+sin(a)*d,q.z+cos(a)*d,3+j%5,.13+r()*.17)
   }
  }
  let previewing=false,stable=0,dynamic=1,ticks=0,slow=0,frameId=''
@@ -92,7 +92,12 @@ const walkMode=(()=>{
   const ratio=Math.min(devicePixelRatio||1,1.7,1620/Math.max(can._W,can._H))
   w=can.width=Math.round(can._W*ratio);h=can.height=Math.round(can._H*ratio)
   F=normalF=Math.max(.635*w,Math.min(.764*h,1.23*w))
+  view3d=structureView(lc,w,h,vertex)
   quality(1);cache='';frameId=''
+ }
+ function vertex(x,y,z){
+  const dx=x-X,dz=z-Z,fwd=dx*sy-dz*cy,b=eye-y,d=fwd*ct+b*st
+  return [w*.5*d+(dx*cy+dz*sy)*F,h*.5*d+(b*ct-fwd*st)*F,d]
  }
  function project(x,y,z){
   const dx=x-X,dz=z-Z,fwd=dx*sy-dz*cy,b=eye-y,d=fwd*ct+b*st
@@ -136,10 +141,11 @@ const walkMode=(()=>{
     }
    }
   }
-  if(grass){
+  {
    if(!reuse){
     const surface=alt>13||tilt>1.17?aerial:terrain
-    surface.paint(field,grass,X,Z,eye,sy,cy,st,ct,F,w,h)
+    usingTerrain=surface===terrain
+    surface.paint(field,grass||[],X,Z,eye,sy,cy,st,ct,F,w,h)
     fc.putImageData(field,0,0)
    }
    lc.drawImage(floor,0,0,w,h)
@@ -152,16 +158,16 @@ const walkMode=(()=>{
   lc.globalAlpha=a;lc.drawImage(shadeTile,p[0]-u,p[1]-v,u*2,v*2);lc.globalAlpha=1
  }
  function sortInto(a,tag,t){
-  const plant=tag===0,big=tag===1,animal=tag===2,box=tag===3
-  const r=box?.8:a.size
+  const plant=tag===0,big=tag===1,animal=tag===2
+  const r=a.size
   let x=a.x,z=a.z,dist2=(x-X)**2+(z-Z)**2
-  const limit=plant?18:big&&a.bed?31:animal?42:box?75:alt>11?88:76
+  const limit=plant?18:big&&a.bed?31:animal?42:alt>11?88:76
   if(dist2>limit*limit)return
   let phase=0,dir=a.flip,ground
   const dx=x-X,dz=z-Z,fw=dx*sy-dz*cy,side=dx*cy+dz*sy
   if(fw< -r&&alt<2||Math.abs(side)>Math.max(0,fw)*w/(2*F)+r+alt*st*1.25+1)return
   ground=wilds.ground(x,z)
-  if(!box&&!animal&&ground<.04)return
+  if(!animal&&ground<.04)return
 
   const p=project(x,ground,z)
   if(!p||p[0]<-p[2]*r*1.4||p[0]>w+p[2]*r*1.4)return
@@ -173,22 +179,6 @@ const walkMode=(()=>{
    return
   }
   if(plant&&(p[3]<.25||p[1]>h+p[2]*r*1.3||p[1]<-3))return
-  if(box){
-   const count=a.boxes||boxCount(G.hives[a.n]),ht=.013*(68.8+(count-2)*17)
-   const center=project(x,ground+ht*.5,z),label=project(x,ground+ht+.14,z)
-   if(!center||!label)return
-   const ratio=can._W/w,xp=center[0]*ratio,yp=(label[1]-label[2]*.17*st)*ratio-6
-   if(!a.owner&&flying<0&&dist2<108){
-    const el=labels[a.n]
-    if(yp>118&&yp<can._H-75&&xp>Math.min(44,.118*can._W)&&xp<can._W-Math.min(44,.118*can._W)){
-     el.style.left=xp+'px';el.style.top=yp+'px';el.hidden=false
-    }
-   }
-   bounds.push({i:a.n,dist:Math.sqrt(dist2),x:center[0],width:center[2]*.44,top:label[1],bottom:p[1]+p[2]*.29*st,owner:a.owner})
-   shadow(p,.72,.84)
-   objects.push({box:a,ground,p})
-   return
-  }
   if(p[1]<-10)return
   if(big&&r>=3&&alt>r*.78){
    const top=clamp(((eye-ground)/max(1,Math.sqrt(dist2))-.46)*1.33,0,1)
@@ -222,6 +212,65 @@ const walkMode=(()=>{
   if(!plant||height>35)shadow(p,Math.min(4,r*.58),(.36+(big?.38:.15))*alpha)
   objects.push({a,p,tex:height<(previewing?211:121)&&tex.thumb?tex.thumb:tex,base,height,width,alpha,dir,animal,phase})
  }
+ // Camera-space clipping and tap bounds come from the entire volume,
+ // independently of whether the feet, centre or name tag are on screen.
+ function structure(q,cabin,fade){
+  const dist=hypot(q.x-X,q.z-Z)
+  const ground=wilds.land(q.x,q.z)
+  const dim=cabin?{width:1,height:4.8}:hardware.dimensions(q)
+  const hx=cabin?2.37:.35*dim.width,hz=cabin?2.46:.425*dim.width
+  const rect=view3d.extent(q,ground,hx,hz,dim.height)
+  if(!rect)return
+  const depth=vertex(q.x,ground,q.z)[2],d=max(.07,depth-st*dim.height*.5)
+  const p=project(q.x,ground,q.z)
+  const radius=hypot(hx,hz)
+  const front=depth-radius*ct-max(0,st)*dim.height
+  const o={q,cabin,rect,dist,ground,fade,front,p:[0,0,F/d,d]}
+  objects.push(o)
+  if(!q.owner&&!cabin&&flying<0&&dist<10.4){
+   const el=labels[q.n],ratio=can._W/w
+   const xp=(rect.left+rect.right)*.5*ratio,yp=rect.top*ratio-14
+   if(yp>118&&yp<can._H-75&&xp>min(44,.118*can._W)&&xp<can._W-min(44,.118*can._W)){
+    el.style.left=xp+'px';el.style.top=yp+'px';el.hidden=false
+   }
+  }
+  if(p&&p[3]>radius*.65&&dist<63)shadow(p,cabin?4.3:.78*dim.width,.9*fade)
+  if(dist<30&&eye>ground&&fade===1)baseShadow(view3d,q,ground,cabin?2.12:.28*dim.width,cabin?2:.36*dim.width)
+ }
+ function drawStructure(o){
+  const {q,cabin,rect,ground,fade,dist}=o
+  lc.save()
+  if(usingTerrain&&!terrain.mask(lc,rect,o.front,w,h)){lc.restore();return}
+  lc.globalAlpha=fade
+  const x=(rect.left+rect.right)*.5,width=rect.right-rect.left
+  if(cabin){
+   drawCabin(view3d,q,ground,X,Z,eye,img('lodge'))
+   taps.push({x,y:rect.top,w:width,h:rect.bottom-rect.top,item:q.yard})
+  }else{
+   const compact=o.p[2]<34
+   const material=compact?hardware.simple(q):q.owner?hardware.materials(q):work.exterior(q.n)
+   walkHive(view3d,q,q.n,ground,X,Z,material,eye-ground,compact)
+   bounds.push({i:q.n,dist,x,width:width*.5,top:rect.top,bottom:rect.bottom,owner:q.owner})
+  }
+  lc.restore()
+ }
+ function structures(){
+  if(loadedTrees!==wilds.trees){loadedTrees=wilds.trees;estates=wilds.buildings(X,Z)}
+  const far=76+168*clamp((alt-13)/15,0,1)
+  const visibility=q=>clamp((far-hypot(q.x-X,q.z-Z))/min(48,far*.19),0,1)
+  for(const site of estates){
+   const fade=visibility(site.cabin.yard)
+   if(!fade)continue
+   // Reject distant groups before projecting their individual footprints.
+   const a=site.cabin.yard,dx=a.x-X,dz=a.z-Z
+   const depth=(dx*sy-dz*cy)*ct+(eye-wilds.land(a.x,a.z))*st
+   if(depth< -10||abs(dx*cy+dz*sy)>(depth+10)*w/(2*F)+9)continue
+   structure(site.cabin,true,fade)
+   for(const q of site.hives)structure(q,false,fade)
+  }
+  const fade=visibility(wilds.home)
+  if(fade)for(const q of home)structure(q,false,fade)
+ }
  function render(t,idle=false){
   sky(t,idle)
   objects.length=0;bounds.length=0;taps=[]
@@ -232,10 +281,9 @@ const walkMode=(()=>{
    for(const a of wilds.detail(tile))sortInto(a,0,t)
   }
   for(const a of trail)sortInto(a,0,t)
-  for(const a of wilds.trees)sortInto(a,1,t)
+  for(const a of wilds.trees)if(!a.yard)sortInto(a,1,t)
   for(const a of wilds.animals)sortInto(a,2,t)
-  for(const a of wilds.plots)sortInto(a,3,t)
-  for(const a of home)sortInto(a,3,t)
+  structures()
   objects.sort((a,b)=>b.p[3]-a.p[3])
   for(let o of objects){
    const {a,p,tex,height,width,base,dir,alpha,animal}=o
@@ -249,16 +297,7 @@ const walkMode=(()=>{
     taps.push({x:p[0],y:base-height,w:width,h:height,item:a})
     continue
    }
-   if(o.box){
-    const q=o.box
-    if(p[3]>34&&alt>15){
-     const m=q.owner?hardware.materials(q):null
-     lc.save();lc.translate(p[0],p[1]);lc.rotate(yaw-q.a)
-     lc.fillStyle=m?.roof||'#d4cfc3'
-     lc.fillRect(-.3*p[2],-.38*p[2],.6*p[2],.76*p[2]);lc.restore()
-    }else walkHive(lc,q,q.n,(x,y,z)=>project(x,y+o.ground,z),X,Z,q.owner?hardware.materials(q):work.exterior(q.n),eye-o.ground)
-    continue
-   }
+   if(o.q){drawStructure(o);continue}
    const x=p[0],y=base-height+(animal?0:height*.012)
    if(alpha<1)lc.globalAlpha=alpha
    if(dir){

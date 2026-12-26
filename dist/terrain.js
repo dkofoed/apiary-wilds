@@ -2,12 +2,38 @@
 // keeping only the visible part of each screen column. No per-pixel objects.
 const terrain=(()=>{
  const {min,max,abs,floor}=Math
+ // Snapshot the terrain silhouette as each slice is painted. Distant
+ // foundations are masked by all the ridges in front of their near edge.
+ let rows=[],used=0
+ function mask(c,rect,d,w,h){
+  if(!used||d<3)return true
+  let l=0,r=used
+  while(l<r){
+   const m=(l+r)>>1
+   if(rows[m].d<d)l=m+1
+   else r=m
+  }
+  if(!l)return true
+  const {line,H}=rows[l-1],sx=w/line.length,sy=h/H
+  const a=Math.max(0,Math.floor(rect.left/sx)-2),b=Math.min(line.length-1,Math.ceil(rect.right/sx)+2)
+  let hi=0,lo=h
+  for(let i=a;i<=b;i++){
+   hi=Math.max(hi,line[i]*sy);lo=Math.min(lo,line[i]*sy)
+  }
+  if(hi+sy<rect.top)return false
+  if(lo<rect.bottom){
+   c.beginPath();c.moveTo(a*sx,0)
+   for(let i=a;i<=b;i++)c.lineTo((i+.5)*sx,(line[i]+1)*sy)
+   c.lineTo((b+1)*sx,0);c.closePath();c.clip()
+  }
+  return true
+ }
  let ceiling=new Int32Array(1),pixels
  function terrainMap(field,source,x,z,y,sy,cy,st,ct,focal,w,h){
   const W=field.width,H=field.height,scale=focal*W/w,F=focal*H/h,half=H*.5
   const elev=wilds.height,tone=wilds.pigment
   if(ceiling.length!==W)ceiling=new Int32Array(W)
-  ceiling.fill(H)
+  ceiling.fill(H);used=0
   if(pixels?.buffer!==field.data.buffer)pixels=new Uint32Array(field.data.buffer)
   pixels.fill(0)
   const bias=y-wilds.ground(x,z)
@@ -55,7 +81,7 @@ const terrain=(()=>{
       const dz=(d-previous)*(-cy/ct+(col-W*.5)*sy/scale)*64/length
       let xx=tx,zz=tz
       for(let row=hi;row<lo;row++){
-       const sample=source[((floor(zz)&2047)<<11)+(floor(xx)&2047)]
+       const sample=source[((floor(zz)&2047)<<11)+(floor(xx)&2047)]??0x7200
        const grain=((floor(xx*3)*47^floor(zz*3)*393)&15)-7
        let lum=(((sample>>8)&255)-114)*(.54-.39*air)+grain
        if(water){
@@ -70,9 +96,14 @@ const terrain=(()=>{
     }
     lastY=screen;R=r;G=gg;B=b
    }
+   if(d>=2){
+    if(rows[used]?.line.length!==W)rows[used]={line:new Int32Array(W)}
+    const row=rows[used++]
+    row.d=d;row.H=H;row.line.set(ceiling)
+   }
    previous=d
   }
  }
- return {paint:terrainMap}
+ return {paint:terrainMap,mask}
 })()
 
