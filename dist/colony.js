@@ -21,7 +21,7 @@ function expandHive(h){
  for(const f of upper){const add=Math.min(Math.max(0,collected),free(f)*3.5);f.h+=add;collected-=add}
  h.frames.push(...upper,...superFrames)
 }
-function free(f){return Math.max(0,1-brood(f)/cap-(f.h+f.n)/capacity(f)-f.p/2)}
+function free(f){return Math.max(0,(f.drawn??1)-brood(f)/cap-(f.h+f.n)/capacity(f)-f.p/2)}
 
 // Each season has a persistent roll. Independent daily streams keep a check,
 // a UI action or reloading a tab from changing tomorrow's weather or bees.
@@ -170,11 +170,12 @@ function memo(h,msg){
 function record(h){h.history[G.day-1]=stats(h)}
 const tally=k=>G.tallies[k]=(G.tallies[k]||0)+1
 const danger=h=>h.call?.kind
-const concern={mites:'Check Varroa',swarm:'Queen cells',loss:'Queen missing',raid:'Robbing',heat:'Bearding',dearth:'Low pollen',storm:'Storm damage',flow:'Nectar rush',cold:'Cold snap',wasps:'Wasps at entrance',stores:'Low stores',fall:'Brood slowing',congestion:'Brood nest full'}
+const concern={chalk:'Chalkbrood',sac:'Sacbrood',skunk:'Skunk raid',bear:'Bear damage',mites:'Check Varroa',swarm:'Queen cells',loss:'Queen missing',raid:'Robbing',heat:'Bearding',dearth:'Low pollen',storm:'Storm damage',flow:'Nectar rush',cold:'Cold snap',wasps:'Wasps at entrance',stores:'Low stores',fall:'Brood slowing',congestion:'Brood nest full'}
 function issue(h){
  if(!h.bees)return 'Colony lost'
  if(h.call)return concern[danger(h)]
- if(total(h,'h')+h.feed<5)return 'Low stores'
+ if(h.queenDue)return h.caged?'Queen in cage':'Queen developing'
+ if(total(h,'h')+h.feed<(boxCount(h)===1?1.3:5))return 'Low stores'
  if(h.treat)return 'Mite care underway'
  if(h.queen===null)return h.queenDue?'Queen developing':'Queen missing'
  if(h.recheck)return 'Recheck Varroa'
@@ -187,7 +188,7 @@ function issue(h){
 }
 function tone(h){
  if(!h.bees)return 0
- return clamp((92-h.workers[3])*.012+(h.queen===null?.72:0)+h.alarm*.27+(weather(G.day).icon==='rain'?.4:0)+(danger(h)==='raid'?.58:0),0,2.9)
+ return clamp((92-h.workers[3])*.012+(h.queen===null&&!h.caged?.72:0)+h.alarm*.27+(weather(G.day).icon==='rain'?.4:0)+(['raid','wasps','skunk','bear'].includes(danger(h))?1.55:0),0,2.9)
 }
 function traffic(h){
  if(!h.bees)return 0
@@ -199,7 +200,7 @@ function raise(h,kind,days){
  h.call={kind,since:G.day,due:Math.min(42,G.day+days)}
  if(kind==='swarm')h.call.frame=h.frames.slice(0,20).sort((a,b)=>brood(b)-brood(a))[0].id
  h.lastCase=kind
- memo(h,concern[kind]+' · Respond by day '+h.call.due+'.')
+ memo(h,concern[kind]+' · Respond by '+calendarDay(h.call.due)+'.')
 }
 function resolve(h,text,credit=true){
  if(h.call&&credit){G.completed++;h.resolved++}
@@ -207,6 +208,7 @@ function resolve(h,text,credit=true){
  memo(h,text)
 }
 function introduce(h,stock,delay){
+ h.caged=false
  h.stock=stock;h.age=0;h.queenDay=G.day;h.queen=delay?null:h.frames[mid[0]].id;h.queenDue=delay?G.day+delay:0
  h.growth=8;h.alarm=0;h.sighted=false;h.loss=0
 }
@@ -218,25 +220,45 @@ function youngBrood(h){return sum(h.frames.map(f=>sum(f.b.slice(0,5))))}
 function loseQueen(h){
  h.queen=null;h.queenDue=0;h.loss=G.day;h.sighted=false;h.growth=0
 }
+function calendarDay(day){
+ return G.calendar?new Date(Date.UTC(2025,3,1+(day-1)*5)).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}):'day '+day
+}
+const rounds=days=>G.calendar?Math.ceil(days/5):days
+const severe=kind=>['bear','skunk','sac','chalk','wasps','raid','mites','loss','stores','dearth'].includes(kind)
+function deadout(h,why){
+ h.bees=0;loseQueen(h);h.call=null;h.treat=0;h.caged=false;h.reason=why
+ h.frames.forEach(f=>f.b.fill(0))
+ memo(h,'Colony lost · '+why+'.');record(h)
+}
 function overdue(h){
  const kind=danger(h)
  if(!kind||G.day<=h.call.due)return
+ if(G.calendar&&severe(kind)&&!(kind==='loss'&&youngBrood(h))){
+  const strike=h.call.strike=(h.call.strike||0)+1
+  if(strike>=3)return deadout(h,concern[kind]+' left unresolved')
+  h.bees=Math.round(h.bees*(['skunk','bear','wasps','raid'].includes(kind)?.74:.84))
+  if(['bear','wasps','raid'].includes(kind))take(h,'h',1.8,edges)
+  if(kind==='mites')h.mite=Math.min(12,h.mite*1.12)
+  h.call.due=Math.min(42,G.day+1)
+  memo(h,concern[kind]+' · '+(strike===2?'Last chance before collapse.':'Workers lost. The threat is getting worse.'))
+  return
+ }
  let text
  switch(kind){
   case 'swarm':{
    const lost=Math.round(h.bees*.42)
    h.bees-=lost;h.swarms++;take(h,'h',1.2,center)
-   introduce(h,daughter(h),range(stream(G.seed,G.day,h.id),10,16))
-   text=lost.toLocaleString()+' bees swarmed with their queen. A daughter may start laying on day '+h.queenDue+'.';break}
+   introduce(h,daughter(h),rounds(range(stream(G.seed,G.day,h.id),14,21))+Number(!!G.calendar))
+   text=lost.toLocaleString()+' bees swarmed with their queen. A daughter may start laying on '+calendarDay(h.queenDue)+'.';break}
   case 'loss':
-   if(youngBrood(h)){introduce(h,daughter(h),19);text='The bees started an emergency queen. Laying pauses until day '+h.queenDue+'.'}
+   if(youngBrood(h)){introduce(h,daughter(h),rounds(23)+Number(!!G.calendar));text='The bees started an emergency queen. Laying pauses until '+calendarDay(h.queenDue)+'.'}
    else text='No young larvae remain. A new queen is needed.'
    break
   case 'mites':h.mite=Math.min(12,h.mite*1.16);text='Mite pressure climbed. Sample and start care in Tools.';break
-  case 'heat':h.bees=Math.round(h.bees*.95);h.breakUntil=G.day+1;text='Comb overheated. Brood rearing paused for two days.';break
+  case 'heat':h.bees=Math.round(h.bees*.95);h.breakUntil=G.day+1;text='Comb overheated. Brood rearing paused for two turns.';break
   case 'raid':case 'wasps':take(h,'h',kind==='raid'?3.1:1.6,edges);h.bees=Math.round(h.bees*.945);h.mite=Math.min(12,h.mite+.41);text='Fighting at the entrance cost workers and stores.';break
   case 'storm':case 'cold':for(let f of h.frames)for(let i=0;i<9;i++)f.b[i]=Math.floor(f.b[i]*.7);text='Chilled brood left gaps in the young larvae.';break
-  case 'dearth':case 'stores':h.breakUntil=G.day+2;text='The colony cut back on brood for three days.';break
+  case 'dearth':case 'stores':h.breakUntil=G.day+2;text='The colony cut back on brood for three turns.';break
   case 'congestion':h.growth=Math.min(100,h.growth+17);text='The brood nest tightened. Swarm pressure increased.';break
   default:text='The short bloom ended without extra forage.'
  }
@@ -244,9 +266,24 @@ function overdue(h){
 }
 function dailyCall(h,w,r){
  if(h.call||!h.bees||G.day>40)return
- if(h.queen===null&&!h.queenDue&&!h.loss){h.loss=G.day;return raise(h,'loss',3)}
- if(total(h,'h')+h.feed<4&&h.lastCase!=='stores')return raise(h,'stores',2)
- if(h.queen!==null&&h.growth>=92&&G.day<=30&&h.bees>17500)return raise(h,'swarm',3)
+ if(h.queen===null&&!h.queenDue&&(!h.loss||G.calendar)){h.loss=G.day;return raise(h,'loss',3)}
+ if(total(h,'h')+h.feed<(boxCount(h)===1?1.2:3)&&(G.calendar||h.lastCase!=='stores'))return raise(h,'stores',2)
+ if(h.queen!==null&&h.growth>=92&&G.day<=30&&h.bees>17500)return raise(h,'swarm',G.calendar?1:3)
+ if(G.calendar){
+  if(!h.treat&&h.mite>=2.96)return raise(h,'mites',2)
+  if(h.cool<=G.day&&G.day>2&&G.day<39){
+   const risks=[]
+   if(total(h,'b')>2000&&h.cleanUntil<G.day){
+    if(G.day<20||w.icon==='rain')risks.push('chalk')
+    if(G.day<28)risks.push('sac')
+   }
+   if(h.guardUntil<G.day)risks.push('skunk','bear')
+   if(G.day>=27&&h.screen<G.day)risks.push('wasps','wasps','wasps','wasps')
+   const chance=.043+(G.day>=27?.048:0)+(100-h.workers[4])*.00047
+   if(risks.length&&r()<chance)return raise(h,risks[Math.floor(r()*risks.length)],2)
+  }
+  if(wantsSuper(h)&&boxCount(h)===1&&h.lastCase!=='congestion'&&h.cool<=G.day)return raise(h,'congestion',3)
+ }
  if(h.cool>G.day||h.lastEvent===G.day||G.hives.filter(f=>f.call).length>=2)return
  if(h.queen!==null&&G.day>5&&G.day<37&&r()<.001+Math.max(0,h.age-13)*.0012+h.mite*.00065){
   loseQueen(h);return raise(h,'loss',3)
@@ -256,7 +293,7 @@ function dailyCall(h,w,r){
  if(w.icon==='rain'){choice.push('storm');if(h.insulated<G.day&&h.bees<27000)choice.push('cold')}
  if(w.temp>=29&&h.shade<G.day)choice.push('heat','heat')
  if(w.flow>1.02)choice.push('flow')
- if((h.growth>62||wantsSuper(h))&&G.day<28&&h.queen!==null)choice.push('congestion')
+ if((h.growth>62||wantsSuper(h))&&(!G.calendar||h.bees>13000)&&G.day<28&&h.queen!==null)choice.push('congestion')
  if((w.dry||G.day>29||h.feed)&&h.screen<G.day)choice.push('raid')
  if(G.day>29&&h.screen<G.day)choice.push('wasps')
  if(total(h,'p')<.46||w.dry)choice.push('dearth')
@@ -267,42 +304,59 @@ function dailyCall(h,w,r){
 }
 // Brood moves one age band every day. New workers gradually take on the
 // replacement queen's characteristics as her offspring start emerging.
-function evolve(h,w){
- if(!h.bees){record(h);return}
- overdue(h)
- const r=stream(G.seed,G.day,10+h.id)
- if(h.queenDue&&G.day>=h.queenDue){
-  h.queenDue=0;h.queenDay=G.day;h.queen=h.frames[4].id
+function evolve(h,w,step=0){
+ if(!h.bees){if(!step)record(h);return}
+ if(!step)overdue(h)
+ if(!h.bees)return
+ const r=stream(G.seed,G.day,10+h.id+step*100)
+ if(h.queenDue&&G.day>=h.queenDue&&(!G.calendar||step>=(h.caged?2:4))){
+  h.queenDue=0;h.caged=false;h.queenDay=G.day;h.queen=h.frames[4].id
   memo(h,'The new queen is laying. Look for fresh eggs in the brood nest.')
  }
+ const condition=danger(h)
+ const sick=['chalk','sac'].includes(condition)
+ const attack=['skunk','bear','wasps','raid'].includes(condition)
  const a=h.bees,young=total(h,'b'),s=h.workers,lay=h.stock.genes[0]
  const weatherFactor=w.temp<18?.62+s[6]/174:w.temp>=30&&h.shade<G.day?.68:1
- const collect=w.flow*weatherFactor*(boxCount(h)===4&&a<24500?.87:1)*clamp(a/25000,.09,1.85)*(.49+s[1]/124)*clamp(1-(h.mite-1)*.062,.34,1)*
+ const collect=(G.calendar?(attack?.51:1)*(G.day>=33?.84:1.02):1)*w.flow*weatherFactor*(boxCount(h)===4&&a<24500?.87:1)*clamp(a/25000,.09,1.85)*(.49+s[1]/124)*clamp(1-(h.mite-1)*.062,.34,1)*
   (h.screen>=G.day?.92:1)*(h.busy>=G.day?.68:1)*(h.returns>=G.day?1.38:1)*(.86+.29*r())*(1-h.alarm*.044)
  let need=(.07+a/156000+young/174000)*(1.29-s[2]*.0043)*(w.temp<16&&h.insulated<G.day?1.16:1)
+ if(G.calendar){
+  let wax=clamp(a/26000,.24,1.4)*(h.feed>0?.4:.23)*clamp(w.flow+.3,.5,1.45)
+  if(h.feed||total(h,'h')>.24||collect>.18){
+   for(const j of center){
+    const f=h.frames[j]
+    if(!f||f.drawn==null||f.drawn>=1)continue
+    const inc=Math.min(wax,1-f.drawn)
+    f.drawn+=inc;wax-=inc;need+=inc*.08
+    if(wax<=0)break
+   }
+  }
+ }
  const used=Math.min(h.feed,need);h.feed-=used
  const hungry=take(h,'h',need-used,center)>.0001
  const lowP=take(h,'p',young*.0000048,center)>.0001
  let emerge=0
  for(const [i,f] of h.frames.entries()){
   const ripe=f.n*(w.icon==='rain'?.32:.55+s[1]*.0016);f.n-=ripe;f.h+=ripe
+  if(sick)f.b[condition==='sac'?7:10]=Math.round(f.b[condition==='sac'?7:10]*.38)
   emerge+=Math.round(f.b.pop()*(Math.abs(i%10-4.5)>3?.68:.97))
   f.b.unshift(0)
   if(hungry||lowP)for(let d=1;d<8;d++)f.b[d]=Math.floor(f.b[d]*(hungry?.79:.92))
  }
- const dead=.0255+.001*r()+Math.max(0,h.mite-1.9)*.009+(hungry?.12:0)
+ const dead=(G.calendar?(G.day>31?.016:.023)+(attack?.022:0):.0255)+.001*r()+Math.max(0,h.mite-1.9)*.009+(hungry?.12:0)
  h.bees=Math.round(a*(1-dead)+emerge*clamp(1-h.mite*.033,.32,1))
- if(h.bees<3000){h.bees=0;loseQueen(h);h.call=null;h.treat=0;memo(h,'Colony lost.');record(h);return}
- if(h.queen!==null&&G.day-h.queenDay>=21)for(let i=0;i<s.length;i++)s[i]+=(h.stock.genes[i]-s[i])*clamp(emerge/h.bees,0,.15)
- if(h.treat){h.mite*=.46+.09*r();h.treat--;if(!h.treat){h.recheck=true;h.lastCase='';memo(h,'Mite care finished. Check again to measure the change.')}}
- else h.mite=Math.min(12,h.mite*(1+(.017+young/750000)*(1.56-s[4]/94))+r()*.015)
+ if(h.bees<3000)return deadout(h,hungry?'Starvation':condition?concern[condition]:h.queen===null?'Queen failure':h.mite>=3?'Varroa':'Too few workers')
+ if(h.queen!==null&&G.day-h.queenDay>=rounds(21))for(let i=0;i<s.length;i++)s[i]+=(h.stock.genes[i]-s[i])*clamp(emerge/h.bees,0,.15)
+ if(h.treat&&step===0){h.mite*=.46+.09*r();h.treat--;if(!h.treat){h.recheck=true;h.lastCase='';memo(h,'Mite care finished. Check again to measure the change.')}}
+ else if(!h.treat)h.mite=Math.min(12,h.mite*(1+(.017+young/750000)*(1.56-s[4]/94)*(G.calendar?.48:1))+r()*(G.calendar?.003:.015))
  let laid=0
  if(h.queen!==null&&G.day>h.breakUntil){
-  const season=w.season==='Autumn'?.46:w.season==='Spring'?.94:1
-  let eggs=Math.floor(season*(640+lay*11.2)*clamp(h.bees/21200,.24,1.18)*clamp(total(h,'p')/.66,.15,1)*(hungry?.07:1)*clamp(1-(h.age-12)*.014,.68,1)*(.9+.21*r()))
+  const season=G.calendar?(G.day>36?.24:G.day>31?.5:G.day>27?.82:G.day<10?.89:1.06):w.season==='Autumn'?.46:w.season==='Spring'?.94:1
+  let eggs=Math.floor(season*(640+lay*11.2)*clamp(h.bees/(G.calendar?14200:21200),.24,1.18)*clamp(total(h,'p')/.66,.15,1)*(hungry?.07:1)*clamp(1-(h.age-12)*.014,.68,1)*(.9+.21*r()))
   const top=r()<.39?10:0,c=clamp(h.focus+range(r,-2,2),2,7)
   h.focus=c
-  const rank=nest.map(j=>({j,d:Math.abs(j%10-c)+Math.abs(Math.floor(j/10)-top/10)*2.4+r()*2})).sort((a,b)=>a.d-b.d)
+  const rank=nest.filter(j=>h.frames[j]).map(j=>({j,d:Math.abs(j%10-c)+Math.abs(Math.floor(j/10)-top/10)*2.4+r()*2})).sort((a,b)=>a.d-b.d)
   for(let {j} of rank){
    const f=h.frames[j],n=Math.min(eggs,Math.floor(free(f)*cap),range(r,159,362))
    if(n&&!laid)h.queen=f.id
@@ -326,19 +380,30 @@ function evolve(h,w){
  const p=Math.min(bonus('p'),Math.max(0,2.8-total(h,'p'))),n=bonus('n')
  const scoutP=p?Math.max(0,p-put(h,'p',p,pollenFrames,.085)):0
  const scoutN=n?Math.max(0,n-put(h,'n',n,edges,.3)):0
- if(h.scouted)h.scoutReturn={day:G.day,p:scoutP,n:scoutN}
- const pressure=(boxCount(h)===2?1.35:boxCount(h)===4?-1.3:0)+(h.bees-21000)/5700+young/19000+s[5]/25-3.5+(w.flow>1?.9:0)
- h.growth=clamp(h.growth+(h.queen===null||G.day>29?-9:pressure+1.4*(r()-.5)),0,100)
- h.lastFlight=nectar+scoutN;h.activity=laid;if(h.queen!==null&&G.day>h.queenDay&&(G.day-h.queenDay)%30===0)h.age++;h.alarm=Math.max(0,h.alarm-1.5)
+ if(h.scouted){
+  if(!step)h.scoutReturn={day:G.day,p:0,n:0}
+  h.scoutReturn.p+=scoutP;h.scoutReturn.n+=scoutN
+ }
+ const pressure=(boxCount(h)===1?3.1:boxCount(h)===2?1.35:boxCount(h)===4?-1.3:0)+(h.bees-21000)/5700+young/19000+s[5]/25-3.5+(w.flow>1?.9:0)
+ h.growth=clamp(h.growth+(h.queen===null||G.day>29?-9:(pressure+1.4*(r()-.5))*(G.calendar?.42:1)),0,100)
+ h.lastFlight=(step?h.lastFlight:0)+nectar+scoutN;h.activity=(step?h.activity:0)+laid
+ if(G.calendar&&step<4)return
+ if(h.queen!==null&&G.day>h.queenDay&&(G.day-h.queenDay)%rounds(30)===0)h.age++
+ h.alarm=Math.max(0,h.alarm-1.5)
  dailyCall(h,weather(G.day),r)
  record(h)
 }
 function nextDay(){
  if(G.day>=42)return
  const w=weather(G.day);G.day++
- for(const h of shuffle(G.hives,stream(G.seed,G.day,38)))evolve(h,w)
+ if(G.calendar&&G.day%3===1){G.supplies+=2;note('Equipment delivery · +2 supplies.')}
+ for(const h of shuffle(G.hives,stream(G.seed,G.day,38))){
+  const before=h.bees
+  for(let step=0;step<(G.calendar?5:1);step++)evolve(h,w,step)
+  if(G.calendar&&h.bees&&before<20000&&h.bees>=20000)memo(h,'20,000 workers · Check the brood nest for space.')
+ }
 }
-function ready(h){return h.bees>=12000&&total(h,'h')>=10&&h.mite<3&&h.queen!==null}
+function ready(h){return h.bees>=12000&&total(h,'h')>=10&&h.mite<3&&h.queen!==null&&!severe(danger(h))}
 function canPick(h,f){return !!f&&!!h.bees&&!h.treat&&h.queen!==f.id&&!brood(f)&&f.h>=(f.id>=20?2:2.5)&&total(h,'h')-f.h>=5}
 function pick(h,f){
  if(!canPick(h,f))return
@@ -353,15 +418,17 @@ function boxCount(h){return h.frames.length/10}
 function boxName(h,i){return ['Lower brood box','Upper brood box',boxCount(h)===4?'Lower super':'Honey super','Upper super'][i]}
 function wantsSuper(h){
  if(!h.bees||boxCount(h)>=4||G.day>31)return false
+ if(boxCount(h)===1)return occupiedFrames(h)>=7||h.bees>=15500
  return boxCount(h)===2?h.bees>=19500&&total(h,'h')>=8:h.bees>=25500&&sum(h.frames.slice(20).map(f=>f.h+f.n))>=11
 }
+function occupiedFrames(h){return h.frames.slice(0,10).filter(f=>(f.drawn??1)>.72&&((f.drawn??1)-free(f))>.22).length}
 function installSuper(h){
  if(!h.bees||boxCount(h)>=4||!G.supplies)return false
  G.supplies--
  const base=h.frames.length
- for(let i=0;i<10;i++)h.frames.push(emptyFrame(base+i))
+ for(let i=0;i<10;i++)h.frames.push({...emptyFrame(base+i),drawn:G.calendar?.08:1})
  h.growth=Math.max(0,h.growth-21)
- const msg='Added ten empty frames in a new honey super.'
+ const msg=base===10?'Added a second deep brood box.':'Added ten empty frames in a new honey super.'
  if(danger(h)==='congestion')resolve(h,msg)
  else memo(h,msg)
  tally('expand');record(h);return true

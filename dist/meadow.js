@@ -132,7 +132,7 @@ function flagPatch(p){
   G.supplies++
   if(weaker){
    weaker.returns=Math.max(weaker.returns,G.day+2)
-   memo(weaker,'Forage trail completed. Three days of extra forage and one supply.')
+   memo(weaker,'Forage trail completed. Three turns of extra forage and one supply.')
   }
   tally('trail')
   say('Trail complete · +1 supply'+(weaker?' · Extra forage for '+weaker.name:''))

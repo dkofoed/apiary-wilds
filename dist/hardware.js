@@ -62,11 +62,11 @@ const hardware=(()=>{
   const a=q.owner?plan(q.owner):null
   const width=a?a[5]:1,legs=a?a[8]:10,peak=a?a[7]:0
   const count=q.boxes||boxCount(G.hives[q.n])
-  return {width,height:.013*(a?a[6]:1)*(legs+58.8+17*(count-2)+(peak?peak+.8:0))}
+  return {width,height:.013*(a?a[6]:1)*(legs+58.8+(count===1?-24:17*(count-2))+(peak?peak+.8:0))}
  }
  function simple(q){
   const a=q.owner?plan(q.owner):null
-  const base=a?a[1]:['#d38c30','#f2e3c5','#73938d'][q.n],band=a?a[2]:base
+  const base=a?a[1]:['#d38c30','#f2e3c5','#73938d'][q.n%3],band=a?a[2]:base
   const wall=[base,band,q.station%2?band:base],rim=a?a[4]:'#c5c1b9'
   return {width:a?a[5]:1,height:a?a[6]:1,feet:a?a[8]:10,peak:a?a[7]:0,
    dark:'#30251d',wood:a?a[3]:'#6f4529',wall,side:wall,paint:wall,rim,metal:rim,roof:rim}

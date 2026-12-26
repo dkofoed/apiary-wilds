@@ -1,7 +1,8 @@
 const $=id=>document.getElementById(id),storeKey='honeyvale.s1',scenes=['alpine','coast','orchard','cedar'],names=['Alpine Meadow','Sunset Coast','Apple Orchard','Cedar Lake']
 let G=startGame(),active=-1,pos=4,side=0,move=false,zoom=false,toolHive=1,muted=true,sound,toastTimer
-try{G=JSON.parse(localStorage.getItem(storeKey))||G}catch{}
-prepareSeason(G)
+let firstVisit=true
+try{const old=JSON.parse(localStorage.getItem(storeKey));if(old){G=old;firstVisit=false}}catch{}
+prepareSeason(G);activateYear(G)
 toolHive=G.hives.find(h=>h.call||h.mite>=3)?.id??0
 const shapes={
 mail:'<path d="M4 5h16l2 10v4H2v-4zM2 14h6l2 2h4l2-2h6"/>',
@@ -49,12 +50,17 @@ function yard(){
  document.body.dataset.place=scenes[G.scene]
  $('land').className=w.icon==='rain'?'wet':G.day>28?'fall':''
  $('place').innerHTML=icon('mountains')+names[G.scene]+icon('down')
- $('sky').innerHTML='<span class="date">'+w.season+'<i></i>Day '+String(G.day).padStart(2,'0')+'</span><span class="temperature">'+icon(w.icon)+w.temp+'°C</span>'
+ $('sky').innerHTML='<span class="date">'+w.season+'<i></i>'+calendarDay(G.day)+'</span><span class="temperature">'+icon(w.icon)+w.temp+'°C</span>'
  $('sky').title='Weather and forecast'
  controls()
- $('hives').innerHTML=G.hives.map((h,i)=>'<button class="hive" style="--offset:'+(i-1)+'" data-act="inspect'+i+'" aria-label="Inspect Hive '+(i+1)+' · '+h.name+', '+(issue(h)||'Healthy')+'">'+yardStack(h)+'<span class="tag stack'+boxCount(h)+'">'+(issue(h)?'<span class="signal warn">!</span>':'<span class="signal"></span>')+'<span>'+h.name+'<small>'+lines[h.stock.id][0]+'</small></span></span></button>').join('')
+ const rows=Math.ceil(G.hives.length/3)
+ yardPage=Math.min(rows-1,yardPage)
+ const group=G.hives.slice(3*yardPage,3*yardPage+3)
+ $('seasonBar').innerHTML=btn('timeline','<span>'+calendarDay(1)+'</span><i><b style="width:'+G.day/42*100+'%"></b></i><strong>Visit '+G.day+' / 42</strong><i class="remaining"></i><span>Oct 23</span>','axis glass')+
+ (rows>1?btn('row:'+(1-yardPage),'Row '+(yardPage+1)+' / 2  ⇄','glass switchRow'):'')
+ $('hives').innerHTML=group.map((h,j)=>{const i=h.id;return '<button class="hive" style="--offset:'+(j-(group.length-1)/2)+'" data-act="inspect'+i+'" aria-label="Inspect Hive '+(i+1)+' · '+h.name+', '+(issue(h)||'Healthy')+'" data-colony="'+i+'">'+yardStack(h)+'<span class="tag stack'+boxCount(h)+'">'+(issue(h)?'<span class="signal warn">!</span>':'<span class="signal"></span>')+'<span>'+h.name+'<small>'+(h.bees?fmt(h.bees)+' bees':'Colony lost')+'</small></span></span></button>'}).join('')
  fieldDisplay()
- $('dock').innerHTML=['Apiary','Walk','Fly','Journal','Tools','Harvest'].map((n,k)=>btn(n.toLowerCase(),icon(n.toLowerCase())+n,'item'+(!k?' active':''))).join('')+'<span class="divider"></span>'+btn('day',icon('next')+(G.day<42?'Next Day':'Results'),'gold').replace('<button','<button id="advance"')
+ $('dock').innerHTML=['Apiary','Walk','Fly','Journal','Tools','Harvest'].map((n,k)=>btn(n.toLowerCase(),icon(n.toLowerCase())+n,'item'+(!k?' active':''))).join('')+'<span class="divider"></span>'+btn('day',icon('next')+(G.day<42?'+5 days':'Results'),'gold').replace('<button','<button id="advance"')
  document.querySelectorAll('.hive img').forEach(img=>img.onload=resize)
  resize()
 }
@@ -71,7 +77,7 @@ function flash(){if(!G.still)$('yard').animate([{opacity:.48},{opacity:1}],{dura
 function advance(){
  if(G.day===42)return result()
  let before=sum(G.hives.map(h=>total(h,'h')))
- nextDay();save();yard();chime(784,.33)
+ nextDay();if(calls().length)yardPage=Math.floor(calls()[0].id/3);save();yard();chime(784,.33)
  if([15,29].includes(G.day))dayChange()
  dailyNews(sum(G.hives.map(h=>total(h,'h')))-before)
  if(G.day===42)result()
@@ -95,7 +101,7 @@ function metrics(h){
  }).join('')
 }
 function showFrame(){work.refresh()}
-function miteLabel(h){return h.treat?h.treat+(' day'+(h.treat===1?'':'s')+' of care left'):h.recheck?'Recheck after care':h.check?(h.count/3).toFixed(1)+'% on day '+h.check:'Not checked'}
+function miteLabel(h){return h.treat?h.treat+(' turn'+(h.treat===1?'':'s')+' of care left'):h.recheck?'Recheck after care':h.check?(h.count/3).toFixed(1)+'% on '+calendarDay(h.check):'Not checked'}
 function landscape(){
  panel('Choose a landscape','<div class="scenes">'+names.map((n,i)=>btn('place'+i,'<img alt="" src="'+scenes[i]+'.webp"><span>'+n+(i===G.scene?' '+icon('check'):'')+'</span>','scene '+(i===G.scene?'selected':''))).join('')+'</div><p>Light</p><div class="tabs lightset">'+['Daylight','Golden hour','Blue hour'].map((n,i)=>btn('light'+i,n,(G.light||'day')===['day','sunset','dusk'][i]?'gold':'soft')).join('')+'</div>',true)
 }
@@ -103,19 +109,19 @@ function forecast(){
  let list=''
  for(let d=G.day;d<=Math.min(42,G.day+4);d++){
  const w=weather(d)
- list+='<div class="row"><b>'+(d===G.day?'Today':'Day '+d)+'</b><span>'+icon(w.icon)+' '+w.desc+' · '+w.bloom+'</span><b>'+w.temp+'°C</b></div>'
+ list+='<div class="row"><b>'+(d===G.day?'Today':calendarDay(d))+'</b><span>'+icon(w.icon)+' '+w.desc+' · '+w.bloom+'</span><b>'+w.temp+'°C</b></div>'
  }
  panel('Weather forecast',list+'<p>Rain keeps most foragers home. Sunny summer days bring the strongest nectar flow.</p>')
 }
 function settings(){
- panel('Settings',btn('scene','Landscape · '+names[G.scene])+btn('audio','Sound · '+(muted?'Off':'On'))+btn('score',icon('music')+'Ambient music · '+(G.music?'On':'Off'))+btn('motion','Animation · '+(G.still?'Off':'On'))+btn('help','How to play')+'<p>Progress saves automatically in this browser.</p>'+btn('reset','Start over','reset'))
+ panel('Settings',btn('startYear','Start a new season','gold')+btn('scene','Landscape · '+names[G.scene])+btn('audio','Sound · '+(muted?'Off':'On'))+btn('score',icon('music')+'Ambient music · '+(G.music?'On':'Off'))+btn('motion','Animation · '+(G.still?'Off':'On'))+btn('help','How to play')+'<p>Progress saves automatically in this browser.</p>')
 }
 function help(){
- panel('How to play',`<p><b>Your goal</b> is to get all three colonies ready for winter by day 42 and harvest at least 6 kg of honey in total. Open <b>Apiary</b> to check your progress.</p>
+ panel('How to play',`<p><b>Your goal</b> is to get every colony ready for winter by October 23 and harvest at least 6 kg of honey in total. Open <b>Apiary</b> to check your progress.</p>
  <h3>Walk the yard</h3><p>Choose Walk to explore with sound. Drag to look around and use the stick or WASD to move. Tap a hive to approach it, then inspect it.</p><h3>Inspect a hive</h3><p>Tap a hive and puff smoke to calm the bees. Lift off the metal lid and inner cover. Drag up on a numbered bar or tap to pull its frame. Flip the comb and look for eggs, curled larvae, tan capped brood and pale honey caps. Find the queen by her white dot.</p>
  <p>Set any honey supers and the upper deep aside to reach the lower brood box. Hang one frame on the rest while you examine another. Retrieve it and return it before moving the box. Close hive puts everything back automatically. Drag sideways to orbit. Add a super from Tools or with the top box open. Swap frames within a box to make room in the centre. Brood in the two outer positions on either end has a lower survival rate.</p>
- <h3>Care for the colony</h3><p>Open Field reports in the inbox to find colonies asking for help. Act before the deadline or see how the colony copes on its own. Collect honey to fill orders and earn extra supplies. Count mites on the tray. High counts unlock mite care in Tools. Feed if stores run low. Choose a queen from the breeder or raise a daughter. Each season draws three different family lines, and workers gradually inherit new traits as they emerge. To send a frame to another colony, pull a deep frame and choose Swap.</p>
- <h3>Milestones</h3><p>Visit the milestones in your journal. Tap the white-marked queen on a frame to record a sighting. Use the camera in the yard or on a walk to make photos. Change the light from the landscape menu below the title.</p><h3>Follow the season</h3><p>Use Next Day to advance time. Nectar ripens into honey and workers emerge after 21 game days. The Journal tracks changes each day. In Fly, choose your hive, find nectar and pollen, then report home before advancing the day. In Walk, choose Forage trail to find three patches each week and help the colony with the lightest stores. Spring, summer and autumn each last 14 days.</p>
+ <h3>Care for the colony</h3><p>Open Field reports in the inbox to find colonies asking for help. Act before the deadline or see how the colony copes on its own. Collect honey to fill orders and earn extra supplies. Count mites on the tray. High counts unlock mite care in Tools. Feed if stores run low. Choose a queen from the breeder or raise a daughter. Colonies have distinct family lines, and workers gradually inherit new traits as they emerge. To send a frame to another colony, pull a deep frame and choose Swap.</p>
+ <h3>Milestones</h3><p>Visit the milestones in your journal. Tap the white-marked queen on a frame to record a sighting. Use the camera in the yard or on a walk to make photos. Change the light from the landscape menu below the title.</p><h3>Follow the season</h3><p>Each visit advances five days. Buy a package or nuc in Apiary, or split a strong colony there. Move up to six colonies into two rows. A second deep makes room for brood before you add supers. Nectar ripens into honey and workers emerge after 21 days. The Journal tracks changes each visit. In Fly, choose your hive, find nectar and pollen, then report home before the next visit. In Walk, choose Forage trail to find three patches per bloom and help the colony with the lightest stores. Check the calendar above your yard to see the season progress. Smoke calms a defensive hive for 30 seconds. Persistent threats can kill a colony if ignored.</p>
  <small>Apiary Wilds uses simplified game rules. Real colonies need local beekeeping guidance.</small>`+btn('close','Got it','gold'))
 }
 function overview(){
@@ -123,12 +129,12 @@ function overview(){
 }
 function result(){
  const n=G.hives.filter(ready).length
- panel(n===3&&G.harvest>=6?'A golden season':'Season report','<h3>'+n+' of 3 colonies ready for winter</h3><p>Honey harvested · '+kg(G.harvest)+' of 6 kg</p>'+G.hives.map((h,i)=>'<div class="row"><b>Hive '+(i+1)+'</b><span>'+(ready(h)?'Ready':[(h.bees<12000?'Too few adults':''),(h.queen===null?'No queen':''),(h.mite>=3?'High mites':''),(total(h,'h')<10?'Low stores':'')].filter(Boolean).join(' · '))+'</span></div>').join('')+seasonSummary()+'<p>Review the hives or begin another season.</p>'+btn('close','Review apiary')+btn('spring','Next spring','gold'))
+ panel(n===G.hives.length&&G.harvest>=6?'A golden season':'Season report','<h3>'+n+' of '+G.hives.length+' colonies ready for winter</h3><p>Honey harvested · '+kg(G.harvest)+' of 6 kg</p><p>'+(G.tallies.split||0)+' splits · '+(G.tallies.stings||0)+' stings this season</p>'+G.hives.map((h,i)=>'<div class="row"><b>Hive '+(i+1)+'</b><span>'+(ready(h)?'Ready':!h.bees?'Lost · '+(h.reason||'No workers'):[severe(danger(h))?concern[danger(h)]:'',(h.bees<12000?'Too few adults':''),(h.queen===null?'No queen':''),(h.mite>=3?'High mites':''),(total(h,'h')<10?'Low stores':'')].filter(Boolean).join(' · '))+'</span></div>').join('')+seasonSummary()+'<p>Review the hives or begin another season.</p>'+btn('close','Review apiary')+btn('spring','Next spring','gold'))
 }
 function journal(i=0){
  let h=G.hives[i]
- const history=h.history.map((a,d)=>'<tr><td>'+(d+1)+'</td>'+a.map((v,k)=>'<td>'+(k<2?fmt(v):v.toFixed(2))+'</td>').join('')+'</tr>').reverse().join('')
- panel('Field journal',btn('album','Milestones · '+stamps().filter(a=>a[2]).length+' / '+stamps().length,'stampBtn')+btn('almanac','Season records · Year '+((G.years?.length||0)+1))+'<div class="tabs">'+G.hives.map((x,j)=>btn('journal'+j,x.name,j===i?'gold':'soft')).join('')+'</div>'+forageRun.summary(h)+trends(h)+'<div class="table"><table><thead><tr><th>Day</th><th>Bees</th><th>Brood</th><th>Honey</th><th>Pollen</th><th>Nectar</th></tr></thead><tbody>'+history+'</tbody></table></div><small>Daily colony totals. Stores shown in kilograms.</small><h3>Apiary notes</h3><div class="log">'+G.log.map(([d,m])=>'<p><b>Day '+d+'</b> '+m+'</p>').join('')+'</div>',true)
+ const history=h.history.map((a,d)=>!a?'':'<tr><td>'+calendarDay(d+1)+'</td>'+a.map((v,k)=>'<td>'+(k<2?fmt(v):v.toFixed(2))+'</td>').join('')+'</tr>').reverse().join('')
+ panel('Field journal',btn('album','Milestones · '+stamps().filter(a=>a[2]).length+' / '+stamps().length,'stampBtn')+btn('almanac','Season records · Year '+((G.years?.length||0)+1))+'<div class="tabs">'+G.hives.map((x,j)=>btn('journal'+j,x.name,j===i?'gold':'soft')).join('')+'</div>'+forageRun.summary(h)+trends(h)+'<div class="table"><table><thead><tr><th>Date</th><th>Bees</th><th>Brood</th><th>Honey</th><th>Pollen</th><th>Nectar</th></tr></thead><tbody>'+history+'</tbody></table></div><small>Totals at each visit. Stores shown in kilograms.</small><h3>Apiary notes</h3><div class="log">'+G.log.map(([d,m])=>'<p><b>'+calendarDay(d)+'</b> '+m+'</p>').join('')+'</div>',true)
 }
 
 
@@ -136,11 +142,11 @@ function toolsFor(i){
  toolHive=i;const h=G.hives[i]
  const tabs=active<0?'<div class="tabs">'+G.hives.map((x,j)=>btn('tools'+j,x.name,j===i?'gold':'soft')).join('')+'</div>':''
  let eligible=!h.recheck&&h.check&&h.count>=9&&!h.treat
- panel(title(h),tabs+accessHive(h)+equipment(h)+'<h3 class="amber">'+(issue(h)||'Healthy colony')+'</h3><div class="row"><div><b>Varroa check</b><br><small>'+miteLabel(h)+'</small></div>'+btn('sample','Check','soft',!!h.treat||!h.bees)+'</div><div class="row"><div><b>Mite care</b><br><small>'+(eligible?'Reduces mites over 3 days. Harvest pauses.':'Requires a sample of 3% or higher.')+'</small></div>'+btn('treat','Start care','soft',!eligible||!h.bees)+'</div><div class="row"><div><b>Supplemental feed</b><br><small>'+kg(h.feed)+' in feeder. Bees use feed before honey.</small></div>'+btn('feed','Add 2 kg','soft',h.feed>2||!h.bees)+'</div><div class="row"><div><b>New queen</b><br><small>'+(h.queenDue?'Laying expected on day '+h.queenDue:h.queen===null?'Restart egg laying.':stockLabel(h.stock))+'</small></div>'+btn('queen','Breeding','soft',!!h.queenDue||!h.bees)+'</div>')
+ panel(title(h),tabs+accessHive(h)+equipment(h)+(h.bees?btn('divide:'+i,'Make a split · '+Math.round(h.growth)+'% swarm pressure'):'')+'<h3 class="amber">'+(issue(h)||'Healthy colony')+'</h3><div class="row"><div><b>Varroa check</b><br><small>'+miteLabel(h)+'</small></div>'+btn('sample','Check','soft',!!h.treat||!h.bees)+'</div><div class="row"><div><b>Mite care</b><br><small>'+(eligible?'Reduces mites over 3 turns. Harvest pauses.':'Requires a sample of 3% or higher.')+'</small></div>'+btn('treat','Start care','soft',!eligible||!h.bees)+'</div><div class="row"><div><b>Supplemental feed</b><br><small>'+kg(h.feed)+' in feeder. Bees use feed before honey.</small></div>'+btn('feed','Add 2 kg','soft',h.feed>2||!h.bees)+'</div><div class="row"><div><b>New queen</b><br><small>'+(h.queenDue?'Laying expected '+calendarDay(h.queenDue):h.queen===null?'Restart egg laying.':stockLabel(h.stock))+'</small></div>'+btn('queen','Breeding','soft',!!h.queenDue||!h.bees)+'</div>')
 }
 function care(a){
  let h=G.hives[toolHive],msg
- if(a==='treat'){h.treat=3;msg='Started three days of mite care.'}
+ if(a==='treat'){h.treat=3;msg='Started three turns of mite care.'}
  if(a==='feed'){h.feed+=2;msg='Added 2 kg of feed.'}
  if(a==='queen')return breeding(h)
  if(danger(h)===(a==='feed'?'stores':'mites'))resolve(h,msg)
@@ -167,7 +173,7 @@ function reveal(){
  let h=G.hives[toolHive],v=(sampleCount/3).toFixed(1)
  if(h.check!==G.day)note('Hive '+(toolHive+1)+' · '+sampleCount+' mites in 300 bees ('+v+'%).')
  if(found===sampleCount&&sampleCount>0)G.counted=true;h.check=G.day;h.recheck=false;h.count=sampleCount;if(sampleCount<9&&danger(h)==='mites')resolve(h,'The sample came in below the limit.');save();if(active>=0)showFrame('');else yard()
- panel('Varroa result','<p>Hive '+(toolHive+1)+' · Day '+G.day+'</p><h2 class="amber">'+v+'% · '+sampleCount+' mites / 300 bees</h2><p>'+(found===sampleCount?'You found every mite. ':'You marked '+found+' of '+sampleCount+'. ')+(sampleCount>=9?'This colony is above the game’s mite limit. Start care and check again in three days.':'Below the game’s 3% limit. Check again as the colony grows.')+'</p>'+(sampleCount>=9?btn('treat','Start 3-day mite care','gold'):'')+btn('close','Done'))
+ panel('Varroa result','<p>Hive '+(toolHive+1)+' · '+calendarDay(G.day)+'</p><h2 class="amber">'+v+'% · '+sampleCount+' mites / 300 bees</h2><p>'+(found===sampleCount?'You found every mite. ':'You marked '+found+' of '+sampleCount+'. ')+(sampleCount>=9?'This colony is above the game’s mite limit. Start care and check again in three turns.':'Below the game’s 3% limit. Check again as the colony grows.')+'</p>'+(sampleCount>=9?btn('treat','Start 3-turn mite care','gold'):'')+btn('close','Done'))
 }
 function harvest(){
  panel('Honey harvest','<div class="row"><img src="icon3.webp" class="tiny" alt=""><div class="grow"><h3>'+kg(G.harvest)+' collected</h3><small>Season goal · 6 kg</small></div>'+btn('orders','Orders')+'</div><p>Extract brood-free frames with 2 kg in the super or 2.5 kg in a deep. Leave at least 5 kg in each hive, and aim for 10 kg by winter.</p>'+G.hives.map((h,i)=>{
@@ -188,6 +194,7 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('click',e=>{
  const el=e.target.closest('[data-act]');if(!el||el.disabled)return
  let a=el.dataset.act,n=Number(a.slice(-1));chime(a==='mite'?850:480)
+ if(journeyAction(a))return
  if(walkMode.action(a))return
  if(fieldAction(a))return
  if(a.startsWith('inspect'))return inspect(n)
@@ -214,7 +221,7 @@ document.addEventListener('click',e=>{
  case 'harvest':harvest();break
  case 'settings':settings();break
  case 'reset':panel('Start over?','<p>This replaces your current colonies, journal and past season records with a new game.</p>'+btn('new','Start new game','gold')+btn('close','Keep playing'));break
- case 'new':G={...startGame(),scene:G.scene,still:G.still,music:G.music,light:G.light};toolHive=G.hives.find(h=>h.call).id;$('news').replaceChildren();save();goHome();flash();break
+ case 'new':G=activateYear({...startGame(),scene:G.scene,still:G.still,music:G.music,light:G.light});yardPage=0;toolHive=G.hives.find(h=>h.call).id;$('news').replaceChildren();save();goHome();flash();break
  case 'motion':G.still=!G.still;save();settings();break
  case 'audio':toggleSound();break
  case 'walk':walkMode.enter();break
@@ -231,5 +238,5 @@ document.addEventListener('click',e=>{
 })
 
 
-save();yard();requestAnimationFrame(animate)
+yard();if(firstVisit)newYearMenu(true);else save();requestAnimationFrame(animate)
 addEventListener('load',()=>{if(window.requestIdleCallback)requestIdleCallback(walkMode.warm,{timeout:3000});else setTimeout(walkMode.warm,1200)})

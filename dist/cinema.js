@@ -73,17 +73,20 @@ function dayChange(){
  const s=weather(G.day)
  const plate=document.createElement('div')
  plate.className='slate'
- plate.innerHTML='<div>'+icon(s.icon)+'<span>'+s.season+' &nbsp; · &nbsp; '+names[G.scene]+'</span><h2>Day '+G.day+'</h2></div>'
+ plate.innerHTML='<div>'+icon(s.icon)+'<span>'+s.season+' &nbsp; · &nbsp; '+names[G.scene]+'</span><h2>'+calendarDay(G.day)+'</h2></div>'
  if(!G.still){document.body.append(plate);setTimeout(()=>plate.remove(),1450)}
 }
 function stamps(){
  return [
-  ['Round trip','Inspect all three colonies.',G.hives.every(h=>h.visited),0],
+  ['Installation day','Install a package or a nuc.',!!G.tallies.installed,0],
+  ['Room to grow','Add a deep or a honey super.',!!G.tallies.expand,2],
+  ['Two from one','Keep a split in your own apiary.',!!G.tallies.homeSplit,0],
+  ['Round trip','Inspect every colony.',G.hives.every(h=>h.visited),0],
   ['Mite patrol','Mark every mite in a sample.',G.counted,2],
   ['Queen sighting','Tap a white-marked queen on a brood frame.',G.hives.some(h=>h.sighted),1],
   ['First batch','Extract your first jar of honey.',G.harvest>0,3],
   ['Grand tour','Capture photo in three locations.',(G.film||0).toString(2).split('1').length>=4,4],
-  ['Flower scout','Map three patches in one week on a walk.',!!G.tallies.trail,4],
+  ['Flower scout','Map three patches in one bloom on a walk.',!!G.tallies.trail,4],
   ['Queen breeder','Raise a daughter queen.',!!G.tallies.daughter,1],
   ['Neighbourly','Fill all three honey orders.',G.claims.length===3,3],
   ['Waggle dance','Report both routes to one hive.',G.hives.some(h=>h.scouted?.n&&h.scouted?.p),4],
@@ -91,7 +94,7 @@ function stamps(){
   ['Good company','Meet three neighbouring keepers.',Object.keys(G.exploration?.yards||{}).length>=3,1],
   ['Wildlife book','Record all six animals.',Object.keys(G.exploration?.animals||{}).length===6,1],
   ['On call','Resolve five field reports.',G.completed>=5,2],
-  ['Winter stores','Meet all three winter targets and harvest 6 kg.',G.harvest>=6&&G.hives.every(ready)||G.winterStamp,0]
+  ['Winter stores','Prepare every colony for winter and harvest 6 kg.',G.harvest>=6&&G.hives.every(ready)||G.winterStamp,0]
  ]
 }
 function album(){
@@ -100,9 +103,9 @@ function album(){
  panel('Milestones','<div class="eyeline">'+list.filter(x=>x[2]).length+' of '+list.length+' reached this season</div><div class="stamps">'+list.map(([name,desc,done,p])=>'<div class="stamp '+(done?'earned':'')+'"><div>'+icon(done?'check':art[p])+'<b>'+name+'</b></div><small>'+(done?'Complete':desc)+'</small></div>').join('')+'</div>'+btn('journal0','Field journal','gold'),true)
 }
 function trends(h){
- if(h.history.length<2)return ''
+ if(h.history.filter(Boolean).length<2)return ''
  return '<div class="trends">'+['Bees','Brood','Honey'].map((title,i)=>{
-  const a=h.history.map(d=>d[i]),min=Math.min(...a),span=Math.max(...a)-min
+  const a=h.history.filter(Boolean).map(d=>d[i]),min=Math.min(...a),span=Math.max(...a)-min
   let points=a.map((v,k)=>[140*k/(a.length-1),span?33-(v-min)/span*30:18].join(',')).join(' ')
   return '<div><small>'+title+'</small><b>'+(i===2?kg(a.at(-1)):fmt(a.at(-1)))+'</b><svg viewBox="0 0 140 36"><polyline fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="3" points="'+points+'"/></svg></div>'
  }).join('')+'</div>'
@@ -132,8 +135,8 @@ async function postcard(){
   for(const el of stage.querySelectorAll('.hive img')){
    const [x,y,a,b]=box(el)
    ctx.save();ctx.filter='blur(5px)';ctx.fillStyle='#422015ab';ctx.beginPath();ctx.ellipse(x+a*.58,y+b*.96,a*.6,b*.06,0,0,Math.PI*2);ctx.fill();ctx.restore()
-   const shift=el.parentNode.classList.contains('boxes2')?106:el.parentNode.classList.contains('boxes4')?-106:0
-   const cut=shift<0?155:260
+   const shift=el.parentNode.classList.contains('boxes1')?306:el.parentNode.classList.contains('boxes2')?106:el.parentNode.classList.contains('boxes4')?-106:0
+   const cut=shift===306?460:shift<0?155:260
    ctx.drawImage(el,0,cut,486,900-cut,x,y+b*cut/900,a,b*(900-cut)/900)
    ctx.drawImage(el,0,0,486,cut-shift,x,y+b*shift/900,a,b*(cut-shift)/900+.4)
   }
@@ -154,11 +157,11 @@ async function postcard(){
  out.lineWidth=2;out.strokeStyle='#293737';out.strokeRect(edge,edge,w,h)
  out.fillStyle='#ffc13f';out.font='700 '+w*.066+'px Condensed, sans-serif';out.fillText('APIARY WILDS',edge,paper.height-edge*.9,w*.45)
  out.font='700 '+w*.024+'px Inter, sans-serif';out.textAlign='right';out.fillStyle='#ecf2f2'
- out.fillText(names[scene].toUpperCase()+'   /   '+weather(day).season.toUpperCase()+'   /   DAY '+day,w+edge,paper.height-edge*.96,w*.55)
+ out.fillText(names[scene].toUpperCase()+'   /   '+weather(day).season.toUpperCase()+'   /   '+calendarDay(day).toUpperCase(),w+edge,paper.height-edge*.96,w*.55)
  chime(1800,.08)
  G.film=(G.film||0)|(1<<scene);save()
  panel('Field photo','<div class="print"></div><a class="gold savePrint" download="Apiary-Wilds-'+scenes[scene]+'-day-'+day+'.jpg">Save photo</a>'+btn('close','Back to the apiary'),true)
- paper.setAttribute('aria-label',names[scene]+' photo, day '+day)
+ paper.setAttribute('aria-label',names[scene]+' photo, '+calendarDay(day))
  dialog.querySelector('.print').append(paper)
  dialog.querySelector('.savePrint').href=paper.toDataURL('image/jpeg',.94)
 }

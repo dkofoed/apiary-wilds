@@ -1,7 +1,8 @@
 const walkMode=(()=>{
  const {sin,cos,atan2,hypot,PI,max,min,abs}=Math,tau=PI*2
- const home=[{x:-1.92,z:.1,a:.17},{x:0,z:-.32,a:0},{x:1.92,z:.1,a:-.17}]
- home.forEach((q,i)=>{q.n=i;q.id='h'+i;q.kind='hive'})
+ const stands=[{x:-1.92,z:.1,a:.17},{x:0,z:-.32,a:0},{x:1.92,z:.1,a:-.17},{x:-1.92,z:-2.32,a:.17},{x:0,z:-2.74,a:0},{x:1.92,z:-2.32,a:-.17}]
+ let home=stands.slice(0,3)
+ stands.forEach((q,i)=>{q.n=i;q.id='h'+i;q.kind='hive'})
  const pics={},plants=[],objects=[],bounds=[],labels=[],keys=new Set()
  const layer=document.createElement('canvas'),lc=layer.getContext('2d',{alpha:false,willReadFrequently:true}),floor=document.createElement('canvas'),fc=floor.getContext('2d',{willReadFrequently:true})
  let on=false,can,c,w,h,F,X,Z,eye,yaw,tilt,sy,cy,st,ct,grass,field,cache='',last=0,joy,look,tip=0,gait=0,moving=0
@@ -332,7 +333,7 @@ const walkMode=(()=>{
     let x=q.x+.29*sin(q.a)+.093*sin(a)+r*(1.43*cos(a)+.12*cos(7*t+k))
     let z=q.z+.37*cos(q.a)+r*(.68+sin(a)*1.42+.09*sin(5*t+k))
     let y=.167+r*(.84+.57*sin(k*44)+.085*cos(t*6+k))
-    if(hypot(x-q.x,z-q.z)<.37&&y<1.14+.221*(boxCount(G.hives[i])-3))continue
+    if(hypot(x-q.x,z-q.z)<.37&&y<1.14+.221*((q.boxes||boxCount(G.hives[i]))-3))continue
     const p=project(x,y+base,z)
     if(!p||p[3]<.23||p[0]<0||p[0]>w||p[1]<0||p[1]>h)continue
     if(bounds.some(b=>b.dist+.18<p[3]&&Math.abs(p[0]-b.x)<b.width*.81&&p[1]>b.top+25&&p[1]<b.bottom-20))continue
@@ -600,7 +601,7 @@ const walkMode=(()=>{
  function toggleTrail(){
   clear()
   if(onTrail){onTrail=false;goal=chooseGoal();return}
-  if(marks().length===3)return say(trailWeek()<5?'Trail complete · New bloom on day '+(8+7*trailWeek()):'All patches mapped this week')
+  if(marks().length===3)return say(trailWeek()<5?'Trail complete · New bloom on '+calendarDay(8+7*trailWeek()):'All patches mapped this bloom')
   findTrail();tip=0;say('Map three patches to earn a supply and boost forage.')
  }
  function approach(i){navigate(flying<0?home[i]:home[flying])}
@@ -775,12 +776,12 @@ const walkMode=(()=>{
 
  function launchPanel(){
   clear()
-  panel('Fly as a forager','<p>Choose your colony. Scout flowers, then fly home and dance to share their location. Each colony can learn one nectar and one pollen route per day.</p>'+
+  panel('Fly as a forager','<p>Choose your colony. Scout flowers, then fly home and dance to share their location. Each colony can learn one nectar and one pollen route per visit.</p>'+
    G.hives.map(h=>{
     const pack=forageRun.cargo(h.id),found=pack.loads.map(material)
     const active=Object.values(h.scouted||{}).filter(a=>a.until>=G.day)
-    const line=found.length?'Ready to report · '+found.join(' + '):active.length?'Working '+active.map(a=>a.name+' to day '+a.until).join(' · '):h.bees.toLocaleString()+' bees · Scout a new route'
-    return pickButton('exp-launch-'+h.id,title(h),h.bees?line:'Colony lost','hive'+h.id,!h.bees)
+    const line=found.length?'Ready to report · '+found.join(' + '):active.length?'Working '+active.map(a=>a.name+' to '+calendarDay(a.until+1)).join(' · '):h.bees.toLocaleString()+' bees · Scout a new route'
+    return pickButton('exp-launch-'+h.id,title(h),h.bees?line:'Colony lost','hive'+h.id%3,!h.bees)
    }).join(''))
  }
  function specimen(p,caption){
@@ -791,7 +792,7 @@ const walkMode=(()=>{
   let can=flying>=0&&forageRun.canSample(G.hives[flying],p)
   const info=material(p)+' · Up to '+Math.round(p.amount*1000)+' g each day'
   panel('In bloom',specimen(p,info)+(flying<0?'<p>Come back as a forager to give your colony the location.</p>'+btn('exp-track','Fly here as a bee','gold'):
-   can?'<p>Carry this location back to '+home[flying].name+'. Recruited workers can visit for three days, depending on the weather and available comb.</p>'+btn('exp-sample','Sample '+material(p).toLowerCase(),'gold'):
+   can?'<p>Carry this location back to '+home[flying].name+'. Recruited workers can visit for three turns, depending on the weather and available comb.</p>'+btn('exp-sample','Sample '+material(p).toLowerCase(),'gold'):
    '<p>Your colony already has a '+material(p).toLowerCase()+' location for today.</p>')+btn('exp-blooms','Other flowers'))
  }
  function sample(){
@@ -801,7 +802,7 @@ const walkMode=(()=>{
   goal=home[flying];chime(740,.25)
   const other=nearestSet(wilds.patches).find(a=>forageRun.canSample(h,a))
   collected=other
-  panel('Location learned',specimen(p,material(p)+' · '+h.name)+'<p>Return to the landing board and dance for your sisters before the end of the day.</p>'+
+  panel('Location learned',specimen(p,material(p)+' · '+h.name)+'<p>Return to the landing board and dance for your sisters before the next visit.</p>'+
    btn('exp-return','Fly home · '+rangeText(dist(goal)),'gold')+
    (other?btn('exp-next','Also find '+material(other).toLowerCase()+' · '+rangeText(dist(other))):'')+btn('walkHome','Fast travel home'))
  }
@@ -816,7 +817,7 @@ const walkMode=(()=>{
   chime(830,.4)
   goal=chooseGoal()
   const next=goal?.kind==='patch'
-  panel('Dance complete','<div class="waggle"><img src="bee0.webp" alt=""></div><p><b>'+h.name+'</b> has learned the way to '+found.map(s=>s.name.toLowerCase()).join(' and ')+'. Use Next Day to see the effect in your colony. The routes are recorded in the journal.</p>'+
+  panel('Dance complete','<div class="waggle"><img src="bee0.webp" alt=""></div><p><b>'+h.name+'</b> has learned the way to '+found.map(s=>s.name.toLowerCase()).join(' and ')+'. Choose +5 days to see the effect in your colony. The routes are recorded in the journal.</p>'+
    btn('exp-overview','Back to the apiary','gold')+(next?btn('exp-return','Scout '+material(goal).toLowerCase()):btn('fly','Fly for another colony'))+btn('close','Explore'))
  }
  function neighbour(a){
@@ -845,7 +846,7 @@ const walkMode=(()=>{
    note(a.name+' spotted near '+place()+(complete?' · All six species · +2 supplies.':'.'));save()
   }
   const seen=Object.keys(d.animals).length
-  panel('Wildlife journal',specimen(a,'First spotted on day '+d.animals[a.pic])+
+  panel('Wildlife journal',specimen(a,'First spotted on '+calendarDay(d.animals[a.pic]))+
    '<p>'+seen+' of 6 species seen. '+(seen<6?'Spot all six to earn two supplies. Look for goats in the high country and mallards on the lake.':'Collection complete · Two supplies earned.')+'</p>'+
    '<div class="sightings">'+Object.entries(wilds.wildlife).map(([k,n])=>'<img class="'+(d.animals[k]?'seen':'')+'" src="'+k+'.webp" alt="'+n+'" title="'+n+'">').join('')+'</div>'+
    btn('exp-animals','Look for more','gold')+btn('close','Keep exploring'))
@@ -864,10 +865,10 @@ const walkMode=(()=>{
    '<div class="mapTabs">'+[['yards','Apiaries'],['blooms','Flowers'],['animals','Wildlife']].map(([k,s])=>btn('exp-'+k,s,k===mapTab?'gold':'soft')).join('')+'</div>'+
    (ago?.loads.length?btn('exp-deliver','Return with '+ago.loads.map(material).join(' + '),'gold'):'')+
    '<div class="expList">'+options.map((a,i)=>{
-    const detail=a.kind==='yard'?hardware.label(a)+' · '+a.count+' colonies'+(scored(a)?' · Visited':''):a.kind==='animal'?scored(a)?'Seen on day '+d.animals[a.pic]:'New sighting':material(a)+(scored(a)?' · Already scouted today':' · '+Math.round(a.amount*1000)+' g/day')
+    const detail=a.kind==='yard'?hardware.label(a)+' · '+a.count+' colonies'+(scored(a)?' · Visited':''):a.kind==='animal'?scored(a)?'Seen on '+calendarDay(d.animals[a.pic]):'New sighting':material(a)+(scored(a)?' · Already scouted today':' · '+Math.round(a.amount*1000)+' g/day')
     return pickButton('exp-dest-'+i,(i+1)+'. '+a.name+' · '+rangeText(dist(a))+' '+comp(angleTo(a)),detail,a.kind==='yard'?hardware.portrait(a):a.pic)
    }).join('')+'</div>'+
-   (bee?'':btn('exp-trail',(onTrail?'Leave':'Weekly')+' forage trail · '+marks().length+' / 3'))+btn('walkHome','Fast travel home')+
+   (bee?'':btn('exp-trail',(onTrail?'Leave':'Start')+' forage trail · '+marks().length+' / 3'))+btn('walkHome','Fast travel home')+
    '<p>'+Object.keys(d.yards).length+(Object.keys(d.yards).length===1?' apiary':' apiaries')+' visited · '+Object.keys(d.animals).length+' / 6 animals · '+d.reports+' routes reported · Furthest from home '+rangeText(d.best)+'</p>')
   compass($('chart'),true)
  }
@@ -1013,6 +1014,9 @@ const walkMode=(()=>{
  }
  function pause(){clear();$('walk').hidden=true;$('walk').inert=true}
  function enter(id=-1){
+  if(home.length!==G.hives.length){
+   home=stands.slice(0,G.hives.length);plants.length=0;savedSeed=null
+  }
   if(!soundChosen&&muted)toggleSound(false)
   if(dialog.open)closePop()
   const bee=id>=0
@@ -1061,7 +1065,7 @@ const walkMode=(()=>{
   clear()
   panel('Exploring Apiary Wilds','<p>Drag to look around. Tap open ground to hike there. Push the stick past its rim to run. Use the map for a guided route around water, rocks and trees. Tap an animal to approach it and choose Watch to use binoculars.</p>'+
    '<p>Choose Soar to climb above the canopy. Look down points the camera straight below you. Hold the arrows to adjust altitude. Switch to Bee eyes to see turquoise sparks for nectar and gold for pollen. Sample flowers near the ground and return home to perform a waggle dance.</p>'+
-   '<p>On foot, finish the weekly forage trail for extra forage and a supply. Meet other keepers and spot all six animals to earn more.</p>'+
+   '<p>On foot, finish the forage trail for extra forage and a supply. Meet other keepers and spot all six animals to earn more.</p>'+
    '<p><b>Keyboard</b> · WASD to move, Shift for speed, arrows to turn, R and F to rise and descend, V to change flight view, T to soar, Q to look down, E for the route action, M for the map, H for home and Esc to leave.</p>'+btn('close','Keep exploring','gold'))
  }
  function warm(){

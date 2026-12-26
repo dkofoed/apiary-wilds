@@ -33,7 +33,7 @@ const beeAudio=(()=>{
  }
  function setup(){
   if(solo)return
-  voices=[0,1,2].map(voice);solo=voice(3)
+  voices=[0,1,2,4,5,6].map(voice);solo=voice(3)
   // Alternating heel and toe sounds. Gravel has a sharper high end.
   steps=Array.from({length:8},(_,i)=>{
    const grit=i>=4,b=sound.createBuffer(1,7500,24000),a=b.getChannelData(0)
@@ -54,9 +54,10 @@ const beeAudio=(()=>{
   if(t-last<.04)return
   last=t;let near=Infinity
   voices.forEach((set,i)=>{
+   if(!G.hives[i]||points&&!points[i])return set(0,0,680,1,t)
    const hive=G.hives[i],agitation=hive.alarm*.022+(100-hive.workers[3])*.0008+(hive.queen===null?.053:0)
    const strength=clamp(hive.bees/28000,0,1.33)*(active===i?1:.57+.44*traffic(hive))
-   let level=.056,dir=.5*(i-1),tone=680
+   let level=.056,dir=.5*(i%3-1),tone=680
    if(points){
     const {distance,right,forward}=points[i]
     if(strength)near=Math.min(near,distance)

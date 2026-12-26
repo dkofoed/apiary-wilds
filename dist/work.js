@@ -11,6 +11,7 @@ const work=(()=>{
  const paints=[['#e8a84b','#f2af50','#f7b64c'],['#faf1df','#fff7e8','#f7efdf'],['#719794','#799c98','#7b9c95']]
  const fronts=paints.map((_,i)=>{const p=new Image();p.src='hive'+i+'.webp';return p})
  function enamel(index,k){
+  index%=3
   const p=fronts[index],key='enamel'+index+k
   if(mats.has(key))return mats.get(key)
   if(!p.naturalWidth)return texture('wall'+index+k,1,paints[index][k],'wall',k+index*5)
@@ -24,6 +25,29 @@ const work=(()=>{
  let canvas,c,W,H,dpr,top,held,motion,hand,focus,angle,pitch,scale,hover,targets,smoked,heat,puffs,rest,rotation,cam,camStart,camEnd
  const now=()=>performance.now(), hive=()=>G.hives[active],frame=()=>hive().frames[pos]
  const mix=(a,b,x)=>a+(b-a)*x, ease=t=>t*t*(3-2*t), segment=(p,a,b)=>ease(clamp((p-a)/(b-a),0,1))
+ let stingAt=0,stingCount=0
+ function sting(ms){
+  const h=hive(),alert=$('stingAlert')
+  const defensive=h.bees&&!smoked&&heat>=3&&top<lid
+  if(!defensive){
+   stingAt=0;alert.hidden=true;return
+  }
+  alert.hidden=false
+  if(!stingAt){stingAt=ms+1250;$('stingText').textContent='Defensive · Use smoke'}
+  if(ms<stingAt)return
+  stingAt=ms+1950;stingCount++;tally('stings')
+  $('stingText').textContent=stingCount+(stingCount===1?' sting':' stings')+' · Use smoke'
+  const hit=$('stingHit'),i=stingCount
+  hit.style.left=(i%2?13:80)+4*Math.sin(i)+'%'
+  hit.style.top=27+(i*29)%44+'%'
+  if(!G.still){
+   hit.animate([{transform:'scale(.32)',opacity:0},{transform:'scale(1)',opacity:1,offset:.18},{transform:'scale(1.3)',opacity:0}],{duration:1260})
+   $('stingEdge').animate([{opacity:.76},{opacity:.1}],{duration:980})
+  }
+  chime(195,.17)
+  if(stingCount===1)note(h.name+' · Stung during inspection. Smoke calms defensive guards.')
+  save()
+ }
  const density=()=>smoked>now()?.47:1+heat*.11
  const mist=document.createElement('canvas');mist.width=mist.height=160
  const mistCtx=mist.getContext('2d'),cloud=mistCtx.createRadialGradient(80,80,0,80,80,80)
@@ -221,7 +245,7 @@ const work=(()=>{
    }
    if(yaw<0)hook()
    if(k>=inner&&hive().bees){
-    for(let i=0;i<16*density();i++){
+    for(let i=0;i<16*density()*hive().bees/26000;i++){
      const q=pt(cam,Math.sin(i*156)*9+Math.sin(t+i),12,27+2*Math.sin(i+t*.7))
      bee(...q,1.9*s,Math.cos(i+t*.6)*2)
     }
@@ -238,7 +262,7 @@ const work=(()=>{
   }
   if(!held&&!motion&&hive().bees){
    const from=pt(cam,0,k<inner?levels[k]+heights[k]:12,k<inner?0:26)
-   for(let i=0;i<8*density();i++){
+   for(let i=0;i<8*density()*hive().bees/26000;i++){
     const phase=t*.51+i*77
     bee(from[0]+s*28*Math.sin(phase)*Math.cos(phase*2.4),from[1]-s*14*Math.sin(phase*1.7),s*1.8,-phase*2.1)
    }
@@ -299,7 +323,7 @@ const work=(()=>{
     if(m.type==='layer'){
      top=m.to?m.k-1:m.k
      const dest=m.to?camEnd:camStart;angle=dest.a;pitch=dest.p
-     if(m.from!==m.to)heat=Math.min(4,heat+.35)
+     if(m.from!==m.to&&!smoked)heat=Math.min(4,heat+.29)
     }
     if(m.type==='pull'){
      held=!!m.to
@@ -311,9 +335,9 @@ const work=(()=>{
     if(!canvas)return
    }
   }
-  if(smoked&&smoked<now()){smoked=0;ui();if(held)drawComb(frame(),hive())}
+  if(smoked&&smoked<now()){smoked=0;heat=Math.max(heat,tone(hive())*2.1);ui();if(held)drawComb(frame(),hive())}
   if(smoked)$('mood').textContent='Calm · '+Math.ceil((smoked-now())/1000)+'s'
-  c.clearRect(0,0,W,H);scene(t)
+  c.clearRect(0,0,W,H);scene(t);sting(ms)
  }
  function knock(freq){
   if(muted||!sound)return
@@ -327,6 +351,7 @@ const work=(()=>{
  function smoke(){
   if(!cam)return
   smoked=now()+30000;heat=0;hive().alarm=0;save()
+  cached=false;stingAt=0;$('stingAlert').hidden=true
   if(!G.still){
    let [x,y]=pt(cam,0,top<inner?levels[top]+heights[top]:12,top<inner?8:27)
    for(let i=0;i<30;i++)puffs.push({x:x+(Math.random()-.5)*cam.s*25,y,start:now()+i*26,r:cam.s*(6+Math.random()*7),v:(Math.random()-.4)*cam.s*23})
@@ -480,7 +505,7 @@ const work=(()=>{
   const restore=k<lid&&!held?b('restore',k===inner?'Replace lid':k===inner-1?'Replace cover':k>=1?'Replace super':'Replace upper box',k?'soft':'gold'):''
   const rightBtn=k||held?right:''
   const restBtn=held?(rest==null?b('hang','Hang frame'):''):rest!=null?b('rest','Retrieve '+(rest%10+1),'gold'):''
-  const extra=held&&canPick(h,f)?btn('pick','Harvest '+kg(f.h),'soft harvestBtn'):!held&&rest==null&&k===inner-1&&inner<4&&h.bees?btn('expand:'+active,'Add super','soft',!G.supplies):''
+  const extra=held&&canPick(h,f)?btn('pick','Harvest '+kg(f.h),'soft harvestBtn'):!held&&rest==null&&k===inner-1&&inner<4&&h.bees?btn('expand:'+active,inner===1?'Add deep':'Add super','soft',!G.supplies):''
   busy.innerHTML=`<div class="wtop"><div class="workname glass"><h2>${h.name}</h2><span>${label}</span></div>
   <div class="wmenu">${btn('audio',icon(muted?'mute':'sound'),'round audioBtn',false,muted?'Enable sound':'Mute sound')}${round('help','help','How to play')}${b('done','Close hive '+icon('close'),'soft endHive')}</div></div>
   <div class="wstatus">${b('info','<span class="signal '+(issue(h)?'warn">!':'">')+'</span>'+(issue(h)||'Colony')+' '+icon('down'),'glass infoBtn')}${btn('tools','Hive tools','glass infoBtn')}<span class="glass mood" id="mood">${mood}</span></div>
@@ -493,11 +518,12 @@ const work=(()=>{
  function frameInfo(f,h){
   const e=sum(f.b.slice(0,3)),l=sum(f.b.slice(3,9))
   const data=[['Eggs',fmt(e)],['Larvae',fmt(l)],['Capped brood',fmt(brood(f)-l-e)],['Honey',kg(f.h)],['Pollen',kg(f.p)],['Nectar',kg(f.n)]]
-  return (h.call?.frame===f.id&&!side?'<strong class="queen">Swarm cells · See field report</strong>':h.queen===f.id&&!side?'<strong class="queen">'+(h.sighted?'Queen sighted':'Tap the queen · white mark')+'</strong>':'')+'<div class="legend glass">'+data.map(([label,val],i)=>'<div><i class="cell c'+i+'"></i>'+label+'<b>'+val+'</b></div>').join('')+'</div>'
+  const state=h.caged&&f.id===4?'Caged queen':brood(f)&&['chalk','sac'].includes(danger(h))?concern[danger(h)]+' · Check field report':f.drawn<.99?Math.round(f.drawn*100)+'% drawn comb':''
+  return (h.call?.frame===f.id&&!side?'<strong class="queen">Swarm cells · See field report</strong>':h.queen===f.id&&!side?'<strong class="queen">'+(h.sighted?'Queen sighted':'Tap the queen · white mark')+'</strong>':state?'<strong class="queen">'+state+'</strong>':'')+'<div class="legend glass">'+data.map(([label,val],i)=>'<div><i class="cell c'+i+'"></i>'+label+'<b>'+val+'</b></div>').join('')+'</div>'
  }
  function info(){
   let h=hive()
-  panel(title(h),accessHive(h)+'<div>'+metrics(h)+'</div><p>Queen · '+(h.queen===null?'Missing':held&&frame().id===h.queen&&!side?'On this frame':'Present')+'<br>Varroa · '+miteLabel(h)+'</p>'+Array.from({length:inner},(_,j)=>inner-j-1).map(i=>{
+  panel(title(h),accessHive(h)+'<div>'+metrics(h)+'</div><p>Queen · '+(h.caged?'Caged · Check on '+calendarDay(h.queenDue):h.queenDue?'Laying expected '+calendarDay(h.queenDue):h.queen===null?'Missing':held&&frame().id===h.queen&&!side?'On this frame':'Present')+'<br>Varroa · '+miteLabel(h)+'</p>'+Array.from({length:inner},(_,j)=>inner-j-1).map(i=>{
    let rack=h.frames.slice(i*10,i*10+10)
    return '<div class="row"><b>'+names[i]+'</b><small>'+kg(sum(rack.map(f=>f.h)))+' honey · '+fmt(sum(rack.map(brood)))+' brood</small></div>'
   }).join('')+btn('sample','Varroa check','gold',!!h.treat||!h.bees)+btn('tools','Hive tools'))
@@ -533,9 +559,9 @@ const work=(()=>{
   }
  }
  function start(j){
-  arrange(hive());rest=null;top=j==null?lid:Math.floor(j/10);held=false;motion=hand=hover=null;targets=[];scale=1;rotation=smoked=0;heat=tone(hive())*1.7;puffs=[]
+  arrange(hive());rest=null;top=j==null?lid:Math.floor(j/10);held=false;motion=hand=hover=null;targets=[];scale=1;rotation=smoked=0;heat=tone(hive())*2.1;puffs=[];stingAt=stingCount=0
   angle=camera(top).a;pitch=camera(top).p
-  $('inspect').innerHTML='<div class="workland" style="background-image:url('+scenes[G.scene]+'.webp)"></div><canvas id="stage" aria-label="3D hive. Drag sideways to orbit, up to lift."></canvas><div id="workspace"></div><div id="workHud"></div><div hidden><canvas width="1460" height="680" id="wax"></canvas><canvas width="1460" height="680" id="bees"></canvas></div>'
+  $('inspect').innerHTML='<div class="workland" style="background-image:url('+scenes[G.scene]+'.webp)"></div><canvas id="stage" aria-label="3D hive. Drag sideways to orbit, up to lift."></canvas><div id="workspace"></div><div id="workHud"></div><div id="stingAlert" hidden><div id="stingEdge"></div><i id="stingHit"><img src="bee0.webp" alt=""></i><button data-act="wksmoke" id="stingText" aria-live="polite"></button></div><div hidden><canvas width="1460" height="680" id="wax"></canvas><canvas width="1460" height="680" id="bees"></canvas></div>'
   canvas=$('stage');size();bind();ui();scene(0)
   if(j!=null)pull(j%10)
  }
@@ -544,7 +570,7 @@ const work=(()=>{
  function arrow(dir){if(!motion&&!held){angle=clamp(angle+dir*.12,-1.3,1.3)}}
  function exterior(i){
   return {wood:wood(),dark:dark(),metal:texture('zinc',2,null,'metal'),rim:texture('rim',2,null,'band'),
-   wall:[0,1,2].map(k=>enamel(i,k)),side:[0,1,2].map(k=>texture('walk'+i+k,1,paints[i][k],'wall',k+i*5))}
+   wall:[0,1,2].map(k=>enamel(i,k)),side:[0,1,2].map(k=>texture('walk'+i+k,1,paints[i%3][k],'wall',k+i*5))}
  }
  function canExpand(){return !hand&&!motion&&!held&&rest==null&&(top===lid||top===inner-1)}
  function expanded(){

@@ -5,7 +5,7 @@ let anchors=[],last=0,swarm=[],lens=null
 function resize(){
  const c=$('air'),d=Math.min(2,devicePixelRatio||1);c.width=innerWidth*d;c.height=innerHeight*d;c.getContext('2d').scale(d,d)
  const lights=$('lights');lights.width=c.width;lights.height=c.height;lights.getContext('2d').scale(d,d)
- anchors=[...document.querySelectorAll('.hive img')].map((e,i)=>{let b=e.getBoundingClientRect();return [b.left+b.width*.5,b.top+b.height*.743,b.width]})
+ anchors=[...document.querySelectorAll('.hive img')].map((e,i)=>{let b=e.getBoundingClientRect();return [b.left+b.width*.5,b.top+b.height*.743,b.width,+e.closest(".hive").dataset.colony]})
 }
 addEventListener('resize',resize);addEventListener('load',resize)
 function fly(t){
@@ -16,7 +16,7 @@ function fly(t){
  ctx.fillStyle=rain?'#e6f3ff66':'rgba(255,245,169,'+(.38+.36*Math.sin(t*1.7+i))+')'
  ctx.beginPath();ctx.ellipse(x,y,rain?.7:1.6,rain?8:1.6,-.18,0,Math.PI*2);ctx.fill()
  }
- anchors.forEach(([x,y,s],i)=>{
+ anchors.forEach(([x,y,s,i])=>{
  let hive=G.hives[i],n=Math.ceil(traffic(hive)*17)
  landing(ctx,hive,x,y,s,t)
  for(let j=0;j<n;j++){
@@ -53,6 +53,7 @@ function drawComb(f,h){
  function fill(k,p,by){rest.sort((a,b)=>a[by]-b[by]);for(let a of rest.splice(0,Math.round(p*len)))a.t=k}
  fill('egg',sum(f.b.slice(0,3))/cap,'m');fill('larva',sum(f.b.slice(3,9))/cap,'m');fill('brood',sum(f.b.slice(9))/cap,'m')
  fill('pollen',f.p/2,'m');fill('honey',f.h/capacity(f),'top');fill('nectar',f.n/capacity(f),'top')
+ if(f.drawn<1)fill('foundation',1-f.drawn,'m')
  ctx.fillStyle='#b26721';ctx.fillRect(0,0,w,H)
  const path=new Path2D()
  for(let i=0;i<6;i++){let a=Math.PI/3*i;path.lineTo(Math.sin(a)*r,Math.cos(a)*r)}path.closePath()
@@ -60,12 +61,18 @@ function drawComb(f,h){
  for(const {x,y,t} of cells){
  ctx.save();ctx.translate(x,y)
  let l=rand()*14-7
- let [hue,sat,light]={brood:[29,63,51],egg:[24,76,18],larva:[25,79,25],pollen:[rand()<.5?17:43,90,48],honey:[42,75,79],empty:[23,83,17],nectar:[34,96,44]}[t]
+ let [hue,sat,light]={foundation:[42,60,69],brood:[29,63,51],egg:[24,76,18],larva:[25,79,25],pollen:[rand()<.5?17:43,90,48],honey:[42,75,79],empty:[23,83,17],nectar:[34,96,44]}[t]
+ if(t==='foundation'){
+  ctx.fillStyle='hsl(40 63% '+(68+l*.38)+'%)';ctx.fill(path);ctx.lineWidth=1;ctx.strokeStyle='#d19742';ctx.stroke(path);ctx.restore();continue
+ }
  let sealed=t==='brood'||t==='honey',g=ctx.createRadialGradient(-2,-3,1,0,0,r),shade=v=>'hsl('+hue+' '+sat+'% '+(light+l+v)+'%)'
  g.addColorStop(0,shade(sealed?9:-7));g.addColorStop(.71,shade(0));g.addColorStop(1,shade(sealed?-17:15))
  ctx.fillStyle=g;ctx.fill(path);ctx.lineWidth=sealed?1.25:2.1;ctx.strokeStyle=t==='honey'?'#e5b873':t==='brood'?'#93501e':'#dc9436';ctx.stroke(path)
  ctx.beginPath();ctx.arc(0,0,7.65,sealed?3.45:.45,sealed?5.45:2.42);ctx.strokeStyle=sealed?'#fff5bc61':'#ffce686e';ctx.lineWidth=1.35;ctx.stroke()
  if(t==='larva'){ctx.rotate(rand()*6);ctx.beginPath();ctx.arc(0,0,4.4,.25,5.25);ctx.lineWidth=4;ctx.strokeStyle='#fff3ca';ctx.stroke()}
+ if(t==='larva'&&['sac','chalk'].includes(danger(h))&&rand()<.48){
+  ctx.fillStyle=danger(h)==='chalk'?'#d8d6c9':'#744029';ctx.beginPath();ctx.ellipse(0,0,4.1,6.9,rand()*3,0,7);ctx.fill()
+ }
  if(t==='egg'){ctx.fillStyle='#fffbd4';ctx.beginPath();ctx.ellipse(0,0,1.6,4.6,rand()*1.4-.7,0,7);ctx.fill()}
  if(t==='nectar'){ctx.fillStyle='#fff6b6';ctx.beginPath();ctx.ellipse(3,3,2.8,1.6,-.6,0,7);ctx.fill()}
  if(sealed)for(let q=0;q<6;q++){ctx.fillStyle=q%2?'#5b350c30':'#ffeea633';ctx.fillRect(rand()*12-6,rand()*12-6,1.7,1.8)}
@@ -74,11 +81,27 @@ function drawComb(f,h){
  const border=ctx.createLinearGradient(0,0,0,H);border.addColorStop(0,'#361602ac');border.addColorStop(.055,'#39170400');border.addColorStop(.93,'#39170400');border.addColorStop(1,'#3917047a')
  ctx.fillStyle=border;ctx.fillRect(0,0,w,H)
  if(h.call?.frame===f.id&&!side)swarmCells(ctx,w,H)
+ if(h.caged&&f.id===4&&!side){
+  ctx.fillStyle='#986232';ctx.fillRect(625,142,210,376);ctx.fillStyle='#302719';ctx.fillRect(646,163,168,334)
+  if(bugs[1].naturalWidth)ctx.drawImage(bugs[1],675,244,110,158)
+  ctx.fillStyle='#d8c797aa'
+  for(let k=0;k<12;k++)ctx.fillRect(650+k*14,163,2,334)
+  for(let k=0;k<24;k++)ctx.fillRect(646,166+k*14,168,2)
+ }
  swarm=[]
  if(h.bees&&h.queen===f.id&&side===0)swarm.push({queen:1,x:835,y:H*.5,k:rand()*6})
- for(let i=0;i<Math.min(82,h.bees/400*(brood(f)?1:.48))*work.density();i++){
- let x=rand()*(w-100)+50,y=rand()*(H-100)+50
- if(!swarm.some(b=>Math.hypot(x-b.x,y-b.y)<(b.queen?110:66)))swarm.push({queen:0,x,y,k:rand()*99})
+ // Frame coverage follows the size of the cluster and its brood centre.
+ const warm=brood(f)>0||h.queen===f.id||h.caged&&f.id===4
+ const cluster=warm?1:f.id>=20?.36:(f.drawn??1)<.15?.14:.57
+ const target=Math.round(Math.min(230,Math.pow(h.bees/42500,1.5)*166)*cluster*work.density()*(H/693))
+ const cols=19,rows=Math.floor((H-36)/63)
+ const slots=shuffle(Array.from({length:cols*rows},(_,j)=>j),rand)
+ for(const j of slots){
+  if(swarm.length>=target)break
+  const x=63+j%cols*74+rand()*21-10,y=48+Math.floor(j/cols)*(H-91)/(rows-1)+rand()*18-9
+  if(h.caged&&f.id===4&&!side&&Math.abs(x-730)<130)continue
+  if(swarm[0]?.queen&&Math.hypot(x-swarm[0].x,y-swarm[0].y)<93)continue
+  swarm.push({queen:0,x,y,k:rand()*99})
  }
  lens=null
  crawl(0)

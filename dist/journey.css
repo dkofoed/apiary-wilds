@@ -1,0 +1,70 @@
+/* Seasonal HUD and stand rows */
+#hives .boxes1 img{clip-path:inset(51.1% 0 0)}
+#hives .boxes1>span{top:34%;clip-path:inset(0 0 82.75%)}
+#hives .hive .tag.stack1{bottom:calc(66% + 30px)}
+#hives .hive:nth-child(n){width:var(--size);left:calc(50% + var(--offset)*var(--space) - var(--size)/2)}
+#seasonBar{position:absolute;z-index:2;display:flex;align-items:center;gap:9px;top:calc(max(3.5vh,24px) + 60px);left:50%;transform:translateX(-50%);white-space:nowrap}
+#seasonBar button{border-radius:24px;min-height:38px;padding:9px 17px;background:#0c191bd9;font:700 13px Inter,sans-serif;box-shadow:var(--shadow);border:var(--line)}
+#seasonBar .axis{display:flex;align-items:center;gap:11px}
+.axis strong{color:#ffca58}
+.axis i,.rail{height:5px;display:block;width:98px;background:#ffffff35;border-radius:9px;overflow:hidden}
+.axis i b,.rail i{display:block;background:var(--gold);height:100%;border-radius:9px}
+.axis .remaining{display:none}
+#seasonBar .switchRow{background:var(--gold);color:#171e1b}
+#yard #news{top:calc(max(3.5vh,24px) + 111px)}
+#news button{max-width:86vw}
+#pop .tabs{flex-wrap:wrap;gap:7px}
+#pop .tabs button{min-width:fit-content}
+#pop .portrait small{display:block;margin-top:5px}
+#pop .family .portrait div{font-size:14px;line-height:1.6}
+#pop .family .portrait img{object-fit:contain}
+#pop .seasonline>div:not(.rail){display:flex;align-items:center;justify-content:space-between;gap:7px}
+.seasonline strong{color:var(--gold);font-size:14px;text-align:center}
+#pop .seasonline .rail{width:100%;height:7px;margin:12px 0 8px}
+.months{font-size:12px;color:#c1cfca}
+.seasonIntro{display:grid;gap:5px;align-content:end;background:linear-gradient(0deg,#0e1b1bef,transparent 95%),url(cedar.webp) center 52%/cover;border-radius:14px;min-height:132px;padding:16px}
+.seasonIntro b{font-size:21px;letter-spacing:-.6px}
+.seasonIntro span{color:#ffd471;font-size:14px;font-weight:bold}
+#pop .dangerNote{border-left:3px solid #fc895f;padding:10px 14px;color:#ffc3a4;background:#eb452b1a;font-size:14px;line-height:1.4}
+#pop .choice small{line-height:1.42}
+#pop .choice strong{color:var(--gold)}
+.rack{position:relative;display:flex;gap:1.4%;aspect-ratio:1.75;background:linear-gradient(100deg,#1c150d,#372317);border:11px solid #c58847;box-shadow:0 0 0 3px #76512e,inset 0 7px 20px #090401;border-radius:5px;margin:7px 4px}
+.rack i{flex:1;display:grid;align-items:end;justify-items:center;font-style:normal;padding-bottom:6px;background:linear-gradient(100deg,#925631,#e5ab69 13%,#bc7c38 62%,#905022);border-radius:2px;color:#342111;position:relative;font-size:13px}
+.rack i.gap{color:#927957;background:linear-gradient(0deg,#e8be8422,transparent)}
+.rack i.occupied{background:linear-gradient(95deg,#693317,#c17631,#e4ad73,#70330c)}
+.rack img{width:5%;transform:rotate(var(--a));position:absolute;pointer-events:none;filter:drop-shadow(0 2px 2px #1a0c0588)}
+.rack em{position:absolute;top:41%;font:700 13px Inter;background:#fff6ce;border:2px solid #ffc535;padding:5px;color:#39270e;z-index:1;border-radius:4px}
+#stingAlert,#stingEdge{position:absolute;inset:0;pointer-events:none;z-index:6}
+#stingEdge{background:radial-gradient(ellipse at center,transparent 47%,#e83d1975 82%,#ec3013);opacity:.12}
+#stingHit{position:absolute;display:grid;place-items:center;opacity:0;background:radial-gradient(#fdb676,#cd301edd 9%,transparent 70%);border-radius:50%;width:110px;height:110px}
+#stingHit img{width:34%;transform:rotate(49deg)}
+#stingText{position:absolute;left:50%;top:16%;transform:translateX(-50%);pointer-events:auto;white-space:nowrap;border-radius:13px;color:white;background:#9c321d;box-shadow:0 5px 25px #3711097d;border:1px solid #f68859;padding:13px 20px}
+@media(max-width:730px){
+ #seasonBar{top:calc(max(20px,env(safe-area-inset-top)) + 8.5vw + 60px);gap:5px}
+ #seasonBar button{font-size:12px;padding:9px 11px}
+ #seasonBar .axis{gap:8px}
+ .axis i{width:15vw}
+ #yard #news{top:calc(max(20px,env(safe-area-inset-top)) + 8.5vw + 107px)}
+ #pop .family .tabs button{font-size:13px;padding:9px 8px}
+ #pop .family .tabs{gap:5px}
+ #stingText{top:24%;font-size:14px}
+ #pop .eyeline{letter-spacing:0}
+ #pop .seasonline strong{font-size:13px}
+}
+@media(max-height:550px) and (orientation:landscape){
+ #seasonBar{top:54px;gap:6px}
+ #seasonBar button{min-height:27px;padding:6px 10px;font-size:11px}
+ .axis i{width:54px}
+ #yard #news{top:86px}
+ #hives .hive .tag.stack1{bottom:calc(66% + 18px)}
+ #stingText{top:21%;padding:9px 13px;font-size:14px}
+}
+@media(max-width:374px){.axis span{display:none}}
+
+
+#pop .dispatch b{white-space:nowrap;min-width:56px;font-size:13px;padding:2px 3px}
+@media(max-height:550px) and (orientation:landscape){
+ #yard #news{left:1.6vw;right:auto;top:86px;max-width:17vw;transform:none}
+ #yard #news button{max-width:100%;padding:8px;font-size:12px}
+ #yard #news button b{display:none}
+}

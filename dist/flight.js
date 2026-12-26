@@ -15,8 +15,8 @@ const forageRun=(()=>{
   const total=latest&&latest.day===G.day?Math.round((latest.p+latest.n)*1000):0
   if(!routes.length&&!total)return ''
   return '<div class="order"><h3>Forage flights</h3>'+
-   (total?'<p>Last flight · '+Math.round(latest.n*1000)+' g extra nectar · '+Math.round(latest.p*1000)+' g extra pollen</p>':'')+
-   routes.map(([k,a])=>'<div><b>'+a.name+'</b> · '+(k==='n'?'Nectar':'Pollen')+' · '+a.metres+' m at '+a.bearing+'° · '+(a.until-G.day+1)+' flights left</div>').join('')+'</div>'
+   (total?'<p>Last visit · '+Math.round(latest.n*1000)+' g extra nectar · '+Math.round(latest.p*1000)+' g extra pollen</p>':'')+
+   routes.map(([k,a])=>'<div><b>'+a.name+'</b> · '+(k==='n'?'Nectar':'Pollen')+' · '+a.metres+' m at '+a.bearing+'° · '+(a.until-G.day+1)+' turns left</div>').join('')+'</div>'
  }
  function canSample(h,p){
   const pack=cargo(h.id)
@@ -38,7 +38,7 @@ const forageRun=(()=>{
    bag.used.push(p.id,p.type)
    h.scouted??={}
    h.scouted[p.type]={from:G.day,until:G.day+2,name:p.name,amount:p.amount,bearing:p.bearing,metres:p.metres}
-   memo(h,'Waggle dance · '+p.name+' · '+p.metres+' m at '+p.bearing+'° · '+(p.type==='n'?'Nectar':'Pollen')+' route for three days.')
+   memo(h,'Waggle dance · '+p.name+' · '+p.metres+' m at '+p.bearing+'° · '+(p.type==='n'?'Nectar':'Pollen')+' route for three turns.')
   }
   data().reports+=found.length
   tally('dance');save()
