@@ -33,6 +33,8 @@ function animate(time){
  if(time-last<33||document.hidden||$('pop').open)return
  last=time
  const t=G.still?0:time*.001
+ if(active<0&&walkMode.on){walkMode.tick(time,t);return}
+ beeAudio.update(null)
  if(active<0){fly(t)}else{work.tick(time,t)}
 }
 function drawComb(f,h){
@@ -107,15 +109,9 @@ function ambience(){
   a[i]=z*(.16+.055*Math.sin(2*Math.PI*i/a.length))
  }
  breeze=sound.createBufferSource();breeze.buffer=buf;breeze.loop=true;breeze.connect(sound.destination);breeze.start()
- const buzz=sound.createGain();buzz.gain.value=0;buzz.connect(sound.destination)
- for(let v of [147,149,206,214,282,294]){
-  let b=sound.createOscillator(),l=sound.createOscillator(),d=sound.createGain()
-  b.frequency.value=v;l.frequency.value=.32+Math.random()*1.7;d.gain.value=6
-  l.connect(d).connect(b.frequency);b.connect(buzz);l.start();b.start()
- }
  setInterval(()=>{
   let t=sound.currentTime
-  buzz.gain.setTargetAtTime(active>=0?.006*work.density():.001,t,.25)
+
   if(document.hidden||muted||active>=0||Math.random()>.26||weather(G.day).icon==='rain')return
   const f=1650+Math.random()*700
   for(let i=0;i<3;i++){

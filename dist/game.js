@@ -40,7 +40,7 @@ function yard(){
  $('sky').title='Weather and forecast'
  controls()
  $('hives').innerHTML=G.hives.map((h,i)=>'<button class="hive" style="--offset:'+(i-1)+'" data-act="inspect'+i+'" aria-label="Inspect Hive '+(i+1)+', '+(issue(h)||'Healthy')+'"><img alt="" draggable="false" width="620" src="hive'+i+'.webp"><span class="tag">'+(issue(h)?'<span class="signal warn">!</span>':'<span class="signal"></span>')+'Hive '+(i+1)+'</span></button>').join('')
- $('dock').innerHTML=['Apiary','Journal','Tools','Harvest'].map((n,i)=>btn(n.toLowerCase(),'<img src="icon'+i+'.webp" alt="">'+n,'item'+(!i?' active':''))).join('')+'<span class="divider"></span>'+btn('day',icon('next')+(G.day<42?'Next Day':'Results'),'gold').replace('<button','<button id="advance"')
+ $('dock').innerHTML=['Apiary','Walk','Journal','Tools','Harvest'].map((n,k)=>{const i=[0,4,1,2,3][k];return btn(n.toLowerCase(),'<img src="icon'+i+'.webp" alt="">'+n,'item'+(!i?' active':''))}).join('')+'<span class="divider"></span>'+btn('day',icon('next')+(G.day<42?'Next Day':'Results'),'gold').replace('<button','<button id="advance"')
  document.querySelectorAll('.hive img').forEach(img=>img.onload=resize)
  resize()
 }
@@ -52,7 +52,7 @@ function panel(title,html,wide=false){
  if(!dialog.open)dialog.showModal()
  dialog.scrollTop=0
 }
-function goHome(){work.stop();active=-1;closePop();$('inspect').hidden=true;$('inspect').innerHTML='';$('yard').inert=false;yard()}
+function goHome(){work.stop();active=-1;closePop();$('inspect').hidden=true;$('inspect').innerHTML='';if(walkMode.on)return walkMode.resume();$('yard').inert=false;yard()}
 function flash(){if(!G.still)$('yard').animate([{opacity:.48},{opacity:1}],{duration:650})}
 function advance(){
  if(G.day===42)return result()
@@ -68,7 +68,7 @@ yard();requestAnimationFrame(animate)
 
 const fmt=v=>v.toLocaleString('en-CA'),kg=v=>v.toFixed(1)+' kg'
 function inspect(i,j){
- active=toolHive=i;const h=G.hives[i]
+ if(walkMode.on)walkMode.pause();active=toolHive=i;const h=G.hives[i]
  pos=j??Math.max(0,h.frames.findIndex(f=>f.id===4));side=0;move=zoom=false
  if(h.visited!==G.day){note('Inspected Hive '+(i+1)+' · '+fmt(h.bees)+' bees, '+kg(total(h,'h'))+' honey.');h.visited=G.day}
  closePop();$('yard').inert=true;$('inspect').hidden=false;$('inspect').scrollTop=0
@@ -99,7 +99,7 @@ function settings(){
 }
 function help(){
  panel('Life in Honeyvale',`<p><b>Your goal</b> is to get all three colonies ready for winter by day 42 and harvest at least 6 kg of honey in total. Open <b>Apiary</b> to check your progress.</p>
- <h3>Inspect a hive</h3><p>Tap a hive and puff smoke to calm the bees. Lift off the metal lid and inner cover. Drag up on a numbered bar or tap to pull its frame. Flip the comb and look for eggs, curled larvae, tan capped brood and pale honey caps. Find the queen by her white dot.</p>
+ <h3>Walk the yard</h3><p>Choose Walk to explore with sound. Drag to look around and use the stick or WASD to move. Tap a hive to approach it, then inspect it.</p><h3>Inspect a hive</h3><p>Tap a hive and puff smoke to calm the bees. Lift off the metal lid and inner cover. Drag up on a numbered bar or tap to pull its frame. Flip the comb and look for eggs, curled larvae, tan capped brood and pale honey caps. Find the queen by her white dot.</p>
  <p>Set the honey super and upper deep aside to reach the lower brood box. Hang one frame on the rest while you examine another. Retrieve it and return it before moving the box. Close hive puts everything back automatically. Drag sideways to orbit. Swap frames within a box to make room in the centre. Brood in the two outer positions on either end has a lower survival rate.</p>
  <h3>Care for the colony</h3><p>Start with a Varroa check on Hive 2. Count mites on the tray. High counts unlock mite care in Tools. Add feed if stores run low or replace a missing queen.</p>
  <h3>Follow the season</h3><p>Use Next Day to advance time. Nectar ripens into honey and workers emerge after 21 game days. The Journal tracks changes each day. Spring, summer and autumn each last 14 days.</p>
@@ -191,7 +191,11 @@ document.addEventListener('click',e=>{
  case 'reset':panel('Start over?','<p>This replaces your current colonies and journal with a new game.</p>'+btn('new','Start new game','gold')+btn('close','Keep playing'));break
  case 'new':G={...startGame(),scene:G.scene,still:G.still};toolHive=1;save();goHome();flash();break
  case 'motion':G.still=!G.still;save();settings();break
- case 'audio':sound??=new (window.AudioContext||window.webkitAudioContext)();muted=!muted;if(!muted){sound.resume();ambience();chime(725,.4)}else sound.suspend();controls();if(dialog.open)settings();else if(active>=0)work.refresh();break
+ case 'audio':toggleSound();break
+ case 'walk':walkMode.enter();break
+ case 'walkExit':walkMode.exit();break
+ case 'walkHome':walkMode.reset();break
+ case 'walkHelp':walkMode.help();break
  case 'sample':sample();break
  case 'mite':el.classList.add('marked');el.disabled=true;found++;$('count').textContent=found+' marked';if(found===sampleCount)reveal();break
  case 'reveal':reveal();break

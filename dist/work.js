@@ -113,7 +113,7 @@ const work=(()=>{
    bee(X,Y,v.s*(1.62+r()*.76),a+Math.sin(phase)*1.15)
   }
  }
- function part(v,k,t,access=false,aside=false,covered=false){
+ function part(v,k,t,access=false,aside=false,covered=false,index=active){
   const h=heights[k],lift=access?'lift':aside?'restore':null
   if(k===4){
    block(v,0,0,0,43,h,54,texture('rim',2,null,'band'),texture('zinc',2,null,'metal'))
@@ -130,7 +130,7 @@ const work=(()=>{
    if(lift)target(v,0,h,0,40,51,lift)
    return
   }
-  const wall=texture('wall'+active+k,active===2?0:1,paints[active][k],'wall',k+active*5)
+  const wall=texture('wall'+index+k,index===2?0:1,paints[index][k],'wall',k+index*5)
   block(v,0,0,0,40,h,51,wall,wood())
   if(lift&&k!==0)target(v,0,h/2,25.5,40,h,lift,true)
   if(covered)return
@@ -505,6 +505,14 @@ const work=(()=>{
  function refresh(){cached=false;if(held)drawComb(frame(),hive());ui()}
  function escape(){if(!motion&&!hand){if(held)lower();else if(rest!=null)pull(rest%10);else if(top<4)layer(true);else goHome()}}
  function arrow(dir){if(!motion&&!held){angle=clamp(angle+dir*.12,-1.3,1.3)}}
- return {start,tick,refresh,escape,arrow,names,action,density,stop(){canvas=null;held=false;motion=null}}
+ function exterior(ctx,i,x,y,s,yaw,tilt){
+  const prev=c
+  c=ctx
+  const v=view(x,y,0,s,yaw,tilt)
+  base(v)
+  for(let k=0;k<5;k++)part(at(v,0,levels[k],0),k,0,false,false,true,i)
+  c=prev
+ }
+ return {exterior,start,tick,refresh,escape,arrow,names,action,density,stop(){canvas=null;held=false;motion=null}}
 })()
 

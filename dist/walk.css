@@ -1,0 +1,47 @@
+#walk,#walkCanvas{position:absolute;inset:0;width:100%;height:100%;user-select:none;touch-action:none;overflow:clip}
+#walkCanvas{cursor:grab}
+#walkCanvas:active{cursor:grabbing}
+.walkTop,.marker,.location,.leave{display:flex;align-items:center;gap:9px}
+.walkTop{position:absolute;top:max(3vh,env(safe-area-inset-top));left:3%;right:3%;pointer-events:none;z-index:2}
+.walkTop button{pointer-events:auto}
+.location,.leave{border-radius:40px;font-size:17px;padding:13px 19px;font-weight:700}
+.location{margin-right:auto}
+.location svg{color:var(--gold)}
+.marker{position:absolute;font-size:16px;white-space:nowrap;border-radius:30px;transform:translate(-50%,-100%);padding:7px 15px;gap:7px}
+.marker:hover,.leave:hover{color:var(--gold);border-color:var(--gold)}
+.marker:after{content:'';position:absolute;bottom:-13px;left:calc(50% - 6px);border:6px solid transparent;border-top:7px solid #172821}
+#stick,.radarBtn{position:absolute;bottom:max(5vh,env(safe-area-inset-bottom));aspect-ratio:1;width:clamp(110px,10vw,154px);border-radius:50%;border:2px solid #ffe9afae;display:grid;place-items:center}
+#stick{left:4%;touch-action:none;background:#11231869;box-shadow:inset 0 0 23px #1439218a,0 3px 14px #14271755;cursor:move;backdrop-filter:blur(4px)}
+#stick:after,#stick:before,.radarBtn:before{content:'';position:absolute;inset:13%;border-radius:50%;border:1px dashed #fff5cf78}
+#stick:after{inset:4%;border:3px solid transparent;border-top-color:#fce4a9a6}
+#lever{border-radius:50%;width:42%;aspect-ratio:1;background:radial-gradient(circle at 35% 30%,#fff1ba,#efb550);box-shadow:0 3px 8px #27160880;border:2px solid #fffad1;pointer-events:none}
+.radarBtn{right:4%;width:clamp(90px,8.5vw,136px);background:#142d22ce}
+#radar{position:absolute;width:100%;height:100%}
+#walkTip,#walkInspect{position:absolute;bottom:max(6vh,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);font-size:16px;padding:13px 22px;border-radius:27px;font-weight:bold;text-align:center;white-space:nowrap;z-index:1}
+#walkInspect:hover{transform:translateX(-50%);filter:brightness(1.06)}
+#walkTip{pointer-events:none}
+.touchKeys{display:none}
+@media(max-width:860px),(pointer:coarse){
+.touchKeys{display:inline}.desktopKeys{display:none}
+.walkTop{gap:6px}.location,.leave{padding:10px;font-size:14px;gap:5px}
+#walkTip{font-size:14px}
+.marker{font-size:14px;padding:6px 10px}
+}
+@media(max-width:740px) and (orientation:portrait),(max-aspect-ratio:4/5){
+#dock{max-width:98vw;padding:6px;gap:0}.item{width:15.45%;font-size:clamp(11px,3vw,15px)}#advance{width:21%;font-size:clamp(11px,3vw,15px)}
+#stick{width:102px;left:5%;bottom:max(6vh,env(safe-area-inset-bottom))}
+.radarBtn{width:82px;bottom:max(6vh,env(safe-area-inset-bottom))}
+#walkTip,#walkInspect{bottom:calc(max(6vh,env(safe-area-inset-bottom)) + 126px);padding:10px 14px}
+.location,.leave{font-size:13px;padding:10px 9px}
+.marker{font-size:13px;padding:5px 9px;gap:5px}
+}
+@media(max-height:520px) and (orientation:landscape){
+#dock{gap:1px}.item{padding:4px 5px}#stick{width:85px}.radarBtn{width:71px}
+#walkTip{font-size:13px;padding:9px}
+.walkTop{top:8px}.marker{font-size:13px}
+}
+@media(max-width:560px) and (orientation:landscape){#dock .item img,#dock .divider{display:none}}
+@media(max-width:360px){.location svg,.leave svg{display:none}#dock{width:99vw}.item{font-size:10px}#advance{font-size:10px}}
+#walk .glass,#walk .round,#stick{backdrop-filter:none}
+#walk .marker{transition:none}
+body:has(#walk:not([hidden])) #yard{visibility:hidden}
