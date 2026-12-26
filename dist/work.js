@@ -147,15 +147,20 @@ const work=(()=>{
   c.save();c.translate(x,y);c.rotate(a);c.drawImage(bugs[0],-size*.45,-size*.6,size*.9,size*1.2);c.restore()
  }
  function beesOn(v,k,t,cover){
-  if(!hive().bees)return
-  let r=rng(498+k*88+active)
-  let n=Math.round((cover?8:k>=2?28:65)*density()*hive().bees/25000)
-  for(let i=0;i<n;i++){
-   const a=r()*6.28,phase=t*(.47+r()*.7)+a,j=Math.floor(r()*10)
-   const x=(j-4.5)*3.6+Math.sin(phase)*1.3,z=(r()-.5)*41+1.9*Math.cos(phase*.72)
-   if((held&&pos%10===j&&k===top)||rest===k*10+j)continue
-   let [X,Y]=pt(v,x,0,z)
-   bee(X,Y,v.s*(1.62+r()*.76),a+Math.sin(phase)*1.15)
+  const h=hive()
+  if(!h.bees)return
+  const load=cover?null:frameCoverage(h),activity=density()
+  for(let j=0;j<10;j++){
+   const slot=k*10+j
+   if(!cover&&((held&&pos===slot)||rest===slot))continue
+   const r=rng(498+slot*8383+active)
+   const n=cover?Math.round(.8*activity*h.bees/25000+r()-.5):Math.round(visibleWorkers(load[slot],693,activity)/20)
+   for(let i=0;i<n;i++){
+    const a=r()*6.28,phase=t*(.47+r()*.7)+a
+    const x=(j-4.5)*3.6+Math.sin(phase)*1.3,z=((i+.18+.64*r())/n-.5)*38+1.4*Math.cos(phase*.72)
+    const [X,Y]=pt(v,x,0,z)
+    bee(X,Y,v.s*(1.62+r()*.76),a+Math.sin(phase)*1.15)
+   }
   }
  }
  function part(v,k,t,access=false,aside=false,covered=false,index=active){

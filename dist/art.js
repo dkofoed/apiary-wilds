@@ -88,21 +88,11 @@ function drawComb(f,h){
   for(let k=0;k<12;k++)ctx.fillRect(650+k*14,163,2,334)
   for(let k=0;k<24;k++)ctx.fillRect(646,166+k*14,168,2)
  }
- swarm=[]
- if(h.bees&&h.queen===f.id&&side===0)swarm.push({queen:1,x:835,y:H*.5,k:rand()*6})
- // Frame coverage follows the size of the cluster and its brood centre.
- const warm=brood(f)>0||h.queen===f.id||h.caged&&f.id===4
- const cluster=warm?1:f.id>=20?.36:(f.drawn??1)<.15?.14:.57
- const target=Math.round(Math.min(230,Math.pow(h.bees/42500,1.5)*166)*cluster*work.density()*(H/693))
- const cols=19,rows=Math.floor((H-36)/63)
- const slots=shuffle(Array.from({length:cols*rows},(_,j)=>j),rand)
- for(const j of slots){
-  if(swarm.length>=target)break
-  const x=63+j%cols*74+rand()*21-10,y=48+Math.floor(j/cols)*(H-91)/(rows-1)+rand()*18-9
-  if(h.caged&&f.id===4&&!side&&Math.abs(x-730)<130)continue
-  if(swarm[0]?.queen&&Math.hypot(x-swarm[0].x,y-swarm[0].y)<93)continue
-  swarm.push({queen:0,x,y,k:rand()*99})
- }
+ const queen=h.bees&&h.queen===f.id&&!side?{queen:1,x:835,y:H*.5,k:rand()*6}:null
+ const count=visibleWorkers(frameCoverage(h)[h.frames.indexOf(f)],H,work.density())
+ const layout=rng(G.seed^((h.id*100+f.id)*2+side)*16777619)
+ swarm=placeWorkers(count,w,H,layout,queen,h.caged&&f.id===4&&!side,h.call?.frame===f.id&&!side)
+ if(queen)swarm.push(queen)
  lens=null
  crawl(0)
 }
@@ -112,9 +102,13 @@ function crawl(t){
 
  for(const bug of swarm){
  const {queen,x,y,k}=bug
- let b=bugs[queen],s=queen?103:71+9*Math.sin(k)
+ const b=bugs[queen],s=queen?103:59+6*Math.sin(k)
  if(!b.naturalWidth)continue
- bug.cx=x+16*Math.cos(.55*t+k);bug.cy=y+13*Math.sin(.46*t+2*k);ctx.save();ctx.translate(bug.cx,bug.cy);ctx.rotate(k+.89*Math.sin(.67*t+k)+.11*Math.sin(t*2.4+k));ctx.drawImage(beeStamp(b),-s*.65,-s*.785,s*1.30,s*1.64);ctx.restore()
+ const phase=(.42+.13*Math.sin(3*k))*t+k
+ bug.cx=x+8*Math.cos(phase);bug.cy=y+7*Math.sin(.81*phase+k)
+ ctx.save();ctx.translate(bug.cx,bug.cy)
+ ctx.rotate((bug.heading??k)+.89*Math.sin(1.23*phase)+.11*Math.sin(4.3*phase))
+ ctx.drawImage(beeStamp(b),-s*.65,-s*.785,s*1.30,s*1.64);ctx.restore()
  }
  if(lens||zoom){
  const [x,y]=lens||[730,c.height/2],r=zoom?202:127
