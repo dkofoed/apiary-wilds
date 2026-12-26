@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {layout,hiveParts,garden,move,bees,bank} from '../dist/grove-world.mjs'
+import {layout,hiveParts,garden,move,bees,bank,pickHive,entranceCamera} from '../dist/grove-world.mjs'
 import {gpu} from '../dist/grove-gl.mjs'
 
 // Exercise the actual Three.js scene graph, including instanced meshes and
@@ -38,7 +38,7 @@ for(let n=1;n<=6;n++){
   assert.ok(feet.every(p=>Math.abs(p.y-p.d/2)<1e-7))
   assert.equal(h.parts.filter(p=>p.material.startsWith('side')).length,h.boxes)
   assert.ok(Math.abs(Math.max(...h.parts.map(p=>p.y+p.d/2))-h.height)<1e-6)
-  assert.ok(h.parts.some(p=>p.material==='pine'&&p.z+p.b/2>.45&&p.y<.34))
+  assert.ok(h.parts.some(p=>p.material==='landing'&&p.z+p.b/2>.45&&Math.abs(p.y+p.d/2-.338)<1e-7))
   for(const other of hives)if(other!==h)assert.ok(Math.hypot(h.x-other.x,h.z-other.z)>1.3)
   for(const t of [0,4.5,200]){
    let count=0
@@ -72,3 +72,34 @@ for(let n=1;n<=6;n++){
  }
 }
 console.log('Cedar Lake passed • six layouts, hive stacks, flight paths, collisions and Three.js scene structure')
+
+for(const h of layout(6).map((p,id)=>({...p,id,boxes:2,screen:id%2,flights:94}))){
+ Object.assign(h,hiveParts(h))
+ const seen=new Set()
+ const ca=Math.cos(h.a),sa=Math.sin(h.a)
+ for(let t=0;t<12;t+=.1){
+  bees(h,t,(x,y,z,j,heading,flying,loaded)=>{
+   const lateral=(x-h.x)*ca-(z-h.z)*sa,front=(x-h.x)*sa+(z-h.z)*ca
+   assert.ok(Number.isFinite(heading))
+   if(flying){seen.add('flying');return}
+   assert.ok(front>=.297&&front<.475)
+   assert.ok(Math.abs(lateral)<(h.screen?.087:.172))
+   assert.ok(Math.abs(y-.344)<1e-8)
+   if(Math.cos(heading-h.a)>0){seen.add('depart');assert.equal(loaded,false)}
+   else if(loaded)seen.add('pollen')
+   else seen.add('return')
+  })
+ }
+ assert.equal(seen.size,4)
+ for(const aspect of [390/844,1.6,812/375]){
+  for(const angle of [-.86,.27,.86]){
+   const cam=entranceCamera(h,aspect,angle)
+   const {yaw,pitch}=cam
+   Object.assign(cam,{w:1000*aspect,h:1000,F:500/Math.tan(cam.fov*Math.PI/360),
+    cy:Math.cos(yaw),sy:Math.sin(yaw),cp:Math.cos(pitch),sp:Math.sin(pitch)})
+   assert.equal(pickHive(cam,[h],cam.w/2,500),h.id)
+   assert.equal(pickHive(cam,[{...h,id:100,z:h.z-3},h],cam.w/2,500),h.id)
+  }
+ }
+}
+console.log('Entrances passed • worker landings, pollen returns, screens, rotated cameras and nearest-hit selection')

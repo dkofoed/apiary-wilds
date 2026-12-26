@@ -17,9 +17,9 @@ body:has(#lake:not([hidden])) #yard{display:none}
 #lake .round{width:44px}
 #lakeStick{position:absolute;z-index:3;left:var(--pad);bottom:var(--bottom);border:1.5px solid #ffffff90;background:#0c1b223b;border-radius:100%;height:clamp(90px,14vh,137px);aspect-ratio:1;display:grid;place-items:center;box-shadow:inset 0 0 12px #19201f55;touch-action:none;cursor:move}
 #lakeStick i{width:40%;aspect-ratio:1;border-radius:50%;background:#fff9edc9;border:2px solid #fff;box-shadow:0 4px 13px #13211959;pointer-events:none}
-.lakeTag{position:absolute;transform:translate(-50%,-100%);background:#102022e8;border:var(--line);border-radius:24px;display:flex;gap:7px;align-items:center;padding:9px 13px;line-height:1;font-size:14px;box-shadow:var(--shadow);white-space:nowrap}
+.lakeTag{position:absolute;max-width:150px;transform:translate(-50%,-100%);background:#102022e8;border:var(--line);border-radius:24px;display:flex;gap:7px;align-items:center;padding:9px 13px;line-height:1;font-size:14px;box-shadow:var(--shadow);white-space:nowrap}
 .lakeTag:after{content:'';position:absolute;left:50%;top:100%;height:12px;border-left:1px solid #fff9}
-.lakeTag i{width:7px;height:7px;background:#b0df7c;border-radius:50%}
+.lakeTag b{overflow:hidden;text-overflow:ellipsis}.lakeTag i{width:7px;height:7px;background:#b0df7c;border-radius:50%}
 .lakeTag i.amber{background:#ffba36}
 .lakeTag small{color:#c8d5d3;font-weight:400}
 .lakeTag:hover,.lakeFooter button:hover{color:var(--gold)}
@@ -38,7 +38,7 @@ body:has(#lake:not([hidden])) #yard{display:none}
  .lakeTitle img{width:24px}
  .lakeBar{gap:5px}
  .lakeFooter button{padding:8px;flex-direction:column;gap:5px;font-size:11px}
- .lakeTag{font-size:12px;padding:10px;gap:5px}
+ .lakeTag{max-width:88px;font-size:12px;padding:10px;gap:5px}
  .lakeTag small{display:none}
  #lakeTip{font-size:12px;bottom:calc(var(--bottom) + 135px)}
 }
@@ -46,3 +46,37 @@ body:has(#lake:not([hidden])) #yard{display:none}
 
 #lake .lakeTag:active{transform:translate(-50%,-100%) scale(.96)}
 @media(max-width:365px){#lakeStick{height:82px}.lakeFooter button{padding:6px}.lakeTitle img{display:none}}
+
+#lake.watching :is(.lakeTag,#lakeStick,.lakeFooter){display:none}
+#lakeWatch{position:absolute;bottom:var(--bottom);left:50%;transform:translateX(-50%);width:min(96%,465px);padding:12px;border-radius:20px;border:var(--line);box-shadow:var(--shadow)}
+#lake.watching{background:#101b19}
+.watchRow,#lakePick,#lakeReturn{display:flex;align-items:center;gap:8px}
+.watchRow{justify-content:space-between}
+#lakeTraffic{flex:1;text-align:center;min-width:0}
+#lakeTraffic b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:18px}
+#lakeTraffic small{font-size:13px;color:#ccddd6}
+#lakeWatch button{padding:12px 16px;border-radius:12px;background:#fff1;color:#fff;font:700 15px var(--body)}
+#lakeWatch #lakeInspect{background:#ffc14a;color:#111b19}
+#lakeReturn svg{color:var(--gold);width:20px;height:20px}
+#lakePick{padding-top:10px;margin-top:10px;border-top:1px solid #ffffff24;display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:5px}
+#lakePick:has(button:nth-child(4)){grid-template-columns:repeat(3,1fr)}
+#lakePick button{font-size:14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:10px 6px}
+#lakePick button[aria-pressed=true],#lakeWatch #lakeReturn:hover,#lakePick button:hover{background:#ffbf351f;color:var(--gold)}
+#lakePick button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #ffc14a87}
+#lakeObserve{color:#ffc14a}
+@media(max-width:730px){
+ #lakeStick{height:clamp(78px,24vw,116px)}
+ .lakeFooter{gap:0;padding:5px 3px}
+ .lakeFooter button{padding:8px 6px;min-height:56px}
+ #lakeWatch button{padding:10px 12px}
+}
+@media(max-width:365px){.lakeFooter button{padding:6px 4px}#lakeStick{height:68px}#lake{--pad:8px}}
+@media(max-height:520px){
+ #lakeWatch{width:min(96%,740px);padding:7px 10px;display:flex;align-items:center;gap:15px;bottom:max(10px,env(safe-area-inset-bottom))}
+ #lakePick,#lakePick:has(button:nth-child(4)){display:flex;flex:1;margin:0;padding:0;border:0;overflow-x:auto}
+ #lakePick button{flex:1 0 auto;min-width:63px}
+ .watchRow{flex:0 0 265px;min-width:0}
+ #lakeWatch button{padding:10px;font-size:13px}
+ #lakeTraffic b{font-size:15px}
+ #lakeTraffic small{font-size:12px}
+}

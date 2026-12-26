@@ -23,7 +23,7 @@ function hive(c,h,cam,wood,light){
  const X=(cam.x-h.x)*ca-(cam.z-h.z)*sa,Z=(cam.x-h.x)*sa+(cam.z-h.z)*ca
  const at=(x,y,z)=>cam.project(h.x+x*ca+z*sa,y,h.z+z*ca-x*sa)
  const parts=h.parts.map(p=>({p,d:Math.hypot(p.x-X,p.z-Z)}))
- parts.sort((a,b)=>a.p.y-b.p.y||b.d-a.d)
+ parts.sort((a,b)=>Math.abs(b.p.y-cam.eye)-Math.abs(a.p.y-cam.eye)||b.d-a.d)
  for(const {p} of parts){
   const {x,y,z,w,d,b,material}=p,x0=x-w/2,x1=x+w/2,z0=z-b/2,z1=z+b/2,Y=y+d/2,L=y-d/2
   const side=wood[material],front=wood[p.face]
@@ -31,12 +31,13 @@ function hive(c,h,cam,wood,light){
   if(Z<z0)face(c,side,at(x1,Y,z0),at(x0,Y,z0),at(x1,L,z0),at(x0,L,z0),.21)
   if(X>x1)face(c,side,at(x1,Y,z1),at(x1,Y,z0),at(x1,L,z1),at(x1,L,z0),light.dx>0?.32:.07)
   if(X<x0)face(c,side,at(x0,Y,z0),at(x0,Y,z1),at(x0,L,z0),at(x0,L,z1),light.dx>0?.07:.32)
+  if(cam.eye<L)face(c,wood.rail,at(x0,L,z1),at(x1,L,z1),at(x0,L,z0),at(x1,L,z0),.53)
   if(cam.eye>Y)face(c,side,at(x0,Y,z0),at(x1,Y,z0),at(x0,Y,z1),at(x1,Y,z1),.025)
  }
 }
 export function software(canvas,world,art,wood){
- const c=canvas.getContext('2d'),floor=sheet(1,1),fg=floor.getContext('2d')
- let source,map,N,key,layer,light
+ const c=canvas.getContext('2d',{willReadFrequently:true}),floor=sheet(1,1),fg=floor.getContext('2d')
+ let source,map,N,key,light
  const grain=sheet(512,512),gc=grain.getContext('2d')
  gc.drawImage(art.grass,0,0)
  const noise=gc.getImageData(0,0,512,512).data
@@ -68,19 +69,20 @@ export function software(canvas,world,art,wood){
  }
  function render(cam,t){
   const {w,h,sy,cy}=cam
-  const id=[cam.x,cam.z,cam.yaw,cam.pitch,cam.eye,w,h].join()
+  const id=[cam.x,cam.z,cam.yaw,cam.pitch,cam.eye,cam.F,w,h].join()
   if(key!==id){
    ground(cam)
    key=id
-   if(!layer||layer.width!==w||layer.height!==h)layer=sheet(w,h)
-   const g=layer.getContext('2d')
+   const g=c
    g.clearRect(0,0,w,h);g.drawImage(floor,0,0,w,h)
    const list=[]
    for(const p of world.plants){
     const dx=p.x-cam.x,dz=p.z-cam.z,d=dx*sy-dz*cy
     if(d<.03||d>7&&p.type==='tuft'||Math.abs(dx*cy+dz*sy)>d*w/cam.F*.7+p.w)continue
     const q=cam.project(p.x,0,p.z),a=cam.project(p.x,p.h,p.z)
-    if(!q||!a||q[1]<0||a[1]>h)continue
+    if(!q||q[1]<0||a&&a[1]>h)continue
+    if(!a&&p.type==='fir'){list.push({p,q,a:[q[0],q[1]-p.h*q[2]],d});continue}
+    if(!a)continue
     list.push({p,q,a,d})
    }
    for(const hive of world.hives)list.push({hive,d:(hive.x-cam.x)*sy-(hive.z-cam.z)*cy})
@@ -90,19 +92,45 @@ export function software(canvas,world,art,wood){
     const sway=p.h<.55?.048*Math.sin(t*2+p.x*2+p.z+.4*Math.sin(p.k)):0
     g.setTransform(1,0,sway,1,q[0],q[1])
     g.globalAlpha=limit(1.4-d*.021,.66,1)
-    g.drawImage(art[p.type],-bw/2,-bh,bw,bh*1.019);g.resetTransform();g.globalAlpha=1
+    g.drawImage((bw<54?art.small:art)[p.type],-bw/2,-bh,bw,bh*1.019);g.resetTransform();g.globalAlpha=1
    }
   }
-  c.clearRect(0,0,w,h);c.drawImage(layer,0,0)
-  for(const h of world.hives)bees(h,t,(x,y,z,j)=>{
-   const q=cam.project(x,y,z)
-   if(!q||q[2]>cam.F*5||q[0]<0||q[0]>w||q[1]<0||q[1]>cam.h)return
-   const s=limit(q[2]*.009,1,8)
-   c.save();c.translate(q[0],q[1]);c.rotate(j+t*2)
-   c.fillStyle='#23160a';c.beginPath();c.ellipse(0,0,s*1.22,s*.65,0,0,6.29);c.fill()
-   c.fillStyle='#ffbb37';c.fillRect(-.5*s,-s*.53,.51*s,s*1.06)
-   c.fillStyle='#fffbdfbb';c.fillRect(-s*.35,-s*1.48,s*.7,s);c.restore()
-  })
+  const ink=cam.ink
+  for(const h of world.hives){
+   if(cam.watch>=0&&cam.watch!==h.id)continue
+   const localZ=(cam.x-h.x)*Math.sin(h.a)+(cam.z-h.z)*Math.cos(h.a)
+   bees(h,t,(x,y,z,j,heading,air,pollen)=>{
+    if(localZ<.28&&y<h.height&&Math.hypot(x-h.x,z-h.z)<.51)return
+    const q=cam.project(x,y,z)
+    if(!q||q[3]<.125||q[0]<-20||q[0]>w+20||q[1]<-20||q[1]>cam.h+20)return
+    const s=limit(q[2]*.0105,cam.watch>=0?6:1.8,48)
+    const angle=heading+cam.yaw
+    const turn=Math.atan2(Math.sin(angle),-Math.cos(angle)*Math.max(.45,cam.sp))
+    const u=Math.cos(turn),v=Math.sin(turn)
+    ink.setTransform(u,v,-v,u,q[0],q[1])
+    if(s<4.4&&cam.watch<0){
+     ink.fillStyle='#23160a';ink.beginPath();ink.ellipse(0,0,s*.57,s,0,0,7);ink.fill()
+     ink.fillStyle='#ecad3d';ink.fillRect(-s*.5,0,s,s*.31)
+     ink.fillStyle='#fff9e4b6';ink.fillRect(-s,-.45*s,s*2,s*.39)
+    }
+    else{
+     if(!air){
+      ink.fillStyle='#21110048';ink.beginPath();ink.ellipse(s*.11,s*.15,s*.37,s*.7,0,0,7);ink.fill()
+     }else{
+      ink.fillStyle='#fffdea75'
+      for(const side of [1,-1]){
+       ink.beginPath();ink.ellipse(side*s*.59,-s*.14,s*(.51+.14*Math.sin(t*79+j)),s*.24,side*.3,0,7);ink.fill()
+      }
+     }
+     ink.drawImage(s<24?art.small.bee0:art.bee0,-s*.82,-s*1.09,s*1.64,s*2.18)
+     if(pollen){
+      ink.fillStyle='#ffb814'
+      for(const side of [1,-1]){ink.beginPath();ink.arc(s*.42*side,s*.2,s*.154,0,7);ink.fill()}
+     }
+    }
+   })
+  }
+  ink.resetTransform()
  }
- return {render,setLight,dispose(){layer=source=null},name:'Canvas'}
+ return {render,setLight,dispose(){source=null},name:'Canvas'}
 }

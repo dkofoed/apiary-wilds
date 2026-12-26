@@ -16,8 +16,8 @@ export function hiveParts(h){
   box(i*.215,.19,.035,.064,.1,.71,'rail')
  }
  box(0,.282,0,.538,.035,.66,'rail')
- box(0,.316,.074,.526,.022,.802,'pine')
- box(0,.338,0,.493,.032,.62,'black')
+ box(0,.316,.074,.526,.022,.802,'landing','rail')
+ box(0,.338,-.004,.493,.032,.605,'black')
  const gap=h.screen?.085:.172
  for(const sign of [-1,1])box(sign*(.255+gap)/2,.338,0,.255-gap,.032,.641,'pine')
  let y=.37
@@ -60,6 +60,15 @@ export function garden(hives){
   plant('rocks',x,z,h,1.38,h*.61+.12)
  }
  for(const [x,z,h] of [[-4.6,-1,.64],[4.2,2.2,.59],[-5.8,5,.9],[7,1,1.05],[-3,9,.47],[3.1,-4,.57]])plant('rocks',x,z,h,1.42,h*.65+.16)
+ // Colonies of rushes follow the bank and leave the centre sightline open.
+ for(let k=0;k<21;k++){
+  const centre=r()*24-12
+  if(Math.abs(centre)<2.8)continue
+  for(let n=0;n<9;n++){
+   const x=centre+(r()-.5)*1.45
+   plant('rush',x,bank(x)+.025+r()*.39,.22+r()*.53,.68)
+  }
+ }
  for(let i=0;i<4200;i++){
   const x=(r()-.5)*27,z=r()*26-10
   if(z<bank(x)+.12||hives.some(p=>Math.hypot(x-p.x,z-p.z)<.51))continue
@@ -74,7 +83,7 @@ export function garden(hives){
  for(let i=0;i<1200;i++){
   const x=r()*12-6,z=r()*10-4
   if((Math.abs(x-path(z))<.54&&z>1.1)||hives.some(p=>Math.hypot(x-p.x,z-p.z)<.49))continue
-  const h=.09+r()*.14
+  const h=.063+r()*.148
   plant('tuft',x,z,h,1.95)
  }
  return {obstacles,plants}
@@ -92,13 +101,59 @@ export function move(p,dx,dz,obstacles){
   if(!obstacles.some(o=>(x-o.x)**2+(z-o.z)**2<o.r**2-1e-6)){p.x=x;p.z=z}
  }
 }
+// A worker walks out along the landing board, climbs into the flight lane,
+// loops back, lands and crosses the threshold. Local +Z points out of the box.
+const {sin,cos,atan2}=Math
 export function bees(h,t,emit){
+ const ca=cos(h.a),sa=sin(h.a),width=h.screen?.066:.145
  for(let j=0;j<h.flights;j++){
-  const s=h.id*417+j*17.78,k=(t*(.18+.047*Math.cos(s))+s*.817)%1
-  const u=Math.sin(k*Math.PI),a=1.65*Math.sin(s)+h.a
-  const d=(1.95+1.28*Math.sin(s*3.5))*u
-  const dx=Math.sin(a)*d+.14*Math.sin(s*14)+.21*u*Math.sin(s+5*t)
-  const dz=Math.cos(a)*d+.38+.22*u*Math.sin(s*1.6+t)
-  emit(h.x+dx,.353+u*(.94+.71*Math.sin(s*2)+.18*Math.cos(t*3+s)),h.z+dz,j)
+  const seed=h.id*419+j*19.7
+  const k=(t*(.124+.027*cos(seed))+j*.61803399+h.id*.137)%1
+  const returning=k>.5,phase=Math.min(k,1-k)
+  const walk=Math.min(1,phase/.135),air=Math.max(0,(phase-.135)/.365)
+  const arc=air*Math.PI*.5,u=sin(arc),speed=u*u*(2-u)
+  const lane=.83*sin(seed*1.3)
+  const offset=width*sin(seed*2.51)
+  const distance=2.3+1.14*cos(seed*.31)
+  const bend=sin(2*arc)*u*(returning?-.44:.44)
+  const drift=.007*sin(13*walk+seed)+.013*sin(seed)*walk
+  const dx=offset+drift+speed*(sin(lane)*distance+.17*sin(4*t+seed))+bend
+  const dz=.298+walk*(.116+.026*sin(seed*4))+speed*(cos(lane)*distance+.103*cos(5*t+seed))
+  const y=.344+u*(.97+.63*sin(seed*3.1)+.109*sin(5*t+seed))
+  const angle=h.a+(returning?Math.PI:0)+lane*u+.24*sin(12*walk+seed)*(1-u)
+  emit(h.x+dx*ca+dz*sa,y,h.z+dz*ca-dx*sa,j,angle,air>0,returning&&j%3===0)
  }
+}
+export function entranceCamera(h,aspect,azimuth=.27,elevation=.49){
+ const angle=h.a+azimuth
+ const fov=limit(44/Math.sqrt(aspect),31,64)
+ const distance=Math.max(.38,Math.min(.82,.31/(aspect*Math.tan(fov*Math.PI/360))))
+ return {x:h.x+.39*sin(h.a)+sin(angle)*distance*cos(elevation),
+         z:h.z+.39*cos(h.a)+cos(angle)*distance*cos(elevation),
+         eye:.346+sin(elevation)*distance,yaw:-angle,pitch:elevation,fov}
+}
+// Slab intersection in the local coordinates of each wooden part. Used by
+// both renderers so an overlapping back row cannot steal a tap.
+export function pickHive(cam,hives,x,y){
+ const u=(x-cam.w*.5)/cam.F,v=(y-cam.h*.5)/cam.F
+ const forward=cam.cp-v*cam.sp
+ const dx=cam.cy*u+cam.sy*forward,dy=-cam.sp-v*cam.cp,dz=cam.sy*u-cam.cy*forward
+ let nearest=Infinity,result=-1
+ for(const h of hives){
+  const a=cos(h.a),b=sin(h.a)
+  const X=cam.x-h.x,Z=cam.z-h.z
+  const origin=[X*a-Z*b,cam.eye,X*b+Z*a],dirs=[dx*a-dz*b,dy,dx*b+dz*a]
+  for(const p of h.parts){
+   let near=.027,far=nearest
+   const pos=[p.x,p.y,p.z],size=[p.w,p.d,p.b]
+   for(let i=0;i<3;i++){
+    const q=pos[i]-origin[i],r=size[i]*.5
+    if(Math.abs(dirs[i])<1e-8){if(Math.abs(q)>r)far=-1;continue}
+    const l=(q-r)/dirs[i],m=(q+r)/dirs[i]
+    near=Math.max(near,Math.min(l,m));far=Math.min(far,Math.max(l,m))
+   }
+   if(near<=far&&near<nearest){nearest=near;result=h.id}
+  }
+ }
+ return result
 }

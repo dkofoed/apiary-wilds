@@ -5,7 +5,7 @@ export function sheet(w,h){
 }
 export async function assets(){
  const art={}
- await Promise.all(['panorama','fir','shrub','rocks','wild0','wild1','wild2','grass'].map(async name=>{
+ await Promise.all(['panorama','fir','shrub','rocks','wild0','wild1','wild2','grass','bee0'].map(async name=>{
   const img=new Image()
   img.src=name+'.webp'
   await img.decode()
@@ -18,7 +18,30 @@ export async function assets(){
   c.addColorStop(0,'#36420c');c.addColorStop(.5,r()<.55?'#789523':'#92ac39');c.addColorStop(1,r()<.56?'#eddb65':'#bcd864')
   g.beginPath();g.moveTo(x-2,y);g.quadraticCurveTo(x+w*.2,y-h*.75,x+w,y-h);g.quadraticCurveTo(x+w*.23+2,y-h*.75,x+1,y);g.fillStyle=c;g.fill()
  }
+ const rush=sheet(160,256),ctx=rush.getContext('2d')
+ ctx.lineCap='round'
+ for(let n=0;n<48;n++){
+  const a=55+r()*50,x=4+r()*152,y=31+r()*146
+  const gradient=ctx.createLinearGradient(a,255,x,y)
+  gradient.addColorStop(0,'#202706');gradient.addColorStop(.7,r()<.5?'#737f23':'#98a43c');gradient.addColorStop(1,'#d9ca79')
+  ctx.fillStyle=gradient;ctx.beginPath();ctx.moveTo(a-5,256)
+  ctx.quadraticCurveTo(a,132,x,y);ctx.quadraticCurveTo(a+8,132,a+4,256);ctx.fill()
+ }
+ for(let n=0;n<4;n++){
+  const x=25+r()*110,y=34+r()*75
+  ctx.lineWidth=3;ctx.strokeStyle='#808024';ctx.beginPath();ctx.moveTo(78,256);ctx.lineTo(x,y);ctx.stroke()
+  ctx.lineWidth=9;ctx.strokeStyle='#68361b';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(x-78)*.13,y-29);ctx.stroke()
+ }
+ art.rush=rush
  art.tuft=tuft;art.horizon=horizonTexture(art)
+ // Generate the small, commonly projected texture sizes just once.
+ art.small={}
+ for(const type of ['tuft','rush','wild0','wild1','wild2','shrub','fir','rocks','bee0']){
+  const img=art[type],small=sheet(54,Math.round(54*img.height/img.width))
+  const c=small.getContext('2d')
+  c.imageSmoothingQuality='high';c.drawImage(img,0,0,small.width,small.height)
+  art.small[type]=small
+ }
  return art
 }
 function board(seed,paint,face,sign,metal=false){
@@ -58,8 +81,26 @@ function board(seed,paint,face,sign,metal=false){
  }
  return c
 }
+function landingBoard(){
+ const c=board(87,'#daa66e'),g=c.getContext('2d'),r=random(5012)
+ const shade=g.createLinearGradient(0,219,0,288)
+ shade.addColorStop(0,'#341c0ce3');shade.addColorStop(.29,'#38200d9c');shade.addColorStop(.58,'#b481411a');shade.addColorStop(.95,'#f9df9c27');shade.addColorStop(1,'#ffdfb298')
+ g.fillStyle=shade;g.fillRect(0,0,512,288)
+ for(let j=0;j<4100;j++){
+  const x=r()*512,y=217+r()*71
+  g.fillStyle=r()<.5?'#ffeba144':'#42240b2b'
+  g.fillRect(x,y,1+r()*3,.12+r()*.45)
+ }
+ for(const x of [22,490]){
+  g.fillStyle='#683f25';g.beginPath();g.ellipse(x,277,4.2,1.6,0,0,7);g.fill()
+  g.fillStyle='#d5cfaf';g.fillRect(x-3,276,5,.8)
+ }
+ return c
+}
 export function finishes(hives){
- const art={post:board(7,'#79513a'),rail:board(3,'#98603b'),pine:board(8,'#d6a661'),metal:board(12,'#acb6ba',false,null,true),rim:board(36,'#dae0dd',false,null,true),black:board(9,'#31221b')}
+ const art={landing:landingBoard(),post:board(7,'#79513a'),rail:board(3,'#98603b'),pine:board(8,'#d6a661'),metal:board(12,'#acb6ba',false,null,true),rim:board(36,'#dae0dd',false,null,true),black:board(9,'#31221b')}
+ const slot=art.black.getContext('2d')
+ slot.fillStyle='#170e09de';slot.fillRect(0,0,512,288)
  const colors=['#eba031','#f7ebd4','#719791','#bf603c','#7e96a5','#d9b856']
  for(const h of hives){
   const color=colors[h.id]
@@ -70,10 +111,10 @@ export function finishes(hives){
  return art
 }
 export const sun=[
- {name:'Morning',sky:'#78b8de',cast:'#ffeece',dx:.82,dz:.47,shade:.36,filter:'saturate(1.04)'},
- {name:'Daylight',sky:'#6fb7f3',cast:'#fffbef',dx:-.3,dz:.27,shade:.29,filter:'brightness(1.07) saturate(1.1)'},
- {name:'Sunset',sky:'#847592',cast:'#ffb275',dx:-1.32,dz:.57,shade:.47,filter:'sepia(.32) saturate(1.32) brightness(.94)'},
- {name:'Dusk',sky:'#24395d',cast:'#a0c0ff',dx:-.61,dz:.42,shade:.21,filter:'brightness(.58) saturate(.73)'}
+ {name:'Morning',az:-.53,alt:.312,glow:'#ffe4aa',sky:'#5799cc',cast:'#ffeece',dx:.82,dz:.47,shade:.36,filter:''},
+ {name:'Daylight',az:.21,alt:.85,glow:'#fffaf1',sky:'#6fb7f3',cast:'#fffbef',dx:-.3,dz:.27,shade:.29,filter:'brightness(1.07) saturate(1.1)'},
+ {name:'Sunset',az:.395,alt:.272,glow:'#ffae45',sky:'#847592',cast:'#ffb275',dx:-1.32,dz:.57,shade:.47,filter:'sepia(.32) saturate(1.32) brightness(.94)'},
+ {name:'Dusk',az:.37,alt:.32,glow:'#bcd5ff',sky:'#24395d',cast:'#a0c0ff',dx:-.61,dz:.42,shade:.21,filter:'brightness(.58) saturate(.73)'}
 ]
 export function floorMap(world,art,light){
  const N=1536,c=sheet(N,N),g=c.getContext('2d'),r=random(53542),unit=N/(2*extent)
@@ -167,6 +208,93 @@ export function sky(c,art,cam,light){
   c.restore()
  }
  const fog=c.createLinearGradient(0,horizon-.49*scale,0,horizon)
- fog.addColorStop(0,light.sky);fog.addColorStop(.15,'#d9ecff00');fog.addColorStop(.8,'#fff1cf00');fog.addColorStop(1,'#e3f5ff22')
+ fog.addColorStop(0,light.sky);fog.addColorStop(.24,light.sky+'00');fog.addColorStop(.8,'#fff1cf00');fog.addColorStop(1,'#e3f5ff22')
  c.fillStyle=fog;c.fillRect(0,0,w,Math.max(0,horizon))
+ const {x,y}=orb(cam,light)
+ const moon=light.name==='Dusk',r=scale*(moon?.013:.02)
+ if(x< -scale||x>w+scale||y>h+scale)return
+ c.save()
+ if(moon){
+  const randomStar=random(1123)
+  c.fillStyle='#dbedff'
+  for(let i=0;i<460;i++){
+   const a=randomStar()*Math.PI*2-yaw
+   const X=w/2+scale*Math.atan2(Math.sin(a),Math.cos(a))*.715
+   const Y=horizon-scale*(.32+randomStar()*.84)
+   c.globalAlpha=randomStar()*.8
+   c.fillRect(X,Y,1.6,1.6)
+  }
+  c.globalAlpha=1
+ }
+ const halo=c.createRadialGradient(x,y,r*.62,x,y,scale*(moon?.19:.61))
+ for(const [p,alpha] of [[0,'ff'],[.04,'a3'],[.21,'53'],[.65,'15'],[1,'00']])halo.addColorStop(p,light.glow+alpha)
+ c.globalCompositeOperation='screen';c.fillStyle=halo;c.fillRect(0,0,w,Math.max(0,horizon))
+ c.fillStyle=moon?'#e7efff':'#fffdd9';c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill()
+ c.restore()
+}
+
+function orb(cam,light){
+ const {w,h,F,pitch,yaw}=cam
+ const scale=F/Math.cos(pitch),d=light.az-yaw
+ const x=w*.5+scale*2.24/Math.PI*Math.atan2(Math.sin(d),Math.cos(d))
+ const horizon=h*.5-F*Math.tan(pitch)
+ return {x,y:horizon-scale*light.alt,horizon,scale}
+}
+
+// The lake sits behind the shoreline geometry. Only update the visible band.
+// Sample the mountain panorama through a pair of travelling wave fields.
+export function lakeSurface(art){
+ const base=art.horizon,w=base.width
+ const reflection=base.getContext('2d').getImageData(0,525,w,520).data
+ const ripples=sheet(1,1),c=ripples.getContext('2d')
+ const field=new Float32Array(512*128),r=random(774)
+ for(let y=0;y<128;y++){
+  const drift=r()*6.28,off=r()*6.28
+  for(let x=0;x<512;x++)field[y*512+x]=.58*Math.sin(x*.049087+drift)+.24*Math.cos(x*.13499+off)+.15*Math.cos(x*.34361+drift)+r()*.16
+ }
+ let pixels,last=-1
+ return function update(g,cam,light,t,changed){
+  const {x,horizon,scale}=orb(cam,light),{w:W,h:H,yaw}=cam
+  if(horizon>=H||Math.cos(yaw)<-.84||!changed&&t-last<.055)return
+  last=t
+  const top=Math.max(0,Math.floor(horizon)),height=Math.min(H-top,Math.ceil(scale*1.9/Math.max(1.2,cam.z+5)+horizon-top))
+  if(height<=0)return
+  const width=Math.min(672,Math.ceil(W*.68)),rows=Math.max(1,Math.min(270,Math.ceil(height*.8)))
+  if(ripples.width!==width||ripples.height!==rows){
+   ripples.width=width;ripples.height=rows;pixels=c.createImageData(width,rows)
+  }
+  const data=pixels.data,span=scale*2.24
+  const origin=w*(.5+yaw/Math.PI-W*.5/span),stride=W*w/(width*span)
+  const evening=light.name==='Sunset',night=light.name==='Dusk'
+  const sweep=t*21,offset=t*12
+  const shineX=x*width/W
+  for(let j=0;j<rows;j++){
+   const depth=Math.max(0,(top-horizon+(j+.5)*height/rows)/scale)
+   const v=Math.min(510,depth*1057)
+   const sy=(v*.91+21*Math.sqrt(v+1))|0
+   const u0=(sy&127)<<9,u1=((sy*3+48)&127)<<9
+   const freq=1.4/(1+depth*4),gain=Math.min(1,depth*38)
+   const spread=width*scale/W*(.049+depth*.41)
+   const wash=Math.min(.8,Math.max(0,(depth-.14)*1.72))
+   const angle=Math.sin(t*1.49+j*.76)
+   for(let i=0;i<width;i++){
+    const u=origin+i*stride
+    const wave=field[u0+((u*freq+sweep)&511)]+.55*field[u1+((u*freq*2-offset)&511)]
+    let sx=(u+gain*(12*wave+2*angle))|0
+    sx=((sx%(w*2))+w*2)%(w*2)
+    if(sx>=w)sx=2*w-sx-1
+    const row=Math.min(519,Math.max(0,(v+wave*gain*6)|0))
+    const k=4*(row*w+sx),out=4*(j*width+i)
+    const delta=(i-shineX)/spread
+    const glitter=gain*(Math.max(0,wave-.87)*590+15)/(1+delta*delta)
+    const flash=glitter*(night?.56:evening?1.31:1),lit=gain*wave*11
+    data[out]=reflection[k]*(1-wash)+wash*13+lit+flash
+    data[out+1]=reflection[k+1]*(1-wash)+wash*114+lit+flash*(evening?.68:.94)
+    data[out+2]=reflection[k+2]*(1-wash)+wash*117+lit+flash*(evening?.32:.85)
+    data[out+3]=255
+   }
+  }
+  c.putImageData(pixels,0,0)
+  g.drawImage(ripples,0,top,W,height)
+ }
 }

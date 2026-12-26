@@ -28,15 +28,18 @@ footer{background:#122c2e;padding:36px 0;color:#f5f3ec}footer p{color:#d6e2dd}fo
 <p>Start with one bounded location and the colonies in the player’s save. Keep the existing overview, inspections, Walk and Fly available while the new renderer earns its place as the default.</p>
 <article><span class="num">1A</span><div><h3>Rendering and movement</h3>
 <p><b>First build.</b> Load Three.js on demand for WebGL2, with a Canvas fallback. Share world coordinates, collision boundaries, keyboard and touch input. Provide adaptive resolution and a frame counter.</p>
+<p><b>Refinement.</b> Added gentler starts on the movement stick, smoother head motion when stopping and a frame-time reading in Settings. The preview browser ran the Canvas fallback. A separate canvas control also slowed to one frame per second. Real-device performance is still unverified.</p>
 <p><b>Next.</b> Profile a repeatable route from the path to the water and back with six hives. Capture frame times, memory and loading pauses on a desktop GPU and an iPhone in Safari. Check rotation, backgrounding and graphics recovery.</p>
 <p class="gate"><b>Pass when</b> a two-minute walk reaches a median 60 FPS on the reference desktop and 30 FPS on the phone, with 95% of frames under 25 ms and 45 ms respectively. Record hardware and settings alongside results. These are targets.</p></div></article>
 <article><span class="num">1B</span><div><h3>Pacific Northwest landscape</h3>
 <p><b>First build.</b> Layer alpine sky, distant forest and a reflected shoreline behind the clearing. Add a worn path, wildflowers, wind on GPU vegetation, rain or pollen and four lighting presets.</p>
-<p><b>Next.</b> Add moving water, changing clouds and terrain beyond the clearing. Match lighting and shadows to the season, then carry the scene into the other landscapes.</p>
+<p><b>Refinement.</b> Ripples move across the mountain reflection, with a trail of light on the water. Rushes follow the shoreline. The GPU renderer adds solid boulders and tree trunks.</p>
+<p><b>Next.</b> Add changing clouds and terrain beyond the clearing. Match lighting and shadows to the season, then carry the scene into the other landscapes.</p>
 <p class="gate"><b>Pass when</b> a full turn at the shore and a walk under the trees show no gaps, sudden scenery changes or paths through rocks, trees or water in both graphics modes.</p></div></article>
 <article><span class="num">1C</span><div><h3>Langstroth hives and live colony activity</h3>
 <p><b>First build.</b> Build each stand, entrance, landing board, stack and lid from parts. Read colony names, box counts and flight activity from the save. Position sound at the hives and connect each colony to its existing inspection.</p>
-<p><b>Next.</b> Refine joinery, wear, worker landings and the camera move into inspection. Check a new package, a three-hive yard and a full yard after a split.</p>
+<p><b>Refinement.</b> Choose Observe to follow workers onto the board and through the entrance. Switch between colonies, compare traffic, then inspect or return to your spot in the yard. Tests cover six hive positions, landing paths and selecting angled stacks.</p>
+<p><b>Next.</b> Refine joinery, wear and the camera move into inspection. Check a new package, a three-hive yard and a full yard after a split.</p>
 <p class="gate"><b>Pass when</b> every stand stays grounded, a deadout has no flights, and adding a super changes the correct stack after closing the hive and reloading the game.</p></div></article></section>
 <section><div class="label">Release 2.0 &nbsp; / &nbsp; Planned</div><h2>The working hive</h2>
 <article><span class="num">02</span><div><h3>Living colonies</h3><p>Give frames stable identities and store brood age, food, drawn comb and worker coverage by area. Advance age cohorts on the simulation clock. Use the same state for flight activity and visible frame density.</p><p class="gate"><b>Pass when</b> a new package, a nuc and a peak summer colony look and develop differently. Swapping a frame moves its contents exactly once, even across a reload.</p></div></article>

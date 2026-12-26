@@ -1,5 +1,6 @@
 import * as T from './vendor/three.module.min.js'
-import {bank,extent,random,bees} from './grove-world.mjs'
+import {workers} from './grove-workers.mjs'
+import {bank,extent,random} from './grove-world.mjs'
 
 // Each material is drawn as a batch. Transform and flight data are refreshed
 // independently so a moving worker never forces a rebuild of the scenery.
@@ -69,13 +70,28 @@ export function gpu(canvas,context,world,art,wood,Renderer=T.WebGLRenderer){
   renderer.shadowMap.needsUpdate=true
  }
  const plane=keep(new T.PlaneGeometry().translate(0,.5,0))
- const groups=new Map()
+ const groups=new Map(),stones=[],trunks=[]
+ const stone=keep(new T.IcosahedronGeometry(.55,1))
+ const pos=stone.attributes.position
+ for(let i=0;i<pos.count;i++){
+  const x=pos.getX(i),z=pos.getZ(i)
+  pos.setY(i,Math.max(-.37,pos.getY(i)+.07*Math.sin(x*14+z*9)))
+ }
+ stone.computeVertexNormals()
  for(const p of world.plants){
+  if(p.type==='rocks'){
+   stones.push({x:p.x,y:p.h*.32,z:p.z,a:p.k,w:p.w,d:p.h,b:p.w*.82});continue
+  }
+  if(p.type==='fir')trunks.push({x:p.x,y:p.h*.18,z:p.z,a:p.k,w:p.h*.017,d:p.h*.37,b:p.h*.017})
   if(!groups.has(p.type))groups.set(p.type,[])
   const set=groups.get(p.type)
   const copies=p.type==='fir'?3:2
   for(let j=0;j<copies;j++)set.push({x:p.x,y:-.008,z:p.z,a:p.k+Math.PI*j/copies,w:p.w,d:p.h,b:1})
  }
+ const boulders=batch(stone,keep(new T.MeshStandardMaterial({color:0x978976,roughness:1})),stones)
+ boulders.receiveShadow=boulders.castShadow=true
+ stones.forEach((p,i)=>boulders.setColorAt(i,new T.Color().setHSL(.14+.06*Math.sin(i),.17,.38+.17*Math.cos(p.a))))
+ batch(keep(new T.CylinderGeometry(.62,1,1,9)),mats.post,trunks)
  const r=random(25981)
  // Actual tapered blades between the flower clumps in the near field.
  const blade=keep(new T.BufferGeometry())
@@ -98,39 +114,20 @@ export function gpu(canvas,context,world,art,wood,Renderer=T.WebGLRenderer){
     vec3 loc=instanceMatrix[3].xyz;
     float dist=distance(cameraPosition,loc);
     float sway=sin(2.1*groveTime+loc.x*1.7+loc.z*.96);
-    transformed.x+=position.y*position.y*sway*${isBlade?'1.38':type==='fir'?'.006':type==='rocks'?'0.0':'.06'};
+    transformed.x+=position.y*position.y*sway*${isBlade?'1.38':type==='fir'?'.006':type==='rush'?'.13':'.06'};
     transformed.y*=1.0-smoothstep(${isBlade?'5.5,8.7':type==='tuft'?'8.5,11.5':'40.0,49.0'},dist);`)
   }
   const mesh=batch(isBlade?blade:plane,mat,instances)
   if(isBlade)instances.forEach((p,i)=>mesh.setColorAt(i,new T.Color().setHSL(.18+r()*.072,.58,.12+r()*.21)))
  }
- const count=world.hives.reduce((a,h)=>a+h.flights,0)
- const swarm=new T.Group(),layers=[]
- if(count){
-  const shape=keep(new T.SphereGeometry(1,6,4))
-  for(const [color,x,y,z,sx,sy,sz] of [[0x321c0c,0,0,0,.008,.006,.013],[0xeaa629,0,0,-.003,.0083,.0062,.005],[0xfff6d0,0,.005,0,.017,.001,.006]]){
-   const mesh=keep(new T.InstancedMesh(shape,keep(new T.MeshBasicMaterial({color})),count))
-   mesh.frustumCulled=false;swarm.add(mesh);layers.push({mesh,x,y,z,sx,sy,sz})
-  }
-  scene.add(swarm)
- }
- const q=new T.Object3D()
+ const updateWorkers=workers(scene,world,keep)
  let lastW=0,lastH=0
  function render(cam,t){
   if(lastW!==cam.w||lastH!==cam.h){renderer.setSize(cam.w,cam.h,false);lastW=cam.w;lastH=cam.h}
   camera.aspect=cam.w/cam.h;camera.fov=cam.fov;camera.updateProjectionMatrix()
   camera.position.set(cam.x,cam.eye,cam.z);camera.rotation.set(-cam.pitch,-cam.yaw,0,'YXZ')
   time.value=t
-  let n=0
-  for(const h of world.hives)bees(h,t,(x,y,z,j)=>{
-   for(const p of layers){
-    q.position.set(x+p.x,y+p.y,z+p.z)
-    q.scale.set(p.sx,p.sy,p.sz);q.rotation.set(0,j+.6*Math.cos(t+j),p.y?.72*Math.sin(t*65+j):0)
-    q.updateMatrix();p.mesh.setMatrixAt(n,q.matrix)
-   }
-   n++
-  })
-  for(const p of layers)p.mesh.instanceMatrix.needsUpdate=true
+  updateWorkers(cam,t)
   renderer.render(scene,camera)
  }
  return {render,setLight,name:'WebGL2',dispose(){for(const o of resources)o.dispose();key.shadow.dispose();renderer.dispose()}}
