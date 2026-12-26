@@ -47,7 +47,9 @@ const view=root.querySelector('#lakeView'),stick=root.querySelector('#lakeStick'
 const send=(node,type,props)=>node.dispatchEvent(Object.assign(new Event(type),props))
 const pointer=(node,type,id,x,y)=>send(node,'pointer'+type,{pointerId:id,clientX:x,clientY:y})
 let frames=0,steps=0,first,latest,report
+let trip
 const game=await createGrove(root,{
+ depart:(id,pose)=>{trip={id,pose};game.pause()},
  results:r=>report=r,read:()=>Array.from({length:4},(_,id)=>({id,name:'Colony '+id,boxes:3,flights:75})),
  light:0,rain:false,still:false,busy:()=>false,open:noop,exit:noop,step(){steps++},
  listen(points){
@@ -146,4 +148,21 @@ assert.equal(report.seconds,120)
 frame(30)
 assert.deepEqual(latest,origin)
 console.log('Both walk durations, cancellation, frame statistics and return to original pose passed')
+click('lakeObserve')
+frame(32)
+click('lakeFly')
+assert.ok(trip.id>=0&&trip.id<4)
+game.resume({home:true})
+click('lakeReturn')
+click('lakeHome')
+trip=null
+send(window,'keydown',{code:'KeyS'})
+for(let i=0;i<140&&!trip;i++)frame(32)
+assert.equal(trip.id,-1)
+assert.ok(trip.pose.keys.includes('KeyS')&&trip.pose.z>=9)
+game.resume({...trip.pose,z:7.97,keys:['KeyW']})
+send(window,'keyup',{code:'KeyS'})
+frame(32);frame(32)
+assert.ok(game.trailPose().z<7.97)
+console.log('Passed departure from an entrance, walking through the gate and return with held controls')
 game.destroy()

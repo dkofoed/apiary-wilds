@@ -17,6 +17,7 @@ export async function createGrove(container,api){
  let watch=-1,baseFov,saved,tilt=.49,orbit=.27,orbitGoal=orbit,tiltGoal=tilt
  const inputs=new AbortController(),listen=(el,type,fn)=>el.addEventListener(type,fn,{signal:inputs.signal})
  const find=id=>container.querySelector('#'+id)
+ const trail=find('lakeTrail'),launch=find('lakeFly')
  const pick=find('lakePick'),watchBar=find('lakeWatch'),status=find('lakeTraffic')
  const view=find('lakeView'),back=find('lakeSky'),air=find('lakeAir'),stick=find('lakeStick'),lever=stick.firstChild
  const skyCtx=back.getContext('2d'),airCtx=air.getContext('2d')
@@ -39,6 +40,7 @@ export async function createGrove(container,api){
  function watchInfo(){
   const h=world.hives[watch]
   if(!h)return
+  launch.disabled=!h.flights
   status.firstElementChild.textContent=h.name
   status.lastElementChild.textContent=!h.flights?'No flights':h.flights<24?'Light traffic':h.flights<65?'Steady traffic':'Busy entrance'
   for(const b of pick.children)b.setAttribute('aria-pressed',Number(b.dataset.id)===watch?'true':'false')
@@ -224,6 +226,20 @@ export async function createGrove(container,api){
    airCtx.beginPath();airCtx.ellipse(u,v,.55+k,api.rain?10:1+k,.12,0,7);airCtx.fill()
   }
  }
+ function trailPose(){
+  return {x:cam.x,z:cam.z,yaw:cam.yaw,pitch:cam.pitch,keys:[...keys],joy:joy===null?null:{id:joy,x:jx,z:jz}}
+ }
+ function arrive(p){
+  if(p.home){if(watch<0)reset();return}
+  if(watch>=0)observe(-1)
+  cam.x=p.x;cam.z=p.z;cam.eye=1.46;cam.yaw=yaw=p.yaw;cam.pitch=pitch=p.pitch
+  for(const key of p.keys)keys.add(key)
+  if(p.joy){
+   try{stick.setPointerCapture(p.joy.id);joy=p.joy.id;jx=p.joy.x;jz=p.joy.z}
+   catch{joy=null;jx=jz=0}
+  }
+  markerID=skyID='';lastRender=0
+ }
  function startTest(seconds){
   if(report||test||watch>=0||paused||disposed||!ready)return
   stopInput()
@@ -280,15 +296,24 @@ export async function createGrove(container,api){
    if(test.bar===undefined||progress-test.bar>=100){
     test.bar=progress;find('lakeProgress').value=progress
    }
-  }else physics(dt)
+  }else{
+   const previous=cam.z
+   physics(dt)
+   if(watch<0&&api.depart&&cedarLayout.leaving(cam.x,cam.z,previous)){
+    api.depart(-1,trailPose())
+    return
+   }
+  }
+  const nearTrail=!test&&watch<0&&cam.z>5.7&&cam.z<9&&cam.cy<-.42&&Math.abs(cam.x-cedarLayout.path(cam.z))<2.2
+  if(trail.hidden===nearTrail)trail.hidden=!nearTrail
   cam.test=test?.token
   const t=api.still?0:elapsed
   const sk=[cam.pitch,cam.yaw].join()
   const changed=sk!==skyID
   if(changed){sky(skyCtx,art,cam,sun[light]);skyID=sk}
-  if(watch<0)water(skyCtx,cam,sun[light],t,changed)
   cam.watch=watch
   cam.economy=quality===1||(!quality&&ratio<.8)
+  if(watch<0)water(skyCtx,cam,sun[light],t,changed)
   markerPositions()
   if(!api.still||markerID!==lastRender){
    airCtx.clearRect(0,0,cam.w,cam.h)
@@ -397,15 +422,16 @@ export async function createGrove(container,api){
  })
  listen(window,'keyup',e=>keys.delete(e.code))
  listen(find('lakeObserve'),'click',()=>{if(ready)observe(closest())})
+ listen(launch,'click',()=>{if(watch>=0&&world.hives[watch]?.flights)api.depart?.(watch)})
  listen(find('lakeInspect'),'click',()=>api.open(watch))
  listen(find('lakeReturn'),'click',()=>observe(-1))
  listen(find('lakeHome'),'click',()=>{if(ready)reset()})
  listen(find('lakeLight'),'click',()=>{if(!ready)return;light=(light+1)%sun.length;relight()})
  await prepare()
  reset();ready=true;tick(performance.now())
- return {tick,clear,startTest,stopTest,
+ return {tick,clear,startTest,stopTest,trailPose,
   pause(){paused=true;clear();timings.length=0},
-  resume(){
+  resume(arrival){
    if(refresh()){
     renderer.dispose()
     if(gpu){
@@ -414,6 +440,7 @@ export async function createGrove(container,api){
     }else renderer=software(field,world,art,wood)
     relight()
    }
+   if(arrival)arrive(arrival)
    then=stamp=0;paused=false
   },
   profile(){then=stamp=0;timings.length=0;return {watching:watch>=0,name:renderer.name,fps,p95,quality,w:cam.w,h:cam.h}},

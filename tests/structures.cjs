@@ -1,6 +1,6 @@
 // Verify actual world positions and drawing commands, including camera clipping.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
-const src=['colony','atlas','structures','meadow','hardware','walk'].map(name=>fs.readFileSync(path.join(__dirname,'../dist/'+name+'.js'),'utf8')).join('\n')
+const src=['colony','yard-layout','atlas','structures','meadow','hardware','walk'].map(name=>fs.readFileSync(path.join(__dirname,'../dist/'+name+'.js'),'utf8')).join('\n')
 const noop=()=>{}
 const counts={fills:0,textures:0}
 const check=(...nums)=>assert(nums.every(Number.isFinite),'invalid projected coordinate')

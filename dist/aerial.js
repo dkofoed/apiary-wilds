@@ -77,12 +77,12 @@ const aerial=(()=>{
      for(let m=col-stepW;m<end;m++){
       const a=(col-m)/stepW,b=1-a
       const u=floor(prevU*a+tx*b),v=floor(prevV*a+tz*b)
-      const grain=grass[((v&2047)<<11)+(u&2047)]??0x7200
+      const grain=grass[((v&2047)<<11)+(u&2047)]??114
       const salt=Math.imul(u,73856093)^Math.imul(v,19349663)
       const fleck=(Math.imul(salt^(salt>>>13),2246822519)>>>28)-7.5
       const water=B>R+58
       const ripple=water&&((Math.imul((u>>3)^Math.imul(v,37337),2246822519)>>>26)>61)?18:0
-      const lum=(((grain>>8)&255)-106)*(water?.17:.39)+fleck*(water?.41:.78)+ripple
+      const lum=(grain-106)*(water?.17:.39)+fleck*(water?.41:.78)+ripple
       const rr=max(0,min(255,prevR*a+R*b+lum))
       const gg=max(0,min(255,prevG*a+G*b+lum))
       const bb=max(0,min(255,prevB*a+B*b+lum*.69))

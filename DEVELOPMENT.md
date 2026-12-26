@@ -40,8 +40,15 @@ Use `node tests/bench.mjs /path/to/previous/dist` and `node tests/bench.mjs` on 
 4. Target at least 60 median FPS and p95 below 25 ms on desktop, 30 median FPS and p95 below 45 ms on iPhone Safari. Investigate isolated pauses even if the median passes. The remote Canvas preview exhibited long stalls. Physical device results remain open.
 5. Walk and turn simultaneously during a quality change. Rotate the phone, background and return, observe entrances, open inspections, add a super and return. Check the correct stack and position after each transition. Track memory over ten entries, exits and lighting changes. Check WebGL loss and the Canvas recovery path.
 
+## Phase 1E · first trail connection
+
+- yard-layout.js supplies hive coordinates and the centre of the home path for both renderers. The path switches out of Cedar Lake at z = 9 m and back at z = 8 m. Keep the one-metre gap to avoid repeated transitions. Tests cover both sides, all colony counts and eight terrain seeds.
+- The yard pauses while the trail owns input and sound. An outing started from the yard keeps a return callback through changes of mode. Walk and Fly started from the overview keep their existing exit behaviour. Return from observation restores the selected entrance. Fast travel with loaded cargo opens the dance prompt before returning.
+- The 2048 × 2048 meadow texture contains just the green samples read by terrain.js and aerial.js. This reduces the retained array from 16 MiB to 4 MiB. A worker transfers its buffer when available. No save format change.
+- Browser checks covered a fourth-colony launch, Soar, Bee eyes, fast travel, return to the same entrance and a walking round trip using Open world. Phone touch capture across the seam and real-device pacing still need hardware checks.
+
 ## Next
 
-**1E** will bring the yard and existing trails into one world. Start at the edge of the clearing with a single streamed route, a bounded terrain cache and a return to the same hive. Compare timings before increasing the visible radius.
+Extend the shared geometry to the shoreline, trees and terrain. The current path switches renderers with a short fade. Profile the first terrain load, which still creates nearby cells synchronously, before extending the radius.
 
 **1F** will refine lighting, wildlife, sound and motion using the same route as a regression test. Preserve this performance check through Phase 2 as frame contents and brood age become persistent.

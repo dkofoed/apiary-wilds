@@ -123,6 +123,10 @@ const wilds=(()=>{
  }
  function path(x,z){
   let w=abs(x-2.32*sin(.089*z)-1.15*sin(.024*z)-6.9*max(0,1-((z+23)/18)**2))
+  if(z>0&&z<16){
+   const blend=min(1,z*.5,(16-z)/6)
+   w=abs(x-(cedarLayout.path(z)*blend+(2.32*sin(.089*z)+1.15*sin(.024*z))*(1-blend)))
+  }
   if(x<1&&x>-40&&z>1&&z<17)w=min(w,abs(z-4.75+.176*x+1.24*sin(x*.28))+.17)
   return w
  }

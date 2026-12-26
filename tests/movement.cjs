@@ -1,10 +1,10 @@
 // Exercise the movement loop without the browser or rendered scene.
 const assert=require('node:assert/strict'),path=require('node:path')
-const fs=require("fs"),src=['colony','atlas','flight','hike','ecology','hardware','walk'].map(name=>fs.readFileSync(path.join(__dirname,'../dist/'+name+'.js'),'utf8')).join('\n')
+const fs=require("fs"),src=['colony','yard-layout','atlas','flight','hike','ecology','hardware','walk'].map(name=>fs.readFileSync(path.join(__dirname,'../dist/'+name+'.js'),'utf8')).join('\n')
 const graphics=new Proxy({createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}})},{get:(obj,key)=>obj[key]||(()=>{})})
-const noop=()=>{}
-const main=new Function('assert','document','matchMedia','addEventListener','beeAudio','$','closePop','innerWidth','innerHeight',src.replace(' return {warm,get on()', 'return {test:('+routes.toString()+'),warm,get on()')+';let G;walkMode.test()')
-main(assert,{createElement:()=>({getContext:()=>graphics}),addEventListener:noop},()=>({matches:false}),noop,{step:noop},noop,noop,1365,937)
+const noop=()=>{},panel={style:{}}
+const main=new Function('assert','document','matchMedia','addEventListener','beeAudio','$','closePop','innerWidth','innerHeight',src.replace(' return {warm,get on()', 'return {test:('+routes.toString()+'),warm,get on()')+';let G,active=-1;const save=()=>{};walkMode.test()')
+main(assert,{createElement:()=>({getContext:()=>graphics}),addEventListener:noop},()=>({matches:false}),noop,{step:noop},()=>panel,noop,1365,937)
 function routes(){
 let stalls=0,count=0,stuck=0
 for(let s=1;s<9;s++){
@@ -64,5 +64,33 @@ for(const a of wilds.patches.slice(0,4)){
 }
 }
 assert.equal(stalls,0);assert.equal(stuck,0)
+for(let n=1;n<=6;n++){
+ home=colonyStands(n)
+ const target=cedarLayout.stands(n)
+ for(let i=0;i<n;i++){
+  const {x,z,a}=home[i]
+  assert.deepEqual({x,z,a},target[i])
+ }
+ for(let seed=1;seed<=8;seed++){
+  wilds.initialize(seed,3);ecology.reset();flying=-1
+  cameraAt(0,8.01,0,.1,1.6)
+  for(let j=0;j<=20;j++){
+   const z=7.8+j*.09,x=cedarLayout.path(z)
+   for(const offset of [-1.25,0,1.25])assert.ok(!hike.blocked(x+offset,z))
+  }
+  let arrival
+  bridge={back(p){arrival=p}}
+  on=true
+  can={clientWidth:320,clientHeight:540,_W:320,_H:540}
+  field={};last=10
+  keys.add('KeyW')
+  tick(110,0)
+  assert.ok(arrival&&arrival.z<8&&arrival.z>7.5)
+  assert.ok(arrival.keys.includes('KeyW'))
+  assert.equal(bridge,null)
+  assert.equal(on,false)
+ }
+}
+console.log('48 forest trail returns passed with shared hive layouts and movement input')
 console.log(count+' routes passed across 8 world seeds.')
 }

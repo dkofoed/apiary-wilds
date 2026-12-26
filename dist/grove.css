@@ -89,3 +89,14 @@ body:has(#lake:not([hidden])) #yard{display:none}
 .walkStats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .walkStats div{border-radius:14px;border:1px solid #ffffff20;background:#ffffff08;padding:13px;font-size:13px;color:#cad8d2}
 .walkStats b{display:block;font-size:clamp(21px,5vw,32px);color:var(--gold);margin-bottom:4px}
+
+#lakeTrail{position:absolute;left:50%;transform:translateX(-50%);top:clamp(85px,14vh,140px);padding:10px 16px;border-radius:14px;color:#ffda87;font:700 14px var(--body);white-space:nowrap;pointer-events:none}
+#lakeWatch #lakeFly{display:flex;align-items:center;gap:6px;color:var(--gold)}
+#lakeFly svg{width:20px;height:20px}
+#lakeFly:disabled{opacity:.4}
+@media(max-width:450px),(max-height:520px){
+ #lakeFly span{display:none}
+ #lakeWatch button{padding:10px}
+ .watchRow{gap:5px;flex-basis:314px}
+}
+@media(max-width:360px){#lakeReturn span{display:none}}

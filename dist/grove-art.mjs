@@ -293,8 +293,8 @@ export function lakeSurface(art){
   last=t
   const top=Math.max(0,Math.floor(horizon)),height=Math.min(H-top,Math.ceil(scale*1.9/Math.max(1.2,cam.z+5)+horizon-top))
   if(height<=0)return
-  const width=Math.max(1,Math.min(changed?352:pitchPixels,Math.ceil(W*.68)))
-  const rows=Math.max(1,Math.min(changed?108:maxRows,Math.ceil(height*.8)))
+  const width=Math.max(1,Math.min(cam.economy?(changed?236:392):changed?352:pitchPixels,Math.ceil(W*.68)))
+  const rows=Math.max(1,Math.min(cam.economy?(changed?72:144):changed?108:maxRows,Math.ceil(height*.8)))
   const data=pixels.data,span=scale*2.24
   const origin=w*(.5+yaw/Math.PI-W*.5/span),stride=W*w/(width*span)
   const evening=light.name==='Sunset',night=light.name==='Dusk'

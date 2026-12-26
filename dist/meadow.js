@@ -1,8 +1,10 @@
 // Landscape textures are built once. Ground shadows stay fixed in the world
 // when the player rotates the view or walks between the hives.
-function growMeadow(grass,home,plants){
- const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{willReadFrequently:true}),r=rng(4338)
- const n=2048
+function growMeadow(grass){
+ const n=2048,canvas=typeof document==='undefined'?new OffscreenCanvas(n,n):document.createElement('canvas')
+ const g=canvas.getContext('2d',{willReadFrequently:true})
+ let seed=4338
+ const r=()=>((seed=Math.imul(1664525,seed)+1013904223)>>>0)/4294967296
  canvas.width=canvas.height=n
  for(let j=0;j<4;j++)for(let i=0;i<4;i++){
   g.save();g.translate(512*(i+i%2),512*(j+j%2));g.scale(i%2?-1:1,j%2?-1:1);g.drawImage(grass,0,0,512,512);g.restore()
@@ -25,7 +27,10 @@ function growMeadow(grass,home,plants){
   const x=r()*n,z=r()*n
   g.fillStyle=k%2?'#ead28289':'#38391485';g.fillRect(x,z,.8+r(),1.5*r()+.48)
  }
- return new Uint32Array(g.getImageData(0,0,n,n).data.buffer)
+ // Both trail renderers read only green for variations in brightness.
+ const rgba=g.getImageData(0,0,n,n).data,grain=new Uint8Array(n*n)
+ for(let i=0;i<grain.length;i++)grain[i]=rgba[i*4+1]
+ return grain
 }
 // Tufts with shaded roots, highlights on the tips and occasional seed heads.
 function grassClump(index){
@@ -144,3 +149,20 @@ function flagPatch(p){
  save()
 }
 
+
+async function prepareMeadow(image){
+ if(typeof Worker==='undefined'||typeof OffscreenCanvas==='undefined'||typeof createImageBitmap!=='function')return growMeadow(image)
+ let worker,bitmap,timeout
+ try{
+  bitmap=await createImageBitmap(image)
+  worker=new Worker('meadow-worker.js')
+  return await new Promise((resolve,reject)=>{
+   timeout=setTimeout(reject,6000)
+   worker.onmessage=e=>e.data instanceof Uint8Array&&e.data.length===2048*2048?resolve(e.data):reject()
+   worker.onmessageerror=reject
+   worker.onerror=e=>{e.preventDefault();reject()}
+   worker.postMessage(bitmap,[bitmap])
+  })
+ }catch{return growMeadow(image)}
+ finally{clearTimeout(timeout);worker?.terminate();bitmap?.close()}
+}

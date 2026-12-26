@@ -1,10 +1,11 @@
+import './yard-layout.js'
 // World coordinates are metres. Both renderers and the player use this layout.
 export const limit=(v,a,b)=>Math.max(a,Math.min(b,v))
 export function random(seed){
  return ()=>{seed=Math.imul(1664525,seed)+1013904223|0;return (seed>>>0)/4294967296}
 }
 export const bank=x=>-8.6-.13*x-.85*Math.sin(x*.56)-.43*Math.sin(x*1.47)
-export const path=z=>1.18*Math.sin(.42*z)-.26
+export const path=globalThis.cedarLayout.path
 export const extent=26
 export function hiveParts(h){
  const parts=[]
@@ -34,12 +35,7 @@ export function hiveParts(h){
  if(h.shade)box(0,y+.12,0,.76,.025,.87,'pine')
  return {parts,height:y+(h.shade?.145:.119)}
 }
-export function layout(count){
- return Array.from({length:count},(_,i)=>{
-  const col=i%3-(Math.min(3,count-3*Math.floor(i/3))-1)/2
-  return {x:col*1.66+(i>=3&&count!==5?.83:0),z:.22*Math.abs(col)-Math.floor(i/3)*2.24,a:-col*.19}
- })
-}
+export const layout=globalThis.cedarLayout.stands
 export function garden(hives){
  const r=random(50893),obstacles=hives.map(({x,z})=>({x,z,r:.63})),plants=[]
  function plant(type,x,z,h,ratio=1,radius=0){

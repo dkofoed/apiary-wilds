@@ -10,6 +10,17 @@ const grove=(()=>{
  function audio(){
   $('lakeSound').innerHTML=round('lakeSound',muted?'mute':'sound',muted?'Enable sound':'Mute sound')
  }
+ function depart(id=-1,pose=null){
+  if(!scene||!running||id>=0&&!G.hives[id]?.bees)return
+  const origin=scene
+  running=false;origin.pause();root().hidden=true
+  walkMode.enter(id,{pose,back(arrival){
+   if(scene!==origin)return
+   running=true;root().hidden=false;$('yard').inert=true
+   audio();origin.resume(arrival)
+   if(!G.still)root().animate([{opacity:.4},{opacity:1}],{duration:260})
+  }})
+ }
  function exit(){
   session++;running=false;scene?.destroy();scene=null
   root().hidden=true;root().classList.remove('watching','testing');root().replaceChildren();$('yard').inert=false;yard()
@@ -37,9 +48,11 @@ const grove=(()=>{
    <div id="lakeWatch" class="glass" hidden>
     <div class="watchRow"><button id="lakeReturn">${icon('walk')}<span>Walk</span></button>
     <div id="lakeTraffic" aria-live="polite"><b></b><small></small></div>
+    <button id="lakeFly" aria-label="Fly from this colony" title="Fly from this colony">${icon('fly')}<span>Fly</span></button>
     <button id="lakeInspect">Inspect</button></div>
     <div id="lakePick" role="group" aria-label="Choose an entrance"></div>
    </div>
+   <div id="lakeTrail" class="glass" hidden>Forest trail · Keep walking to explore</div>
    <div id="lakeTest" class="glass" hidden>
     <div><b>Test walk</b><span id="lakeSeconds"></span>
     <progress id="lakeProgress" aria-label="Test walk progress"></progress></div>
@@ -50,7 +63,7 @@ const grove=(()=>{
   try{
    const {createGrove}=await import('./grove.mjs')
    if(id!==session)return
-   const instance=await createGrove(el,{read,results,cancelled:()=>id!==session,light:G.light==='dusk'?3:G.light==='sunset'?2:0,rain:weather(G.day).icon==='rain',still:G.still,
+   const instance=await createGrove(el,{read,results,depart,cancelled:()=>id!==session,light:G.light==='dusk'?3:G.light==='sunset'?2:0,rain:weather(G.day).icon==='rain',still:G.still,
     busy:()=>dialog.open,open:i=>{if(scene)inspect(i)},exit,listen:points=>beeAudio.update(points),step:v=>beeAudio.step(false,v)})
    if(id!==session){instance.destroy();return}
    scene=instance
@@ -71,7 +84,7 @@ const grove=(()=>{
    (p.watching?'<p>Return to Walk to run a performance test.</p>':
     '<h3>Test walk</h3><p>Take an automatic walk to the shore and back to measure smoothness. You’ll return to this spot.</p>'+
     '<div class="tabs">'+btn('lakeShort','20 seconds')+btn('lakeLong','2 minutes')+'</div>')+
-   '<h3>Controls</h3><p>Walk with the stick or WASD. Drag to look. Tap a hive to inspect it or choose Observe to watch the entrance. H centres the yard. Open world takes you to the hiking trails.</p>'+btn('close','Back to the yard','gold'))
+   '<h3>Controls</h3><p>Walk with the stick or WASD. Drag to look. Tap a hive to inspect it or choose Observe to watch the entrance. H centres the yard. Follow the path away from the hives to reach the forest, or choose Open world. In Observe, choose Fly to scout for that colony.</p>'+btn('close','Back to the yard','gold'))
  }
  function results(r){
   const detail=[r.cpu+' ms in game code',r.gpu?r.gpu+' ms on GPU':''].filter(Boolean).join(' · ')
@@ -86,7 +99,7 @@ const grove=(()=>{
   if(a==='grove'){enter();return true}
   if(!a.startsWith('lake'))return false
   if(a==='lakeExit')exit()
-  else if(a==='lakeWalk'){exit();walkMode.enter()}
+  else if(a==='lakeWalk'&&scene)depart(-1,scene.trailPose())
   else if(a==='lakeSound'){toggleSound();audio()}
   else if(scene&&(a==='lakeShort'||a==='lakeLong')){closePop();scene.startTest(a==='lakeShort'?20:120)}
   else if(scene&&a==='lakeCancel')scene.stopTest()

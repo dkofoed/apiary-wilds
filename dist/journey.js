@@ -151,8 +151,8 @@ function splitPanel(h){
 function finishInstall(h){
  if(!h)return
  installer=null;$('news').replaceChildren();toolHive=h.id;yardPage=Math.floor(h.id/3);save()
- if(grove.on)grove.exit()
  if(walkMode.on)walkMode.exit()
+ if(grove.on)grove.exit()
  goHome();flash()
  panel(h.name+' is settled',timeline()+'<div class="row"><b>'+originNames[h.origin]+'</b><b>'+fmt(h.bees)+' workers</b></div><p>'+
  (h.caged?'Your queen is in her cage. The first eggs should appear next visit. Expect the population to dip before the first workers emerge.':h.origin==='split'?'The old queen is here. Check the parent for a laying daughter in a few visits.':'The nuc has eggs, larvae and capped brood. Look for emerging workers and stores on both sides of the nest.')+

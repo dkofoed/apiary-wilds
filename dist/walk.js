@@ -1,8 +1,9 @@
 const walkMode=(()=>{
  const {sin,cos,atan2,hypot,PI,max,min,abs}=Math,tau=PI*2
- const stands=[{x:-1.92,z:.1,a:.17},{x:0,z:-.32,a:0},{x:1.92,z:.1,a:-.17},{x:-1.92,z:-2.32,a:.17},{x:0,z:-2.74,a:0},{x:1.92,z:-2.32,a:-.17}]
- let home=stands.slice(0,3)
- stands.forEach((q,i)=>{q.n=i;q.id='h'+i;q.kind='hive'})
+ function colonyStands(count){
+  return cedarLayout.stands(count).map((q,n)=>({...q,n,id:'h'+n,kind:'hive'}))
+ }
+ let home=colonyStands(3),bridge=null
  const pics={},plants=[],objects=[],bounds=[],labels=[],keys=new Set()
  const layer=document.createElement('canvas'),lc=layer.getContext('2d',{alpha:false,willReadFrequently:true}),floor=document.createElement('canvas'),fc=floor.getContext('2d',{willReadFrequently:true})
  let on=false,can,c,w,h,F,X,Z,eye,yaw,tilt,sy,cy,st,ct,grass,field,cache='',last=0,joy,look,tip=0,gait=0,moving=0
@@ -50,7 +51,10 @@ const walkMode=(()=>{
   }
   return pics[name]
  }
- function groundTile(a){grass=growMeadow(a,home,plants)}
+ async function groundTile(a){
+  grass=await prepareMeadow(a)
+  cache=''
+ }
  function grow(){
   const r=rng(197)
   tufts=Array.from({length:5},(_,k)=>grassClump(k))
@@ -60,14 +64,14 @@ const walkMode=(()=>{
    const a=r()*tau,d=1.72+r()*10,x=sin(a)*d,z=cos(a)*d,id=r()<.41?0:r()<.6?1:2
    for(let j=0;j<5;j++){
     let u=x+r()*.89,v=z+r()*.89
-    if(home.some(q=>hypot(q.x-u,q.z-v)<.66)||(v>0&&Math.abs(u-.33*sin(v))<.9))continue
+    if(home.some(q=>hypot(q.x-u,q.z-v)<.66)||(v>0&&Math.abs(u-cedarLayout.path(v))<.9))continue
     const flowers=j>1&&d>2.5&&r()<.68
     plant(u,v,flowers?id:3+Math.floor(r()*5),(.24+r()*.49)*(flowers?1:1.35)*(d<3?.65:1))
    }
   }
   for(let i=0;i<380;i++){
    const x=(r()-.5)*10,z=(r()-.5)*10
-   if(z>1&&Math.abs(x-.33*sin(z))<.62||home.some(q=>hypot(q.x-x,q.z-z)<.68))continue
+   if(z>1&&Math.abs(x-cedarLayout.path(z))<.62||home.some(q=>hypot(q.x-x,q.z-z)<.68))continue
    plant(x,z,3+i%5,.23+r()*.42)
   }
   for(let q of home)for(let j=0;j<40;j++){
@@ -549,6 +553,7 @@ const walkMode=(()=>{
  function travel(){
   if(dialog.open)closePop()
   onTrail=false
+  if(bridge&&(flying<0||!forageRun.cargo(flying).loads.length))return exit({home:true})
   if(flying>=0){
    const a=home[flying]
    cameraAt(a.x,a.z+1.85,0,.29,1.03)
@@ -747,7 +752,11 @@ const walkMode=(()=>{
   if(!can._W||!field||can.clientWidth!==can._W||can.clientHeight!==can._H)size()
   const elapsed=clamp((ms-last)*.001,0,.32),steps=Math.max(1,Math.ceil(elapsed/.03))
   last=ms
+  const previous=Z
   for(let i=0;i<steps;i++)movePlayer(elapsed/steps)
+  if(bridge&&flying<0&&!watch&&!autoWalk&&!onTrail&&!cruise&&cedarLayout.arriving(X,Z,previous)){
+   return exit({x:X,z:Z,yaw,pitch:tilt,keys:[...keys],joy:joy&&{id:joy.id,x:joy.right,z:-joy.fwd}})
+  }
   const id=[X,Z,eye,yaw,tilt,F].map(v=>v.toFixed(5)).join()
   if(cache!==id){
    if(frameId&&frameId!==id)previewing=true
@@ -818,7 +827,7 @@ const walkMode=(()=>{
   goal=chooseGoal()
   const next=goal?.kind==='patch'
   panel('Dance complete','<div class="waggle"><img src="bee0.webp" alt=""></div><p><b>'+h.name+'</b> has learned the way to '+found.map(s=>s.name.toLowerCase()).join(' and ')+'. Choose +5 days to see the effect in your colony. The routes are recorded in the journal.</p>'+
-   btn('exp-overview','Back to the apiary','gold')+(next?btn('exp-return','Scout '+material(goal).toLowerCase()):btn('fly','Fly for another colony'))+btn('close','Explore'))
+   btn('exp-overview',bridge?'Return to Cedar Lake':'Back to the apiary','gold')+(next?btn('exp-return','Scout '+material(goal).toLowerCase()):btn('fly','Fly for another colony'))+btn('close','Explore'))
  }
  function neighbour(a){
   const d=forageRun.data(),fresh=!d.yards[a.id]
@@ -995,6 +1004,7 @@ const walkMode=(()=>{
    keys.add(e.code);return
   }
   if(e.repeat)return
+  if(bridge&&(e.code==='Escape'||e.code==='KeyH'))e.stopImmediatePropagation()
   if(e.code==='Escape')return watch?leaveWatch():exit()
   if(e.code==='KeyQ'&&flying>=0)return toggleDown()
   if(e.code==='KeyT'&&flying>=0)return action('exp-soar')
@@ -1013,9 +1023,10 @@ const walkMode=(()=>{
   soundIcon();last=performance.now();cache=''
  }
  function pause(){clear();$('walk').hidden=true;$('walk').inert=true}
- function enter(id=-1){
+ function enter(id=-1,link=null){
+  if(!on)bridge=link
   if(home.length!==G.hives.length){
-   home=stands.slice(0,G.hives.length);plants.length=0;savedSeed=null
+   home=colonyStands(G.hives.length);plants.length=0;savedSeed=null
   }
   if(!soundChosen&&muted)toggleSound(false)
   if(dialog.open)closePop()
@@ -1027,7 +1038,7 @@ const walkMode=(()=>{
   view.innerHTML='<div id="obstacle" hidden></div><div id="watchBar" hidden><div><strong id="watchTitle"></strong><small id="watchNote"></small></div>'+btn('exp-record','Log sighting','gold')+round('exp-unwatch','close','Stop watching')+'</div><canvas id="walkCanvas" aria-label="Drag to turn and look around"></canvas>'+
    '<div class="skyHud"><button class="glass returnHome" data-act="walkHome" aria-label="Fast travel home" title="Fast travel home (H)"><i id="headingHome">'+pointer+'</i><span><b id="distanceHome"></b><small>Fast travel</small></span></button>'+
    '<div class="expLocation"><b id="region"></b><small id="telemetry"></small></div>'+
-   '<div class="skyActions">'+btn(bee?'exp-walk':'fly',bee?'Walk':'Fly','glass switchMode')+round('photo','camera','Capture photo')+'<span id="walkSound"></span>'+round('walkHelp','help','Exploring Apiary Wilds')+round('walkExit','close','Back to apiary overview')+'</div></div>'+
+   '<div class="skyActions">'+btn(bee?'exp-walk':'fly',bee?'Walk':'Fly','glass switchMode')+round('photo','camera','Capture photo')+'<span id="walkSound"></span>'+round('walkHelp','help','Exploring Apiary Wilds')+round('walkExit','close',bridge?'Return to Cedar Lake':'Back to apiary overview')+'</div></div>'+
    '<div id="stick" aria-label="Drag to steer"><div id="lever"></div></div>'+
    '<button data-act="exp-map" class="glass radarBtn" title="Field map (M)" aria-label="Field map"><canvas width="200" height="200" id="radar"></canvas><b>Map</b></button>'+
    '<div class="routeBar"><div id="walkTip" class="glass"><span class="desktopKeys">WASD to move · Drag to look · '+(bee?'R / F up & down':'Tap a hive to approach')+'</span><span class="touchKeys">Move with the stick · Drag to look around</span></div>'+
@@ -1057,15 +1068,38 @@ const walkMode=(()=>{
    goal=chooseGoal()
    if(goal===a)cameraAt(a.x,a.z+2.12,0,.26,1.25)
    else wantedYaw=yaw=angleTo(goal)
+  }else if(link?.pose){
+   const p=link.pose
+   cameraAt(p.x,p.z,p.yaw,clamp(p.pitch,-.55,1.22),1.6)
+   if(hike.blocked(X,Z))reset()
+   else{
+    goal=chooseGoal()
+    for(const key of p.keys)keys.add(key)
+    if(p.joy){
+     try{
+      $('stick').setPointerCapture(p.joy.id)
+      joy={id:p.joy.id,right:p.joy.x,fwd:-p.joy.z}
+     }catch{joy=null}
+    }
+   }
+   tip=0
   }else reset()
   tick(last,0)
+  if(link&&!G.still)view.animate([{opacity:.4},{opacity:1}],{duration:260})
  }
- function exit(){pause();save();on=false;flying=-1;$('walk').innerHTML='';$('yard').inert=false;yard()}
+ function exit(arrival){
+  const link=bridge
+  bridge=null;pause();save();on=false;flying=-1
+  if(link)link.back(arrival)
+  else{$('yard').inert=false;yard()}
+  $('walk').innerHTML=''
+ }
  function help(){
   clear()
   panel('Exploring Apiary Wilds','<p>Drag to look around. Tap open ground to hike there. Push the stick past its rim to run. Use the map for a guided route around water, rocks and trees. Tap an animal to approach it and choose Watch to use binoculars.</p>'+
    '<p>Choose Soar to climb above the canopy. Look down points the camera straight below you. Hold the arrows to adjust altitude. Switch to Bee eyes to see turquoise sparks for nectar and gold for pollen. Sample flowers near the ground and return home to perform a waggle dance.</p>'+
    '<p>On foot, finish the forage trail for extra forage and a supply. Meet other keepers and spot all six animals to earn more.</p>'+
+   (bridge?'<p>Walk north along the path into Cedar Lake, or use Fast travel home. If you have flowers to report, share their location before returning.</p>':'')+
    '<p><b>Keyboard</b> · WASD to move, Shift for speed, arrows to turn, R and F to rise and descend, V to change flight view, T to soar, Q to look down, E for the route action, M for the map, H for home and Esc to leave.</p>'+btn('close','Keep exploring','gold'))
  }
  function warm(){

@@ -81,9 +81,9 @@ const terrain=(()=>{
       const dz=(d-previous)*(-cy/ct+(col-W*.5)*sy/scale)*64/length
       let xx=tx,zz=tz
       for(let row=hi;row<lo;row++){
-       const sample=source[((floor(zz)&2047)<<11)+(floor(xx)&2047)]??0x7200
+       const sample=source[((floor(zz)&2047)<<11)+(floor(xx)&2047)]??114
        const grain=((floor(xx*3)*47^floor(zz*3)*393)&15)-7
-       let lum=(((sample>>8)&255)-114)*(.54-.39*air)+grain
+       let lum=(sample-114)*(.54-.39*air)+grain
        if(water){
         const glint=(((floor(xx*.35)*19)^(floor(zz*1.2)*23))&255)
         lum=lum*.38+(glint>246?32:0)
