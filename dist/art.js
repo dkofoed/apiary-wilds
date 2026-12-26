@@ -4,12 +4,13 @@ bugs.forEach((b,i)=>b.src='bee'+i+'.webp')
 let anchors=[],last=0,swarm=[],lens=null
 function resize(){
  const c=$('air'),d=Math.min(2,devicePixelRatio||1);c.width=innerWidth*d;c.height=innerHeight*d;c.getContext('2d').scale(d,d)
- anchors=[...document.querySelectorAll('.hive img')].map((e,i)=>{let b=e.getBoundingClientRect();return [b.left+b.width*[.35,.46,.63][i],b.top+b.height*.77,b.width]})
+ const lights=$('lights');lights.width=c.width;lights.height=c.height;lights.getContext('2d').scale(d,d)
+ anchors=[...document.querySelectorAll('.hive img')].map((e,i)=>{let b=e.getBoundingClientRect();return [b.left+b.width*.5,b.top+b.height*.743,b.width]})
 }
 addEventListener('resize',resize);addEventListener('load',resize)
 function fly(t){
  const ctx=$('air').getContext('2d'),w=innerWidth,H=innerHeight,rain=weather(G.day).icon==='rain'
- ctx.clearRect(0,0,w,H)
+ ctx.clearRect(0,0,w,H);atmosphere(ctx,w,H,t,rain)
  for(let i=0;i<(rain?135:65);i++){
  const x=(i*1783+Math.sin(i+t*.4)*19+t*(rain?85:8))%w,y=(i*278+t*(rain?620:8)+Math.cos(t*.34+i)*30)%H
  ctx.fillStyle=rain?'#e6f3ff66':'rgba(255,245,169,'+(.38+.36*Math.sin(t*1.7+i))+')'
@@ -84,10 +85,11 @@ function crawl(t){
  const c=$('bees');if(!c)return
  const ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height)
  ctx.shadowColor='#230d01c2';ctx.shadowOffsetY=4;ctx.shadowBlur=5
- for(const {queen,x,y,k} of swarm){
+ for(const bug of swarm){
+ const {queen,x,y,k}=bug
  let b=bugs[queen],s=queen?103:71+9*Math.sin(k)
  if(!b.naturalWidth)continue
- ctx.save();ctx.translate(x+16*Math.cos(.55*t+k),y+13*Math.sin(.46*t+2*k));ctx.rotate(k+.89*Math.sin(.67*t+k)+.11*Math.sin(t*2.4+k));ctx.drawImage(b,-s/2,-s*.6667,s,s*1.3333);ctx.restore()
+ bug.cx=x+16*Math.cos(.55*t+k);bug.cy=y+13*Math.sin(.46*t+2*k);ctx.save();ctx.translate(bug.cx,bug.cy);ctx.rotate(k+.89*Math.sin(.67*t+k)+.11*Math.sin(t*2.4+k));ctx.drawImage(b,-s/2,-s*.6667,s,s*1.3333);ctx.restore()
  }
  ctx.shadowColor='transparent'
  if(lens||zoom){

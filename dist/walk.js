@@ -86,10 +86,13 @@ const walkMode=(()=>{
   lc.fillStyle='#709dcc';lc.fillRect(0,0,w,h)
   for(let i=-1;i<=0;i++){
    const mid=tau*i,L=w*.5+(mid+PI-yaw-2.16)*F
-   if(B.naturalWidth)lc.drawImage(B,L,base-.76*F*tall,4.32*F,F*1.28*tall)
+   if(B.naturalWidth)lc.drawImage(B,L,base-.73*F*tall,4.32*F,F*1.28*tall)
   }
-  const x=w*.5+(-yaw-1.18)*F,y=base-(G.scene===1?.59:.617)*F*tall
-  if(A.width&&x+2.36*F>0&&x<w)lc.drawImage(A,x,y,2.36*F,1.28*F*tall)
+  const x=w*.5+(-yaw-1.18)*F,y=base-(G.scene===1?.60:.683)*F*tall
+  if(A.width&&x+2.36*F>0&&x<w){
+   lc.drawImage(A,x,y,2.36*F,1.28*F*tall)
+   if(G.light==='dusk')windowsAtDusk(lc,x,y,2.36*F,1.28*F*tall,0)
+  }
  }
  // Inverse-project each scanline onto the meadow. One texture stride per row.
  function ground(){
@@ -109,7 +112,7 @@ const walkMode=(()=>{
    }
   }
   fc.putImageData(field,0,0);lc.drawImage(floor,0,0,w,h)
-  if(G.scene===1){lc.fillStyle='#ffad4238';lc.fillRect(0,0,w,h)}
+  lc.fillStyle='#eba33339';lc.fillRect(0,0,w,h)
  }
  function shadow(p,r,a){
   if(!p)return
@@ -183,6 +186,16 @@ const walkMode=(()=>{
     c.fillStyle='#ffa914';c.fillRect(-s*.4,-s*.55,s*.63,s*1.1)
     c.fillStyle='#fff9d9ca';c.beginPath();c.ellipse(-s*.22,-s*.83,s,.58*s,t*47+k,0,tau);c.fill();c.restore()
    }
+  }
+  if(G.light==='dusk'&&!wet){
+   c.save();c.shadowColor='#fff071';c.shadowBlur=9
+   for(let i=0;i<85;i++){
+    const p=project(7*sin(i*1.3)+sin(t+i)*.21,1+.67*cos(i*3.36+t*.55),6*cos(i*7.2)+cos(i+t)*.18)
+    if(!p||p[3]<.5||p[0]<0||p[0]>w)continue
+    c.fillStyle='#ffed84';c.globalAlpha=.51+.48*sin(t*1.7+i)
+    c.beginPath();c.arc(p[0],p[1],clamp(p[2]*.008,1,4),0,tau);c.fill()
+   }
+   c.restore()
   }
   if(wet)for(let i=0;i<164;i++){c.fillStyle='#f4fbff75';c.fillRect((i*718+t*135)%w,(i*86+t*712)%h,1,13)}
  }
@@ -307,7 +320,7 @@ const walkMode=(()=>{
   on=true;last=performance.now();tip=last+9700
   const view=$('walk')
   view.innerHTML=`<canvas id="walkCanvas" aria-label="Apiary path. Drag to look around."></canvas>
-  <div class="walkTop"><span class="glass location">${icon('pin')}${names[G.scene]}</span><span id="walkSound"></span>${round('walkHelp','help','Walking controls')}${btn('walkExit','Overview '+icon('close'),'glass leave')}</div>
+  <div class="walkTop"><span class="glass location">${icon('pin')}${names[G.scene]}</span>${round('photo','camera','Take a postcard')}<span id="walkSound"></span>${round('walkHelp','help','Walking controls')}${btn('walkExit','Overview '+icon('close'),'glass leave')}</div>
   <div id="stick" aria-label="Drag to walk"><div id="lever"></div></div>
   <button data-act="walkHome" class="glass radarBtn" aria-label="Return to starting point" title="Return to starting point"><canvas width="200" height="200" id="radar"></canvas></button>
   <div id="walkTip" class="glass"><span class="desktopKeys">WASD to walk · Drag to look · Select a hive to approach</span><span class="touchKeys">Move with the stick · Drag to look around</span></div>

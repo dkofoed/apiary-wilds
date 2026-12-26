@@ -2,7 +2,18 @@
 const work=(()=>{
  const names=['Lower brood box','Upper brood box','Honey super','Inner cover','Outer cover']
  const heights=[24,24,17,2.4,5.4],levels=[13,37,61,78,80.4],park=[0,24.8,7.8,5.4,0]
- const paints=[['#fffbef','#fffbef','#ffbc25'],['#449d98','#b6dbcb','#fffbef'],['#edac5a','#e9a355','#e76b45']]
+ const paints=[['#ffbb42','#fffbef','#ffbb42'],['#82dbca','#fffbef','#82dbca'],['#ff6850','#fffbef','#ff6850']]
+ const fronts=paints.map((_,i)=>{const p=new Image();p.src='hive'+i+'.webp';return p})
+ function enamel(index,k){
+  const p=fronts[index],key='enamel'+index+k
+  if(mats.has(key))return mats.get(key)
+  if(!p.naturalWidth)return texture('wall'+index+k,1,paints[index][k],'wall',k+index*5)
+  const tile=document.createElement('canvas'),g=tile.getContext('2d')
+  tile.width=402;tile.height=[171,182,149][k]
+  g.drawImage(p,[42,40,42][index],[484,299,148][k],402,tile.height,0,0,402,tile.height)
+  mats.set(key,tile)
+  return tile
+ }
  const sheet=new Image();sheet.src='timber.webp'
  let canvas,c,W,H,dpr,top,held,motion,hand,focus,angle,pitch,scale,hover,targets,smoked,heat,puffs,rest,rotation,cam,camStart,camEnd
  const now=()=>performance.now(), hive=()=>G.hives[active],frame=()=>hive().frames[pos]
@@ -130,7 +141,7 @@ const work=(()=>{
    if(lift)target(v,0,h,0,40,51,lift)
    return
   }
-  const wall=texture('wall'+index+k,index===2?0:1,paints[index][k],'wall',k+index*5)
+  const wall=enamel(index,k)
   block(v,0,0,0,40,h,51,wall,wood())
   if(lift&&k!==0)target(v,0,h/2,25.5,40,h,lift,true)
   if(covered)return
@@ -418,7 +429,17 @@ const work=(()=>{
     run('flip',0,1,200,false,{origin:rotation,goal,after:()=>{rotation=side*Math.PI;drawComb(frame(),hive())}})
    }
    if(!mode&&!cancel&&!motion){
-    if(act==='held'){if(zoom)aim(e);else flip()}
+    if(act==='held'){
+     const queen=swarm.find(b=>b.queen)
+     if(queen&&focus&&!side&&!zoom){
+      const x=focus.x+focus.w*queen.cx/1460,y=focus.y+focus.h*queen.cy/$('bees').height
+      if(Math.hypot(x-e.clientX,y-e.clientY)<Math.max(19,focus.w*.042)){
+       if(!hive().sighted){hive().sighted=true;note('Hive '+(active+1)+' · Spotted the queen on frame '+(pos%10+1)+'.');save()}
+       chime(880,.45);say('Queen sighted · Her Majesty stamp collected');ui();return
+      }
+     }
+     if(zoom)aim(e);else flip()
+    }
     else if(act)action(act)
    }
   }
@@ -456,7 +477,7 @@ const work=(()=>{
  function frameInfo(f,h){
   const e=sum(f.b.slice(0,3)),l=sum(f.b.slice(3,9))
   const data=[['Eggs',fmt(e)],['Larvae',fmt(l)],['Capped brood',fmt(brood(f)-l-e)],['Honey',kg(f.h)],['Pollen',kg(f.p)],['Nectar',kg(f.n)]]
-  return (h.queen===f.id&&!side?'<strong class="queen">Queen in view · white mark</strong>':'')+'<div class="legend glass">'+data.map(([label,val],i)=>'<div><i class="cell c'+i+'"></i>'+label+'<b>'+val+'</b></div>').join('')+'</div>'
+  return (h.queen===f.id&&!side?'<strong class="queen">'+(h.sighted?'Queen sighted':'Tap the queen · white mark')+'</strong>':'')+'<div class="legend glass">'+data.map(([label,val],i)=>'<div><i class="cell c'+i+'"></i>'+label+'<b>'+val+'</b></div>').join('')+'</div>'
  }
  function info(){
   let h=hive()
