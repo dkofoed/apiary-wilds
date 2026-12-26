@@ -1,3 +1,4 @@
+import {gpuClock} from './grove-perf.mjs'
 import * as T from './vendor/three.module.min.js'
 import {workers} from './grove-workers.mjs'
 import {bank,extent,random} from './grove-world.mjs'
@@ -34,7 +35,12 @@ export function gpu(canvas,context,world,art,wood,Renderer=T.WebGLRenderer){
   })
   scene.add(mesh);keep(mesh);return mesh
  }
+ const clock=gpuClock(context)
  const box=keep(new T.BoxGeometry()),sets=new Map()
+ // Group the five wood faces together and leave the +Z panel last.
+ const panel=keep(box.clone()),indices=panel.index.array
+ indices.set([...indices.slice(30),...indices.slice(24,30)],24)
+ panel.clearGroups();panel.addGroup(0,30,0);panel.addGroup(30,6,1)
  for(const h of world.hives)for(const p of h.parts){
   const k=p.material+'/'+p.face,ca=Math.cos(h.a),sa=Math.sin(h.a)
   if(!sets.has(k))sets.set(k,[])
@@ -47,7 +53,7 @@ export function gpu(canvas,context,world,art,wood,Renderer=T.WebGLRenderer){
  }
  for(const group of sets.values()){
   const {material,face}=group[0],m=mats[material]
-  const hive=batch(box,face===material?m:[m,m,m,m,mats[face],m],group)
+  const hive=face===material?batch(box,m,group):batch(panel,[m,mats[face]],group)
   hive.castShadow=hive.receiveShadow=true
  }
  const verts=[],uv=[],idx=[]
@@ -134,7 +140,9 @@ export function gpu(canvas,context,world,art,wood,Renderer=T.WebGLRenderer){
    mesh.count=cam.economy?2*Math.floor(total*(isBlade?.14:.31)):total
   }
   updateWorkers(cam,t)
-  renderer.render(scene,camera)
+  const ms=clock?.begin(cam.test)
+  try{renderer.render(scene,camera)}finally{clock?.end()}
+  return ms
  }
- return {render,setLight,name:'WebGL2',dispose(){for(const o of resources)o.dispose();key.shadow.dispose();renderer.dispose()}}
+ return {render,setLight,name:'WebGL2',dispose(){clock?.dispose();for(const o of resources)o.dispose();key.shadow.dispose();renderer.dispose()}}
 }

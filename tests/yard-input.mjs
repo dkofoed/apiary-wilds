@@ -46,9 +46,9 @@ const root=Object.assign(new Node(),{clientWidth:390,clientHeight:844})
 const view=root.querySelector('#lakeView'),stick=root.querySelector('#lakeStick')
 const send=(node,type,props)=>node.dispatchEvent(Object.assign(new Event(type),props))
 const pointer=(node,type,id,x,y)=>send(node,'pointer'+type,{pointerId:id,clientX:x,clientY:y})
-let frames=0,steps=0,first,latest
+let frames=0,steps=0,first,latest,report
 const game=await createGrove(root,{
- read:()=>Array.from({length:4},(_,id)=>({id,name:'Colony '+id,boxes:3,flights:75})),
+ results:r=>report=r,read:()=>Array.from({length:4},(_,id)=>({id,name:'Colony '+id,boxes:3,flights:75})),
  light:0,rain:false,still:false,busy:()=>false,open:noop,exit:noop,step(){steps++},
  listen(points){
   frames++;first??=points;latest=points
@@ -121,4 +121,29 @@ for(let i=0;i<12;i++)frame(30)
 send(window,'keyup',{code:'KeyS'})
 assert.notDeepEqual(latest,stopped)
 console.log('Focus loss, Observe, horizontal drag, hidden viewport and keyboard recovery passed')
+send(window,'blur')
+frame(30)
+const origin=latest
+game.startTest(20)
+for(let i=0;i<=200;i++)frame(100)
+frame(30)
+assert.equal(report.average,10)
+assert.equal(report.fps,10);assert.equal(report.p95,100);assert.equal(report.frames,200)
+frame(30)
+assert.deepEqual(latest,origin)
+report=null
+game.startTest(120);frame(50);frame(500)
+assert.notDeepEqual(latest,origin)
+send(window,'keydown',{code:'Escape'})
+frame(30)
+assert.deepEqual(latest,origin)
+assert.equal(report,null)
+game.startTest(120)
+for(let i=0;i<=600;i++)frame(200)
+frame(30)
+assert.equal(report.stalls,600)
+assert.equal(report.seconds,120)
+frame(30)
+assert.deepEqual(latest,origin)
+console.log('Both walk durations, cancellation, frame statistics and return to original pose passed')
 game.destroy()

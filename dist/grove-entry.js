@@ -12,7 +12,7 @@ const grove=(()=>{
  }
  function exit(){
   session++;running=false;scene?.destroy();scene=null
-  root().hidden=true;root().classList.remove('watching');root().replaceChildren();$('yard').inert=false;yard()
+  root().hidden=true;root().classList.remove('watching','testing');root().replaceChildren();$('yard').inert=false;yard()
  }
  async function enter(){
   if(running)return
@@ -40,12 +40,17 @@ const grove=(()=>{
     <button id="lakeInspect">Inspect</button></div>
     <div id="lakePick" role="group" aria-label="Choose an entrance"></div>
    </div>
-   <div id="lakeTip"  class="glass" role="status">Preparing Cedar Lake…</div>`
+   <div id="lakeTest" class="glass" hidden>
+    <div><b>Test walk</b><span id="lakeSeconds"></span>
+    <progress id="lakeProgress" aria-label="Test walk progress"></progress></div>
+    ${btn('lakeCancel','Stop','soft')}
+   </div>
+   <div id="lakeTip"   class="glass" role="status">Preparing Cedar Lake…</div>`
   audio()
   try{
    const {createGrove}=await import('./grove.mjs')
    if(id!==session)return
-   const instance=await createGrove(el,{read,light:G.light==='dusk'?3:G.light==='sunset'?2:0,rain:weather(G.day).icon==='rain',still:G.still,
+   const instance=await createGrove(el,{read,results,cancelled:()=>id!==session,light:G.light==='dusk'?3:G.light==='sunset'?2:0,rain:weather(G.day).icon==='rain',still:G.still,
     busy:()=>dialog.open,open:i=>{if(scene)inspect(i)},exit,listen:points=>beeAudio.update(points),step:v=>beeAudio.step(false,v)})
    if(id!==session){instance.destroy();return}
    scene=instance
@@ -63,8 +68,19 @@ const grove=(()=>{
   panel('3D yard settings','<div class="eyeline"><span>'+p.name+'</span><span>'+p.w+' × '+p.h+(p.fps?' · '+p.fps+' fps':'')+'</span></div>'+
    (p.p95?'<p>95% of recent frames took '+p.p95+' ms or less.</p>':'')+
    '<h3>Rendering quality</h3><div class="tabs">'+['Auto','Battery','Detail'].map((s,i)=>btn('lakeQuality'+i,s,p.quality===i?'gold':'soft')).join('')+'</div>'+
-   '<p>Walk with the stick or WASD. Drag to look around, or use the arrow keys. Tap a hive or its name to inspect it. Choose Observe or press O to watch the entrance. Drag to tilt or orbit, then select a colony to switch views. E opens the hive ahead. H returns you to the starting view.</p>'+
-   '<p>Cedar Lake shows your saved colonies. Change the light here without advancing time. Choose Open world for longer hikes, animals and forage trails.</p>'+btn('close','Back to the yard','gold'))
+   (p.watching?'<p>Return to Walk to run a performance test.</p>':
+    '<h3>Test walk</h3><p>Take an automatic walk to the shore and back to measure smoothness. You’ll return to this spot.</p>'+
+    '<div class="tabs">'+btn('lakeShort','20 seconds')+btn('lakeLong','2 minutes')+'</div>')+
+   '<h3>Controls</h3><p>Walk with the stick or WASD. Drag to look. Tap a hive to inspect it or choose Observe to watch the entrance. H centres the yard. Open world takes you to the hiking trails.</p>'+btn('close','Back to the yard','gold'))
+ }
+ function results(r){
+  const detail=[r.cpu+' ms in game code',r.gpu?r.gpu+' ms on GPU':''].filter(Boolean).join(' · ')
+  panel('Walk results','<div class="eyeline"><span>'+r.name+' · '+['Auto','Battery','Detail'][r.quality]+'</span><span>'+r.seconds+'s · '+r.count+(r.count===1?' colony':' colonies')+'</span></div>'+
+   '<div class="walkStats"><div><b>'+r.fps+'</b>Median FPS</div><div><b>'+r.p95+' ms</b>95th percentile</div></div>'+
+   '<p>Average '+r.average+' FPS over the full walk. '+r.stalls+' of '+r.frames+' frames took longer than 100 ms.</p>'+
+   '<p>Median work per frame<br>'+detail+'<br>Resolution '+r.start+(r.start===r.end?'':' → '+r.end)+'</p>'+
+   (r.p95>45&&r.quality!==1?'<p>Try Battery quality for a lighter rendering load.</p>':'')+
+   '<div class="tabs">'+btn('lakeOptions','Settings')+btn('close','Back to the yard','gold')+'</div>')
  }
  function action(a){
   if(a==='grove'){enter();return true}
@@ -72,6 +88,8 @@ const grove=(()=>{
   if(a==='lakeExit')exit()
   else if(a==='lakeWalk'){exit();walkMode.enter()}
   else if(a==='lakeSound'){toggleSound();audio()}
+  else if(scene&&(a==='lakeShort'||a==='lakeLong')){closePop();scene.startTest(a==='lakeShort'?20:120)}
+  else if(scene&&a==='lakeCancel')scene.stopTest()
   else if(scene&&a==='lakeOptions')settings()
   else if(scene&&a.startsWith('lakeQuality')){scene.quality(+a.at(-1));closePop()}
   return true

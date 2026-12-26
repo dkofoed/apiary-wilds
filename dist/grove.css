@@ -80,3 +80,12 @@ body:has(#lake:not([hidden])) #yard{display:none}
  #lakeTraffic b{font-size:15px}
  #lakeTraffic small{font-size:12px}
 }
+
+#lake.testing :is(.lakeFooter,.lakeHeader,#lakeStick,.lakeTag,#lakeTip){display:none}
+#lakeTest:not([hidden]){position:absolute;bottom:var(--bottom);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:22px;border-radius:18px;padding:13px 14px 13px 20px;width:min(355px,92%)}
+#lakeTest>div{flex:1;display:grid;grid-template-columns:1fr auto;gap:8px}
+#lakeSeconds{font-variant-numeric:tabular-nums;color:var(--gold)}
+#lakeProgress{width:100%;grid-column:1/-1;accent-color:var(--gold);height:6px}
+.walkStats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.walkStats div{border-radius:14px;border:1px solid #ffffff20;background:#ffffff08;padding:13px;font-size:13px;color:#cad8d2}
+.walkStats b{display:block;font-size:clamp(21px,5vw,32px);color:var(--gold);margin-bottom:4px}

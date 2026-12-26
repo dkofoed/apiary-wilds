@@ -1,5 +1,6 @@
 import {random,extent,path,limit,bank} from './grove-world.mjs'
 export function sheet(w,h){
+ if(typeof document==='undefined')return new OffscreenCanvas(w,h)
  const s=document.createElement('canvas')
  s.width=w;s.height=h;return s
 }
@@ -116,10 +117,10 @@ export const sun=[
  {name:'Sunset',az:.395,alt:.272,glow:'#ffae45',sky:'#847592',cast:'#ffb275',dx:-1.32,dz:.57,shade:.47,filter:'sepia(.32) saturate(1.32) brightness(.94)'},
  {name:'Dusk',az:.37,alt:.32,glow:'#bcd5ff',sky:'#24395d',cast:'#a0c0ff',dx:-.61,dz:.42,shade:.21,filter:'brightness(.58) saturate(.73)'}
 ]
-export function floorMap(world,art,light){
+export function groundTexture(grass){
  const N=1536,c=sheet(N,N),g=c.getContext('2d'),r=random(53542),unit=N/(2*extent)
  g.fillStyle='#79883c';g.fillRect(0,0,N,N)
- g.globalAlpha=.48;g.fillStyle=g.createPattern(art.grass,'repeat');g.fillRect(0,0,N,N);g.globalAlpha=1
+ g.globalAlpha=.48;g.fillStyle=g.createPattern(grass,'repeat');g.fillRect(0,0,N,N);g.globalAlpha=1
  g.translate(N/2,N/2);g.scale(unit,unit)
  for(let i=0;i<2500;i++){
   const x=r()*42-21,z=r()*36-15
@@ -135,6 +136,31 @@ export function floorMap(world,art,light){
   const x=r()*25-12.5,z=r()*24-10
   g.fillStyle=r()<.52?'#322a1782':'#ffeaa865';g.fillRect(x,z,.014+r()*.04,.018+r()*.033)
  }
+ return c
+}
+// Bake the 88,500 static ground marks once per page. A failed module worker,
+// missing OffscreenCanvas or lost bitmap takes the synchronous path.
+export async function bakeGround(grass){
+ if(typeof Worker==='undefined'||typeof OffscreenCanvas==='undefined'||typeof createImageBitmap!=='function')return groundTexture(grass)
+ let worker,bitmap,deadline
+ try{
+  bitmap=await createImageBitmap(grass)
+  worker=new Worker(new URL('./grove-ground-worker.mjs',import.meta.url),{type:'module'})
+  const result=await new Promise((resolve,reject)=>{
+   worker.onmessage=e=>e.data?.width===1536?resolve(e.data):reject()
+   worker.onerror=e=>{e.preventDefault();reject()}
+   worker.onmessageerror=reject
+   deadline=setTimeout(reject,4000)
+   worker.postMessage(bitmap,[bitmap])
+  })
+  return result
+ }catch{return groundTexture(grass)}
+ finally{clearTimeout(deadline);worker?.terminate();bitmap?.close()}
+}
+export function floorMap(world,art,light){
+ const N=1536,c=sheet(N,N),g=c.getContext('2d'),unit=N/(2*extent)
+ g.drawImage(art.base,0,0)
+ g.translate(N/2,N/2);g.scale(unit,unit)
  function stain(x,z,w,d,opacity){
   g.save();g.translate(x,z);g.scale(w,d)
   const gr=g.createRadialGradient(0,0,0,0,0,1);gr.addColorStop(0,'rgba(13,22,11,'+opacity+')');gr.addColorStop(1,'#0b1b0900')
