@@ -40,15 +40,16 @@ Use `node tests/bench.mjs /path/to/previous/dist` and `node tests/bench.mjs` on 
 4. Target at least 60 median FPS and p95 below 25 ms on desktop, 30 median FPS and p95 below 45 ms on iPhone Safari. Investigate isolated pauses even if the median passes. The remote Canvas preview exhibited long stalls. Physical device results remain open.
 5. Walk and turn simultaneously during a quality change. Rotate the phone, background and return, observe entrances, open inspections, add a super and return. Check the correct stack and position after each transition. Track memory over ten entries, exits and lighting changes. Check WebGL loss and the Canvas recovery path.
 
-## Phase 1E · first trail connection
+## Phase 1E · Cedar Lake and the surrounding trails
 
-- yard-layout.js supplies hive coordinates and the centre of the home path for both renderers. The path switches out of Cedar Lake at z = 9 m and back at z = 8 m. Keep the one-metre gap to avoid repeated transitions. Tests cover both sides, all colony counts and eight terrain seeds.
-- The yard pauses while the trail owns input and sound. An outing started from the yard keeps a return callback through changes of mode. Walk and Fly started from the overview keep their existing exit behaviour. Return from observation restores the selected entrance. Fast travel with loaded cargo opens the dance prompt before returning.
-- The 2048 × 2048 meadow texture contains just the green samples read by terrain.js and aerial.js. This reduces the retained array from 16 MiB to 4 MiB. A worker transfers its buffer when available. No save format change.
-- Browser checks covered a fourth-colony launch, Soar, Bee eyes, fast travel, return to the same entrance and a walking round trip using Open world. Phone touch capture across the seam and real-device pacing still need hardware checks.
+- yard-layout.js defines the shared clearing, shoreline, solid landmarks and camera detail curve. grove-world.mjs and atlas.js use the same coordinates. hike.js checks the trail against the yard obstacles. Lavender and sunflowers moved inland to stay on dry ground.
+- grove.mjs, grove-entry.js and walk.js keep the near view during the input transfer, then blend with the trail view over distance or altitude. Preserve the 9 m outward and 8 m inward thresholds to avoid repeated transfers. The side routes and southern path are open. Water still blocks walkers.
+- Walking back preserves the traveller’s approach. Fast travel restores the yard and the selected observation point, with a dance prompt for loaded cargo. Walk and Fly launched directly from the overview keep their own exit behaviour.
+- atlas.js stages terrain during idle time. The initial 196 cells cover 169 active cells and up to 27 extras once the home window is active. The single-channel 2048 × 2048 meadow texture retains 4 MiB. The save format is unchanged.
+- Run node tests/continuity.mjs for terrain parity, staging bounds, the shared bank, solid landmarks and detail curve. tests/yard-input.mjs covers sustained input. tests/world.cjs checks home bearings, forage and delivery. Browser checks included walking out and back, a side exit, soaring over the lake and returning to the launch colony.
 
 ## Next
 
-Extend the shared geometry to the shoreline, trees and terrain. The current path switches renderers with a short fade. Profile the first terrain load, which still creates nearby cells synchronously, before extending the radius.
+Check frame pacing and memory on physical phones and desktop GPUs during long walks, turns and high flights. Check touch capture across the boundary and orientation changes. The overlapping renderers still change some foliage and controls near the clearing.
 
 **1F** will refine lighting, wildlife, sound and motion using the same route as a regression test. Preserve this performance check through Phase 2 as frame contents and brood age become persistent.

@@ -18,11 +18,12 @@ const hike=(()=>{
   for(const q of ref){
    if(q.bed||wilds.land(q.x,q.z)<.04)continue
    const h=q.size
+   if(q.solid){add(q,Math.max(.01,q.solid-.29),h,q.pic==='rocks'?'Rock':q.pic==='fir'?'Tree':'Shrub');continue}
    if(q.pic==='rocks')add(q,max(.35,.77*h),h,'Rock')
    if(q.pic==='lodge')add(q,3.25,h,'Cabin')
    if(['cherry','fir','oak'].includes(q.pic))add(q,max(.37,h*(q.pic==='fir'?.076:.084)),h,'Tree')
   }
-  for(const q of home)add(q,.43,1.52,'Hive')
+  for(const q of home)add(q,.34,1.52,'Hive')
   for(const q of wilds.plots){
    const dim=hardware.dimensions(q)
    add(q,.49*dim.width,dim.height,'Hive')

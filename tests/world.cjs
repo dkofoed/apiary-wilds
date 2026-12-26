@@ -35,8 +35,20 @@ function verify(){
   assert(field.data[(W*H-1)*4+3]>0,'ground missing below camera')
  }
  forageRun.cargo(1)
- const baseline=JSON.stringify(G),origin={x:-1.92,z:.1}
+ const baseline=JSON.stringify(G),origin=cedarLayout.stands(G.hives.length)[0]
  const [lavender,sunflowers]=wilds.patches
+ for(let n=1;n<=6;n++){
+  for(const stand of cedarLayout.stands(n)){
+   G=JSON.parse(baseline)
+   for(const target of [lavender,sunflowers]){
+    assert.ok(forageRun.sample(G.hives[0],target,stand))
+    const load=forageRun.cargo(0).loads.at(-1)
+    const angle=load.bearing*Math.PI/180
+    assert.ok(Math.hypot(target.x-stand.x-Math.sin(angle)*load.metres,target.z-stand.z+Math.cos(angle)*load.metres)<.6)
+   }
+  }
+ }
+ G=JSON.parse(baseline)
  const h=G.hives[0]
  assert(forageRun.sample(h,lavender,origin))
  assert(!forageRun.sample(h,lavender,origin))
@@ -48,7 +60,11 @@ function verify(){
  assert.equal(forageRun.report(G.hives[1]).length,0)
  const reports=forageRun.report(G.hives[0])
  assert.equal(reports.length,2)
- assert.equal(reports[0].metres,9)
+ for(const [i,target] of [lavender,sunflowers].entries()){
+  const dx=target.x-origin.x,dz=target.z-origin.z
+  assert.equal(reports[i].metres,Math.round(Math.hypot(dx,dz)))
+  assert.equal(reports[i].bearing,Math.round(Math.atan2(dx,-dz)*180/Math.PI+360)%360)
+ }
  assert.equal(forageRun.report(G.hives[0]).length,0)
  assert(!forageRun.canSample(G.hives[0],sunflowers))
  assert(forageRun.canSample(G.hives[1],sunflowers))

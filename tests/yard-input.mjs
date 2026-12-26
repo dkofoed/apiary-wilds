@@ -47,9 +47,21 @@ const view=root.querySelector('#lakeView'),stick=root.querySelector('#lakeStick'
 const send=(node,type,props)=>node.dispatchEvent(Object.assign(new Event(type),props))
 const pointer=(node,type,id,x,y)=>send(node,'pointer'+type,{pointerId:id,clientX:x,clientY:y})
 let frames=0,steps=0,first,latest,report
-let trip
+let trip,transfers=0,stress=true
 const game=await createGrove(root,{
- depart:(id,pose)=>{trip={id,pose};game.pause()},
+ depart:(id,pose)=>{
+  trip={id,pose};game.pause()
+  if(stress){
+   // Simulate the trail camera for one frame, then walk back into the yard.
+   transfers++
+   assert.ok(cedarLayout.range(pose.x,pose.z)>=9)
+   const route=game.trailView(),g=context()
+   route.drawNear(g,{...pose,F:360,sy:Math.sin(pose.yaw),cy:Math.cos(pose.yaw),
+    sp:Math.sin(pose.pitch),cp:Math.cos(pose.pitch)},844,390,1,.04)
+   game.resume({...pose,x:0,z:7.96})
+   game.tick(ms+.1)
+  }
+ },
  results:r=>report=r,read:()=>Array.from({length:4},(_,id)=>({id,name:'Colony '+id,boxes:3,flights:75})),
  light:0,rain:false,still:false,busy:()=>false,open:noop,exit:noop,step(){steps++},
  listen(points){
@@ -95,6 +107,8 @@ for(let i=0;i<3000;i++){
  pointer(root,'move',1,190+245*Math.sin(i*.032),260+146*Math.cos(i*.017))
  frame(40)
 }
+stress=false
+assert.ok(transfers>0)
 assert.equal(frames-before,3000)
 assert.ok(steps>initialSteps+50)
 console.log('120 seconds of simulated walking passed',{frames,steps})
@@ -160,7 +174,8 @@ send(window,'keydown',{code:'KeyS'})
 for(let i=0;i<140&&!trip;i++)frame(32)
 assert.equal(trip.id,-1)
 assert.ok(trip.pose.keys.includes('KeyS')&&trip.pose.z>=9)
-game.resume({...trip.pose,z:7.97,keys:['KeyW']})
+assert.ok(trip.pose.vz>0)
+game.resume({...trip.pose,z:7.97,vz:-2.1,keys:['KeyW']})
 send(window,'keyup',{code:'KeyS'})
 frame(32);frame(32)
 assert.ok(game.trailPose().z<7.97)

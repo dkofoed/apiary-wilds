@@ -3,9 +3,9 @@ const walkMode=(()=>{
  function colonyStands(count){
   return cedarLayout.stands(count).map((q,n)=>({...q,n,id:'h'+n,kind:'hive'}))
  }
- let home=colonyStands(3),bridge=null
+ let home=colonyStands(3),bridge=null,nearWeight=0,nearLast=0,stride=0
  const pics={},plants=[],objects=[],bounds=[],labels=[],keys=new Set()
- const layer=document.createElement('canvas'),lc=layer.getContext('2d',{alpha:false,willReadFrequently:true}),floor=document.createElement('canvas'),fc=floor.getContext('2d',{willReadFrequently:true})
+ const layer=document.createElement('canvas'),lc=layer.getContext('2d',{alpha:false}),floor=document.createElement('canvas'),fc=floor.getContext('2d',{willReadFrequently:true})
  let on=false,can,c,w,h,F,X,Z,eye,yaw,tilt,sy,cy,st,ct,grass,field,cache='',last=0,joy,look,tip=0,gait=0,moving=0
  let vx=0,vz=0,trail=[],tufts=[],goal=null,target=null,autoWalk=false,above=1.52,alt=1.52
  let flying=-1,firstPerson=false,vertical=0,bank=0,speedNow=0,wantedYaw=0,wantedPitch=0,cruise=false
@@ -96,7 +96,7 @@ const walkMode=(()=>{
   can._W=can.clientWidth;can._H=can.clientHeight
   const ratio=Math.min(devicePixelRatio||1,1.7,1620/Math.max(can._W,can._H))
   w=can.width=Math.round(can._W*ratio);h=can.height=Math.round(can._H*ratio)
-  F=normalF=Math.max(.635*w,Math.min(.764*h,1.23*w))
+  F=normalF=bridge?.drawNear?h*.5/Math.tan(cedarLayout.fov(w/h)*PI/360):Math.max(.635*w,Math.min(.764*h,1.23*w))
   view3d=structureView(lc,w,h,vertex)
   quality(1);cache='';frameId=''
  }
@@ -116,6 +116,9 @@ const walkMode=(()=>{
  }
 
  function sky(t,reuse){
+  if(bridge?.sky&&tilt<1.28){
+   bridge.sky(lc,{w,h,F,pitch:tilt,yaw})
+  }else{
   const base=h*.5-F*Math.tan(min(tilt,1.27))+F*min(.41,alt*.00246),A=img('panorama'),coast=G.scene===1
   const vertical=Math.min(1.52,1/(ct*ct))
   const wide=F*PI,tall=wide/3*vertical,y=base-.786*tall
@@ -146,6 +149,7 @@ const walkMode=(()=>{
     }
    }
   }
+  }
   {
    if(!reuse){
     const surface=alt>13||tilt>1.17?aerial:terrain
@@ -168,6 +172,7 @@ const walkMode=(()=>{
   let x=a.x,z=a.z,dist2=(x-X)**2+(z-Z)**2
   const limit=plant?18:big&&a.bed?31:animal?42:alt>11?88:76
   if(dist2>limit*limit)return
+  if(nearWeight&&(animal||a.bed||a.patch)&&behindStand(a,X,Z,alt,home,bridge.height))return
   let phase=0,dir=a.flip,ground
   const dx=x-X,dz=z-Z,fw=dx*sy-dz*cy,side=dx*cy+dz*sy
   if(fw< -r&&alt<2||Math.abs(side)>Math.max(0,fw)*w/(2*F)+r+alt*st*1.25+1)return
@@ -222,8 +227,9 @@ const walkMode=(()=>{
  function structure(q,cabin,fade){
   const dist=hypot(q.x-X,q.z-Z)
   const ground=wilds.land(q.x,q.z)
-  const dim=cabin?{width:1,height:4.8}:hardware.dimensions(q)
+  const dim=cabin?{width:1,height:4.8}:{...hardware.dimensions(q)}
   const hx=cabin?2.37:.35*dim.width,hz=cabin?2.46:.425*dim.width
+  if(bridge?.height&&!q.owner&&!cabin)dim.height=bridge.height(q.n)
   const rect=view3d.extent(q,ground,hx,hz,dim.height)
   if(!rect)return
   const depth=vertex(q.x,ground,q.z)[2],d=max(.07,depth-st*dim.height*.5)
@@ -253,8 +259,12 @@ const walkMode=(()=>{
    taps.push({x,y:rect.top,w:width,h:rect.bottom-rect.top,item:q.yard})
   }else{
    const compact=o.p[2]<34
-   const material=compact?hardware.simple(q):q.owner?hardware.materials(q):work.exterior(q.n)
-   walkHive(view3d,q,q.n,ground,X,Z,material,eye-ground,compact)
+   if(bridge?.stand&&!q.owner&&!compact){
+    bridge.stand(lc,q.n,{w,h,x:X,z:Z,eye:eye-ground,project:(x,y,z)=>project(x,ground+y,z)})
+   }else{
+    const material=compact?hardware.simple(q):q.owner?hardware.materials(q):work.exterior(q.n)
+    walkHive(view3d,q,q.n,ground,X,Z,material,eye-ground,compact)
+   }
    bounds.push({i:q.n,dist,x,width:width*.5,top:rect.top,bottom:rect.bottom,owner:q.owner})
   }
   lc.restore()
@@ -277,18 +287,33 @@ const walkMode=(()=>{
   if(fade)for(const q of home)structure(q,false,fade)
  }
  function render(t,idle=false){
-  sky(t,idle)
+  if(nearWeight<1)sky(t,idle)
   objects.length=0;bounds.length=0;taps=[]
   labels.forEach(m=>m.hidden=true)
-  if(alt<30&&X*X+Z*Z<810)for(const a of plants)sortInto(a,0,t)
-  if(alt<30)for(const tile of wilds.near){
-   if((tile.i*16+8-X)**2+(tile.j*16+8-Z)**2>870)continue
-   for(const a of wilds.detail(tile))sortInto(a,0,t)
+  if(nearWeight<1){
+   if(alt<30&&X*X+Z*Z<810)for(const a of plants)sortInto(a,0,t)
+   if(alt<30)for(const tile of wilds.near){
+    if((tile.i*16+8-X)**2+(tile.j*16+8-Z)**2>870)continue
+    for(const a of wilds.detail(tile))sortInto(a,0,t)
+   }
+   for(const a of wilds.trees)if(!a.yard&&!a.bed)sortInto(a,1,t)
+   structures()
+  }
+  // Draw the interactive flowers and fauna once, over the shared clearing.
+  if(nearWeight){
+   if(objects.length){paintObjects(t);objects.length=0}
+   const now=performance.now()
+   bridge.drawNear(lc,{x:X,z:Z,eye:alt,yaw,pitch:tilt,sy,cy,sp:st,cp:ct,F},w,h,nearWeight,
+    nearLast?min(.12,(now-nearLast)*.001):0)
+   nearLast=now
   }
   for(const a of trail)sortInto(a,0,t)
-  for(const a of wilds.trees)if(!a.yard)sortInto(a,1,t)
+  for(const a of wilds.trees)if(a.bed)sortInto(a,1,t)
   for(const a of wilds.animals)sortInto(a,2,t)
-  structures()
+  paintObjects(t)
+  finishLandscape()
+ }
+ function paintObjects(t){
   objects.sort((a,b)=>b.p[3]-a.p[3])
   for(let o of objects){
    const {a,p,tex,height,width,base,dir,alpha,animal}=o
@@ -312,9 +337,12 @@ const walkMode=(()=>{
    if(alpha<1)lc.globalAlpha=1
    if(animal||a.bed||a.yard)taps.push({x,y,w:width,h:height,item:a.bed||a.yard||a})
   }
+ }
+ function finishLandscape(){
   const g=lc.createLinearGradient(0,0,0,h)
   g.addColorStop(0,'#0d251e2e');g.addColorStop(.22,'#12271200');g.addColorStop(.72,'#14251600');g.addColorStop(1,'#11221162')
   lc.fillStyle=g;lc.fillRect(0,0,w,h)
+  if(bridge?.sky)return
   if(weather(G.day).icon==='rain'){lc.fillStyle='#24395140';lc.fillRect(0,0,w,h)}
   const sun=Math.abs(delta(yaw+.79))
   if(tilt<.74&&sun<1.1&&G.light!=='dusk'&&weather(G.day).icon==='sun'){
@@ -329,6 +357,7 @@ const walkMode=(()=>{
 
   const wet=weather(G.day).icon==='rain'
   if(alt<19)for(const q of home.concat(wilds.plots)){
+   if(nearWeight&&!q.owner)continue
    if(dist(q)>13)continue
    const i=q.n,count=q.owner?9:Math.ceil(traffic(G.hives[i])*36)
    const base=wilds.ground(q.x,q.z)
@@ -349,7 +378,7 @@ const walkMode=(()=>{
     c.fillStyle='#fff9d9ca';c.beginPath();c.ellipse(-s*.22,-s*.83,s,.58*s,t*47+k,0,tau);c.fill();c.restore()
    }
   }
-  if(G.light==='dusk'&&!wet){
+  if((bridge?bridge.light===3:G.light==='dusk')&&!wet){
    c.save();c.shadowColor='#fff071';c.shadowBlur=9
    for(let i=0;i<85;i++){
     const p=project(X+7*sin(i*1.3)+sin(t+i)*.21,eye+.67*cos(i*3.36+t*.55),Z+6*cos(i*7.2)+cos(i+t)*.18)
@@ -399,10 +428,12 @@ const walkMode=(()=>{
  }
  function movePlayer(dt){
   const key=n=>keys.has(n)?1:0,bee=flying>=0
-  let right=key('KeyD')-key('KeyA')+(joy?.right||0),forward=key('KeyW')+key('ArrowUp')-key('KeyS')-key('ArrowDown')+(joy?.fwd||0)
+  const linked=!!bridge&&!bee
+  let right=key('KeyD')-key('KeyA')+(joy?.right||0),forward=key('KeyW')-key('KeyS')+(linked?0:key('ArrowUp')-key('ArrowDown'))+(joy?.fwd||0)
+  if(linked)wantedPitch+=(key('ArrowDown')-key('ArrowUp'))*dt*1.18
   let rise=climb+key('Space')+key('KeyR')-key('KeyF')-key('KeyC')
   const turn=key('ArrowRight')-key('ArrowLeft'),boost=key('ShiftLeft')||key('ShiftRight')
-  wantedYaw+=turn*dt*1.93
+  wantedYaw+=turn*dt*(linked?1.65:1.93)
   if(!bee)wantedPitch+=(key('KeyF')-key('KeyR'))*dt
   if(cruise){
    forward=1
@@ -413,7 +444,7 @@ const walkMode=(()=>{
    }
   }
   const fast=boost||joy?.sprint
-  let topSpeed=bee?(fast?12:autoWalk?8.6:6.9)+min(22,alt*.17):(fast?4.3:autoWalk?3.8:cruise?2.65:1.94)
+  let topSpeed=bee?(fast?12:autoWalk?8.6:6.9)+min(22,alt*.17):(fast?(linked?3.9:4.3):autoWalk?3.8:cruise?2.65:linked?2.18:1.94)
   if(watch){
    wantedYaw=yaw+toward(watch)
    wantedPitch=atan2(eye-wilds.ground(watch.x,watch.z)-watch.size*.52,max(.2,dist(watch)))
@@ -457,7 +488,7 @@ const walkMode=(()=>{
    if(!lookDown&&!look&&rise>0&&alt>2.7)wantedPitch=max(wantedPitch,min(1.01,.09+alt*.018))
    if(!lookDown&&!look&&(rise<0||soar!==null&&soar<alt-1)&&alt<12)wantedPitch=min(wantedPitch,.16+alt*.089)
   }
-  wantedPitch=clamp(wantedPitch,bee?-.67:-.55,bee?PI/2:1.22)
+  wantedPitch=clamp(wantedPitch,bee?-.67:linked?-.81:-.55,bee?PI/2:linked?1.3:1.22)
   const turnVel=delta(wantedYaw-yaw)
   yaw=delta(yaw+turnVel*(1-Math.exp(-dt*(watch?8:autoWalk?6.8:26))))
   if(abs(turnVel)<.00015)yaw=delta(wantedYaw)
@@ -510,12 +541,14 @@ const walkMode=(()=>{
    if(autoWalk&&!bee&&target&&route.length&&dist(route[0])>12)planWalk()
   }
   if(!bee){
+   stride+=walked
    if(walked>.0002){
     const g=gait;gait+=walked*(speedNow>3?3.28:4.35)
     if(Math.floor(g/PI)!==Math.floor(gait/PI))beeAudio.step(wilds.path(X,Z)<1,speedNow)
     moving+=min(1,dt*8)*(1-moving)
    }else moving=max(0,moving-dt*6)
-   alt=1.6+(G.still?0:moving*(.026*sin(gait*2)+.009*sin(gait)))
+   alt=bridge?.drawNear?1.46+(G.still?0:.016*sin(stride*8.6)*min(1,speedNow*.56)):
+    1.6+(G.still?0:moving*(.026*sin(gait*2)+.009*sin(gait)))
   }
   const surface=wilds.ground(X,Z)
   above+=(surface-above)*(1-Math.exp(-dt*(bee?4.5:12)))
@@ -752,11 +785,13 @@ const walkMode=(()=>{
   if(!can._W||!field||can.clientWidth!==can._W||can.clientHeight!==can._H)size()
   const elapsed=clamp((ms-last)*.001,0,.32),steps=Math.max(1,Math.ceil(elapsed/.03))
   last=ms
-  const previous=Z
+  const previous=Z,previousX=X
   for(let i=0;i<steps;i++)movePlayer(elapsed/steps)
-  if(bridge&&flying<0&&!watch&&!autoWalk&&!onTrail&&!cruise&&cedarLayout.arriving(X,Z,previous)){
-   return exit({x:X,z:Z,yaw,pitch:tilt,keys:[...keys],joy:joy&&{id:joy.id,x:joy.right,z:-joy.fwd}})
+  wilds.stage(X,Z)
+  if(bridge&&flying<0&&!watch&&!autoWalk&&!onTrail&&!cruise&&cedarLayout.arriving(X,Z,previous,previousX)){
+   return exit({x:X,z:Z,yaw,pitch:tilt,vx,vz,step:stride,eye:alt,look:look&&{id:look.id,x:look.lastX??look.x,y:look.lastY??look.y},keys:[...keys],joy:joy&&{id:joy.id,x:joy.right,z:-joy.fwd}})
   }
+  nearWeight=bridge?.drawNear?cedarLayout.detail(X,Z,alt,tilt):0
   const id=[X,Z,eye,yaw,tilt,F].map(v=>v.toFixed(5)).join()
   if(cache!==id){
    if(frameId&&frameId!==id)previewing=true
@@ -775,7 +810,7 @@ const walkMode=(()=>{
   }else if(previewing&&ms-stable>95){
    previewing=false;quality(1);render(t);lastPaint=ms;ticks=0;slow=0
   }
-  if(!G.still&&!previewing&&ms-lastPaint>(watch?29:62)&&alt<=40&&(objects.some(o=>o.animal)||ms-lastPaint>520)){render(t,true);lastPaint=ms}
+  if(!G.still&&!previewing&&ms-lastPaint>(watch||nearWeight?32:62)&&alt<=40&&(nearWeight||objects.some(o=>o.animal)||ms-lastPaint>520)){render(t,true);lastPaint=ms}
   c.clearRect(0,0,w,h);flight(t)
   beeAudio.update(home.map(listener))
   if(flying>=0&&firstPerson)scent(t)
@@ -947,7 +982,9 @@ const walkMode=(()=>{
   const stick=$('stick')
   function steer(e){
    if(e.pointerId!==joy?.id)return
-   const b=stick.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2,r=b.width*.35,m=Math.max(r,hypot(x,y))
+   const b=stick.getBoundingClientRect()
+   if(!b.width||!b.height||!Number.isFinite(e.clientX)||!Number.isFinite(e.clientY))return
+   const x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2,r=b.width*.35,m=Math.max(r,hypot(x,y))
    const edge=hypot(x,y)/r,pressure=clamp((edge-.09)/.91,0,1)
    const strength=pressure*(.53+.47*pressure)/max(.001,min(edge,1))
    joy.right=x/m*strength;joy.fwd=-y/m*strength;joy.sprint=edge>1.37
@@ -967,13 +1004,22 @@ const walkMode=(()=>{
    const x=e.clientX-look.x,y=e.clientY-look.y
    if(hypot(x,y)<4&&!look.moved)return
    leaveWatch();lookDown=false;look.moved=true;autoWalk=false;route=[]
-   wantedYaw=look.a-x*2.87/min(1010,max(355,can.clientWidth));wantedPitch=look.b-y*2.22/min(750,can.clientHeight)
+   if(bridge&&flying<0){
+    const scale=1.6/max(1,min(can.clientWidth,can.clientHeight))
+    wantedYaw=look.a-x*scale;wantedPitch=look.b-y*scale
+   }else{
+    wantedYaw=look.a-x*2.87/min(1010,max(355,can.clientWidth));wantedPitch=look.b-y*2.22/min(750,can.clientHeight)
+   }
   }
   can.onpointerup=e=>{
    if(e.pointerId!==look?.id)return
    const tap=!look.moved;look=null
    if(tap&&!watch){
     const x=e.clientX*w/can.clientWidth,y=e.clientY*h/can.clientHeight
+    if(nearWeight>.5&&flying<0){
+     const id=bridge.pick(x/w,y/h)
+     if(id>=0)return approach(id)
+    }
     const b=bounds.slice().sort((a,b)=>a.dist-b.dist).find(v=>Math.abs(v.x-x)<v.width&&v.top<y&&v.bottom>y)
     if(b)return b.owner?navigate(b.owner):approach(b.i)
     const a=taps.slice().reverse().find(v=>v.h>8&&Math.abs(v.x-x)<v.w*.48+7&&v.y-6<y&&v.y+v.h+6>y)
@@ -1023,11 +1069,78 @@ const walkMode=(()=>{
   soundIcon();last=performance.now();cache=''
  }
  function pause(){clear();$('walk').hidden=true;$('walk').inert=true}
- function enter(id=-1,link=null){
-  if(!on)bridge=link
+ function prepareRegion(){
   if(home.length!==G.hives.length){
    home=colonyStands(G.hives.length);plants.length=0;savedSeed=null
   }
+  if(savedSeed!==G.seed||savedScene!==G.scene){
+   savedSeed=G.seed;savedScene=G.scene
+   wilds.initialize(G.seed,G.scene);ecology.reset();aerial.reset()
+  }
+ }
+ function behindStand(a,x,z,y,stands,height){
+  if(a.z<cedarLayout.bank(a.x)-(a.pic==='duck'?9:0))return true
+  const dx=a.x-x,dz=a.z-z,dist2=dx*dx+dz*dz
+  for(const q of stands){
+   const u=(q.x-x)*dx+(q.z-z)*dz
+   if(u<=0||u>=dist2)continue
+   const f=u/dist2
+   if((x+dx*f-q.x)**2+(z+dz*f-q.z)**2>(.42+a.size*f*.44)**2)continue
+   if(y*(1-f)+a.size*.45*f<(q.height??height(q.n))+.12)return true
+  }
+  return false
+ }
+ let localTrail=[],residentPlants=null,residentTrees=null
+ // Both modes use the same animal objects, including their gait and alert
+ // state. Keep the wildlife simulation alive when the keeper walks home.
+ function yardLife(cam,hives,dt,speed){
+  if(!wilds.atHome){
+   if(wilds.preparing)return
+   wilds.streamAround(0,0)
+  }
+  if(residentTrees!==wilds.trees){
+   hike.refresh(home);ecology.sync()
+   residentTrees=wilds.trees
+   residentPlants=residentTrees.filter(q=>q.bed&&q.x*q.x+q.z*q.z<255)
+  }
+  if(!G.still)ecology.update(dt,cam.x,cam.z,cam.eye,speed,false)
+  const ctx=cam.ink,project=(x,y,z)=>cam.project(x,y,z)
+  const draw=(a,animal)=>{
+   const d2=(a.x-cam.x)**2+(a.z-cam.z)**2
+   if(d2>441||d2<.11)return
+   if(behindStand(a,cam.x,cam.z,cam.eye,hives))return
+   const base=wilds.ground(a.x,a.z)-1.62
+   const p=project(a.x,base,a.z)
+   if(!p||p[3]<.2||p[1]<0)return
+   const size=p[2]*a.size
+   if(p[1]-size*1.5>cam.h||p[0]+size<0||p[0]-size>cam.w)return
+   ctx.globalAlpha=Math.min(1,(441-d2)/120)
+   if(animal){
+    if(a.pic!=='duck')ctx.drawImage(shadeTile,p[0]-size*.59,p[1]-size*.125,size*1.18,size*.25)
+    fauna.draw(ctx,a,p,project,base,cam.economy?.58:.85)
+   }else{
+    const sprite=img(a.pic)
+    if(!sprite.width)return
+    const high=a.patch?size*.91:size,wide=high*sprite.width/sprite.height
+    ctx.drawImage(sprite,p[0]-wide*.5,p[1]-.988*high,wide,high)
+   }
+  }
+  ctx.save()
+  for(const a of residentPlants)draw(a,false)
+  for(const a of localTrail)draw(a,false)
+  for(const a of wilds.animals)draw(a,true)
+  ctx.restore()
+ }
+ function warmYard(){
+  if(on)return
+  prepareRegion()
+  if(wilds.tiles&&!wilds.atHome){wilds.initialize(G.seed,G.scene);ecology.reset();aerial.reset()}
+  localTrail=wildTrail().map(p=>({...p,pic:'wild'+p.id}))
+  wilds.stage(0,0)
+ }
+ function enter(id=-1,link=null){
+  if(!on)bridge=link
+  prepareRegion()
   if(!soundChosen&&muted)toggleSound(false)
   if(dialog.open)closePop()
   const bee=id>=0
@@ -1047,6 +1160,9 @@ const walkMode=(()=>{
    (bee?'<div class="altitude"><button id="soar" data-act="exp-soar" class="glass">Soar</button><button id="downMode" data-act="exp-down" class="glass">Look down</button><button id="ascend" class="glass" aria-label="Fly up" title="Fly up (R)">'+icon('down')+'</button><button id="descend" class="glass" aria-label="Fly down" title="Fly down (F)">'+icon('down')+'</button></div>':'')
   can=$('walkCanvas');c=can.getContext('2d')
   layer.id='walkBase';view.prepend(layer)
+  layer.style.filter=bridge?.filter||''
+  view.classList.toggle('connected',!!bridge)
+  nearLast=nearWeight=0
   dynamic=Math.min(1,1080/Math.max(innerWidth,innerHeight));previewing=false;frameId=''
   labels.length=0
   home.forEach((q,i)=>{
@@ -1056,10 +1172,7 @@ const walkMode=(()=>{
    view.appendChild(m);labels.push(m)
   })
   warm();img(scenes[G.scene])
-  if(savedSeed!==G.seed||savedScene!==G.scene){
-   savedSeed=G.seed;savedScene=G.scene
-   wilds.initialize(G.seed,G.scene);ecology.reset();aerial.reset()
-  }
+
   trail=wildTrail().map(p=>({...p,name:patchNames[p.id],kind:'trail'}));onTrail=false
   bind();resume()
   if(bee){
@@ -1070,10 +1183,17 @@ const walkMode=(()=>{
    else wantedYaw=yaw=angleTo(goal)
   }else if(link?.pose){
    const p=link.pose
-   cameraAt(p.x,p.z,p.yaw,clamp(p.pitch,-.55,1.22),1.6)
+   cameraAt(p.x,p.z,p.yaw,clamp(p.pitch,-.81,1.3),p.eye||1.46)
    if(hike.blocked(X,Z))reset()
    else{
     goal=chooseGoal()
+    vx=p.vx||0;vz=p.vz||0;stride=p.step||0
+    if(p.look){
+     try{
+      can.setPointerCapture(p.look.id)
+      look={id:p.look.id,x:p.look.lastX??p.look.x,y:p.look.lastY??p.look.y,a:yaw,b:tilt,moved:true}
+     }catch{look=null}
+    }
     for(const key of p.keys)keys.add(key)
     if(p.joy){
      try{
@@ -1085,7 +1205,7 @@ const walkMode=(()=>{
    tip=0
   }else reset()
   tick(last,0)
-  if(link&&!G.still)view.animate([{opacity:.4},{opacity:1}],{duration:260})
+  if(link&&!link.pose&&!G.still)view.animate([{opacity:.4},{opacity:1}],{duration:260})
  }
  function exit(arrival){
   const link=bridge
@@ -1099,13 +1219,13 @@ const walkMode=(()=>{
   panel('Exploring Apiary Wilds','<p>Drag to look around. Tap open ground to hike there. Push the stick past its rim to run. Use the map for a guided route around water, rocks and trees. Tap an animal to approach it and choose Watch to use binoculars.</p>'+
    '<p>Choose Soar to climb above the canopy. Look down points the camera straight below you. Hold the arrows to adjust altitude. Switch to Bee eyes to see turquoise sparks for nectar and gold for pollen. Sample flowers near the ground and return home to perform a waggle dance.</p>'+
    '<p>On foot, finish the forage trail for extra forage and a supply. Meet other keepers and spot all six animals to earn more.</p>'+
-   (bridge?'<p>Walk north along the path into Cedar Lake, or use Fast travel home. If you have flowers to report, share their location before returning.</p>':'')+
+   (bridge?'<p>Walk back toward the hives at Cedar Lake or use Fast travel home. If you have flowers to report, share their location before returning.</p>':'')+
    '<p><b>Keyboard</b> · WASD to move, Shift for speed, arrows to turn, R and F to rise and descend, V to change flight view, T to soar, Q to look down, E for the route action, M for the map, H for home and Esc to leave.</p>'+btn('close','Keep exploring','gold'))
  }
  function warm(){
   if(!plants.length)grow()
   assets.forEach(img)
  }
- return {warm,get on(){return on},get flying(){return flying},get pace(){return Math.min(1,speedNow/9)},action,enter,exit,pause,resume,tick,reset:travel,help,soundIcon}
+ return {warm,get on(){return on},warmYard,yardLife,get flying(){return flying},get pace(){return Math.min(1,speedNow/9)},action,enter,exit,pause,resume,tick,reset:travel,help,soundIcon}
 })()
 

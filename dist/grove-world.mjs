@@ -4,7 +4,7 @@ export const limit=(v,a,b)=>Math.max(a,Math.min(b,v))
 export function random(seed){
  return ()=>{seed=Math.imul(1664525,seed)+1013904223|0;return (seed>>>0)/4294967296}
 }
-export const bank=x=>-8.6-.13*x-.85*Math.sin(x*.56)-.43*Math.sin(x*1.47)
+export const bank=cedarLayout.bank
 export const path=globalThis.cedarLayout.path
 export const extent=26
 export function hiveParts(h){
@@ -42,20 +42,7 @@ export function garden(hives){
   if(radius)obstacles.push({x,z,r:radius})
   plants.push({type,x,z,h,w:h*ratio,k:r()*6.28})
  }
- for(let i=0;i<190;i++){
-  const a=(r()-.5)*5.21+Math.PI,d=14+r()*10
-  const x=Math.sin(a)*d,z=-Math.cos(a)*d
-  if(z>bank(x)+.35)plant('fir',x,z,4+r()*10,.54)
- }
- for(const [x,z,h] of [[-6.8,-3.4,9],[7.1,-5.4,8.3],[10,-4,12],[-9,2,10],[6,5.6,8],[-6,8,8],[3.1,12,11],[-4.6,14,9],[-11,7.5,11],[10.3,2,9],[11,9,8]]){
-  plant('fir',x,z,h,.58,.46)
-  plant('shrub',x+.4,z+.4,.89,1.58,.52)
- }
- for(let j=0;j<45;j++){
-  const x=r()*26-13,z=bank(x)+r()*.63,h=.12+r()**3*.67
-  plant('rocks',x,z,h,1.38,h*.61+.12)
- }
- for(const [x,z,h] of [[-4.6,-1,.64],[4.2,2.2,.59],[-5.8,5,.9],[7,1,1.05],[-3,9,.47],[3.1,-4,.57]])plant('rocks',x,z,h,1.42,h*.65+.16)
+ cedarLayout.landmarks(r,plant)
  // Colonies of rushes follow the bank and leave the centre sightline open.
  for(let k=0;k<21;k++){
   const centre=r()*24-12

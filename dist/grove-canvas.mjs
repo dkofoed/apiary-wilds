@@ -11,17 +11,17 @@ function triangle(c,img,a,b,d,reverse){
  if(reverse){c.translate(1,1);c.scale(-1,-1)}
  c.drawImage(img,0,0,1,1);c.restore()
 }
-function face(c,img,a,b,d,e,shade){
+function face(c,img,a,b,d,e,shade,cam){
  if(!a||!b||!d||!e)return
  // Never clip or texture an entire offscreen box when turning away.
- if(Math.max(a[0],b[0],d[0],e[0])<0||Math.min(a[0],b[0],d[0],e[0])>c.canvas.width||
-    Math.max(a[1],b[1],d[1],e[1])<0||Math.min(a[1],b[1],d[1],e[1])>c.canvas.height)return
+ if(Math.max(a[0],b[0],d[0],e[0])<0||Math.min(a[0],b[0],d[0],e[0])>cam.w||
+    Math.max(a[1],b[1],d[1],e[1])<0||Math.min(a[1],b[1],d[1],e[1])>cam.h)return
  triangle(c,img,a,b,d,false);triangle(c,img,e,d,b,true)
  c.beginPath();for(const p of [a,b,e,d])c.lineTo(p[0],p[1])
  c.closePath();c.fillStyle='rgba(17,12,8,'+shade+')';c.fill()
  c.lineWidth=.62;c.strokeStyle='#3d2f1c80';c.stroke()
 }
-function hive(c,h,cam,wood,light){
+export function hive(c,h,cam,wood,light){
  const ca=Math.cos(h.a),sa=Math.sin(h.a)
  const X=(cam.x-h.x)*ca-(cam.z-h.z)*sa,Z=(cam.x-h.x)*sa+(cam.z-h.z)*ca
  const at=(x,y,z)=>cam.project(h.x+x*ca+z*sa,y,h.z+z*ca-x*sa)
@@ -31,12 +31,12 @@ function hive(c,h,cam,wood,light){
  for(const {p} of parts){
   const {x,y,z,w,d,b,material}=p,x0=x-w/2,x1=x+w/2,z0=z-b/2,z1=z+b/2,Y=y+d/2,L=y-d/2
   const side=wood[material],front=wood[p.face]
-  if(Z>z1)face(c,front,at(x0,Y,z1),at(x1,Y,z1),at(x0,L,z1),at(x1,L,z1),.08)
-  if(Z<z0)face(c,side,at(x1,Y,z0),at(x0,Y,z0),at(x1,L,z0),at(x0,L,z0),.21)
-  if(X>x1)face(c,side,at(x1,Y,z1),at(x1,Y,z0),at(x1,L,z1),at(x1,L,z0),light.dx>0?.32:.07)
-  if(X<x0)face(c,side,at(x0,Y,z0),at(x0,Y,z1),at(x0,L,z0),at(x0,L,z1),light.dx>0?.07:.32)
-  if(cam.eye<L)face(c,wood.rail,at(x0,L,z1),at(x1,L,z1),at(x0,L,z0),at(x1,L,z0),.53)
-  if(cam.eye>Y)face(c,side,at(x0,Y,z0),at(x1,Y,z0),at(x0,Y,z1),at(x1,Y,z1),.025)
+  if(Z>z1)face(c,front,at(x0,Y,z1),at(x1,Y,z1),at(x0,L,z1),at(x1,L,z1),.08,cam)
+  if(Z<z0)face(c,side,at(x1,Y,z0),at(x0,Y,z0),at(x1,L,z0),at(x0,L,z0),.21,cam)
+  if(X>x1)face(c,side,at(x1,Y,z1),at(x1,Y,z0),at(x1,L,z1),at(x1,L,z0),light.dx>0?.32:.07,cam)
+  if(X<x0)face(c,side,at(x0,Y,z0),at(x0,Y,z1),at(x0,L,z0),at(x0,L,z1),light.dx>0?.07:.32,cam)
+  if(cam.eye<L)face(c,wood.rail,at(x0,L,z1),at(x1,L,z1),at(x0,L,z0),at(x1,L,z0),.53,cam)
+  if(cam.eye>Y)face(c,side,at(x0,Y,z0),at(x1,Y,z0),at(x0,Y,z1),at(x1,Y,z1),.025,cam)
  }
 }
 export function software(canvas,world,art,wood){

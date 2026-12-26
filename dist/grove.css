@@ -100,3 +100,9 @@ body:has(#lake:not([hidden])) #yard{display:none}
  .watchRow{gap:5px;flex-basis:314px}
 }
 @media(max-width:360px){#lakeReturn span{display:none}}
+
+/* A linked trip shares the yard's colour grade and touch targets. */
+#walk.connected:after{display:none}
+#walk.connected #stick{left:max(20px,env(safe-area-inset-left),2.5vw);bottom:max(24px,env(safe-area-inset-bottom),4vh);width:clamp(90px,14vh,137px);height:auto}
+@media(max-width:730px){#walk.connected #stick{width:clamp(78px,24vw,116px)}}
+@media(max-width:365px){#walk.connected #stick{width:68px;left:8px}}

@@ -14,11 +14,11 @@ const grove=(()=>{
   if(!scene||!running||id>=0&&!G.hives[id]?.bees)return
   const origin=scene
   running=false;origin.pause();root().hidden=true
-  walkMode.enter(id,{pose,back(arrival){
+  walkMode.enter(id,{pose,...origin.trailView(),back(arrival){
    if(scene!==origin)return
    running=true;root().hidden=false;$('yard').inert=true
-   audio();origin.resume(arrival)
-   if(!G.still)root().animate([{opacity:.4},{opacity:1}],{duration:260})
+   walkMode.warmYard();audio();origin.resume(arrival)
+   if(!G.still&&!arrival?.keys)root().animate([{opacity:.4},{opacity:1}],{duration:260})
   }})
  }
  function exit(){
@@ -29,6 +29,7 @@ const grove=(()=>{
   if(running)return
   const id=++session
   running=true
+  walkMode.warmYard()
   if(!soundChosen&&muted)toggleSound(false)
   $('yard').inert=true
   const el=root()
@@ -63,7 +64,7 @@ const grove=(()=>{
   try{
    const {createGrove}=await import('./grove.mjs')
    if(id!==session)return
-   const instance=await createGrove(el,{read,results,depart,cancelled:()=>id!==session,light:G.light==='dusk'?3:G.light==='sunset'?2:0,rain:weather(G.day).icon==='rain',still:G.still,
+   const instance=await createGrove(el,{read,results,depart,life:walkMode.yardLife,cancelled:()=>id!==session,light:G.light==='dusk'?3:G.light==='sunset'?2:0,rain:weather(G.day).icon==='rain',still:G.still,
     busy:()=>dialog.open,open:i=>{if(scene)inspect(i)},exit,listen:points=>beeAudio.update(points),step:v=>beeAudio.step(false,v)})
    if(id!==session){instance.destroy();return}
    scene=instance
@@ -84,7 +85,7 @@ const grove=(()=>{
    (p.watching?'<p>Return to Walk to run a performance test.</p>':
     '<h3>Test walk</h3><p>Take an automatic walk to the shore and back to measure smoothness. You’ll return to this spot.</p>'+
     '<div class="tabs">'+btn('lakeShort','20 seconds')+btn('lakeLong','2 minutes')+'</div>')+
-   '<h3>Controls</h3><p>Walk with the stick or WASD. Drag to look. Tap a hive to inspect it or choose Observe to watch the entrance. H centres the yard. Follow the path away from the hives to reach the forest, or choose Open world. In Observe, choose Fly to scout for that colony.</p>'+btn('close','Back to the yard','gold'))
+   '<h3>Controls</h3><p>Walk with the stick or WASD. Drag to look. Tap a hive to inspect it or choose Observe to watch the entrance. H centres the yard. Walk out through either side of the clearing, follow the forest path or choose Open world. In Observe, choose Fly to scout for that colony.</p>'+btn('close','Back to the yard','gold'))
  }
  function results(r){
   const detail=[r.cpu+' ms in game code',r.gpu?r.gpu+' ms on GPU':''].filter(Boolean).join(' · ')

@@ -1,7 +1,7 @@
 import {lap,adapt,summarize} from './grove-perf.mjs'
 import {layout,hiveParts,garden,move,limit,random,entranceCamera,pickHive} from './grove-world.mjs'
 import {assets,bakeGround,finishes,sun,floorMap,sky,lakeSurface} from './grove-art.mjs'
-import {software} from './grove-canvas.mjs'
+import {software,hive} from './grove-canvas.mjs'
 
 let artPromise
 async function loadArt(){
@@ -69,7 +69,7 @@ export async function createGrove(container,api){
   if(watch>=0)observe(-1)
   clear()
   const aspect=Math.max(1,container.clientWidth)/Math.max(1,container.clientHeight)
-  const fov=limit(58+(1-aspect)*15,55,68)
+  const fov=cedarLayout.fov(aspect)
   const margin=Math.min(.15,52/Math.max(1,container.clientWidth))
   const halfSpan=world.hives.length===1?.44:world.hives.length===2?.87:1.68
   const fit=.22+halfSpan/(aspect*(1-2*margin)*Math.tan(fov*Math.PI/360))
@@ -149,7 +149,7 @@ export async function createGrove(container,api){
   const scale=Math.min(density,cap/Math.max(width,height))*(quality?1:watch>=0?Math.max(.88,ratio):ratio)
   const w=cam.w=Math.max(1,Math.round(width*scale)),h=cam.h=Math.max(1,Math.round(height*scale))
   for(const el of (gpu?[air,back]:[air,back,field])){if(el.width!==w)el.width=w;if(el.height!==h)el.height=h}
-  cam.fov=baseFov=limit(58+(1-w/h)*15,55,68)
+  cam.fov=baseFov=cedarLayout.fov(w/h)
   cam.F=h*.5/Math.tan(cam.fov*Math.PI/360)
   skyID=markerID='';lastRender=0
  }
@@ -227,12 +227,17 @@ export async function createGrove(container,api){
   }
  }
  function trailPose(){
-  return {x:cam.x,z:cam.z,yaw:cam.yaw,pitch:cam.pitch,keys:[...keys],joy:joy===null?null:{id:joy,x:jx,z:jz}}
+  return {x:cam.x,z:cam.z,yaw:cam.yaw,pitch:cam.pitch,vx,vz,step,eye:cam.eye,look:look&&{...look},keys:[...keys],joy:joy===null?null:{id:joy,x:jx,z:jz}}
  }
  function arrive(p){
   if(p.home){if(watch<0)reset();return}
   if(watch>=0)observe(-1)
   cam.x=p.x;cam.z=p.z;cam.eye=1.46;cam.yaw=yaw=p.yaw;cam.pitch=pitch=p.pitch
+  vx=p.vx||0;vz=p.vz||0;step=p.step??step;cam.eye=p.eye||1.46
+  if(p.look){
+   try{view.setPointerCapture(p.look.id);look={...p.look,yaw,pitch,orbit,tilt,moved:true}}
+   catch{look=null}
+  }
   for(const key of p.keys)keys.add(key)
   if(p.joy){
    try{stick.setPointerCapture(p.joy.id);joy=p.joy.id;jx=p.joy.x;jz=p.joy.z}
@@ -269,6 +274,42 @@ export async function createGrove(container,api){
     cpu:summarize(run.cpu).median.toFixed(1),gpu:run.gpu.length?summarize(run.gpu).median.toFixed(1):null}
   }
  }
+ // The trail reuses the same renderer and textures while the keeper's
+ // camera stays parked. Copy the GPU pass within this frame, before the
+ // browser discards its drawing buffer. Keep gameplay and labels untouched.
+ const visitor={ink:airCtx,watch:-1,project:cam.project}
+ function drawNear(g,p,w,h,weight,dt){
+  if(disposed||!paused||!weight)return
+  elapsed+=dt
+  const t=api.still?0:elapsed,fp=p.F/h
+  Object.assign(visitor,p,{w:cam.w,h:cam.h,F:fp*cam.h,fov:360/Math.PI*Math.atan(.5/fp),
+   economy:quality===1||(!quality&&ratio<.8)||weight<1})
+  const key=[p.yaw,p.pitch,fp].join()
+  const changed=key!==skyID
+  if(changed){sky(skyCtx,art,visitor,sun[light]);skyID=key}
+  water(skyCtx,visitor,sun[light],t,changed)
+  airCtx.clearRect(0,0,cam.w,cam.h)
+  drawField(visitor,t)
+  if(weight<1){
+   // Combine all layers before fading so transparent areas stay transparent.
+   const buffer=visitor.blend??=document.createElement('canvas')
+   if(buffer.width!==cam.w||buffer.height!==cam.h){buffer.width=cam.w;buffer.height=cam.h}
+   const b=buffer.getContext('2d')
+   b.drawImage(back,0,0);b.drawImage(field,0,0);b.drawImage(air,0,0)
+   g.globalAlpha=weight;g.drawImage(buffer,0,0,w,h);g.globalAlpha=1
+  }else{
+   g.drawImage(back,0,0,w,h);g.drawImage(field,0,0,w,h);g.drawImage(air,0,0,w,h)
+  }
+ }
+ function drawField(p,t){
+  try{return renderer.render(p,t)}
+  catch(err){
+   if(!gpu)throw err
+   console.warn('Cedar Lake graphics fallback',err);gpu=null;fallback()
+   field.width=p.w;field.height=p.h
+   renderer.render(p,t)
+  }
+ }
  function tick(ms){
   if(disposed||paused||!ready)return
   const w=container.clientWidth,h=container.clientHeight
@@ -297,9 +338,9 @@ export async function createGrove(container,api){
     test.bar=progress;find('lakeProgress').value=progress
    }
   }else{
-   const previous=cam.z
+   const previous=cam.z,previousX=cam.x
    physics(dt)
-   if(watch<0&&api.depart&&cedarLayout.leaving(cam.x,cam.z,previous)){
+   if(watch<0&&api.depart&&cedarLayout.leaving(cam.x,cam.z,previous,previousX)){
     api.depart(-1,trailPose())
     return
    }
@@ -317,13 +358,9 @@ export async function createGrove(container,api){
   markerPositions()
   if(!api.still||markerID!==lastRender){
    airCtx.clearRect(0,0,cam.w,cam.h)
-   try{
-    const gpuMs=renderer.render(cam,t)
-    if(test&&Number.isFinite(gpuMs))test.gpu.push(gpuMs)
-   }catch(err){
-    if(!gpu)throw err
-    console.warn('Cedar Lake graphics fallback',err);gpu=null;fallback();renderer.render(cam,t)
-   }
+   const gpuMs=drawField(cam,t)
+   if(test&&Number.isFinite(gpuMs))test.gpu.push(gpuMs)
+   if(watch<0)api.life?.(cam,world.hives,dt,hypot(vx,vz))
    lastRender=markerID;atmosphere(t)
   }
   api.listen(world.hives.map(h=>{
@@ -371,7 +408,7 @@ export async function createGrove(container,api){
    lever.style.transform='translate('+jx*rect.width*.31+'px,'+jz*rect.height*.31+'px)'
   }else if(look?.id===e.pointerId){
    if(!look.moved&&hypot(e.clientX-look.x,e.clientY-look.y)<5)return
-   look.moved=true
+   look.lastX=e.clientX;look.lastY=e.clientY;look.moved=true
    const scale=1.6/Math.max(1,Math.min(width,height))
    if(watch>=0){
     orbitGoal=limit(look.orbit-(e.clientX-look.x)*scale,-.86,.86)
@@ -430,6 +467,12 @@ export async function createGrove(container,api){
  await prepare()
  reset();ready=true;tick(performance.now())
  return {tick,clear,startTest,stopTest,trailPose,
+  trailView(){return {drawNear,filter:view.style.filter,light,
+    sky:(g,p)=>sky(g,art,p,sun[light]),
+    height:id=>world.hives[id]?.height,
+    stand:(g,id,p)=>hive(g,world.hives[id],p,wood,sun[light]),
+    pick:(x,y)=>pickHive(visitor,world.hives,x*visitor.w,y*visitor.h)}},
+
   pause(){paused=true;clear();timings.length=0},
   resume(arrival){
    if(refresh()){
@@ -441,6 +484,7 @@ export async function createGrove(container,api){
     relight()
    }
    if(arrival)arrive(arrival)
+   markerID=skyID='';lastRender=0
    then=stamp=0;paused=false
   },
   profile(){then=stamp=0;timings.length=0;return {watching:watch>=0,name:renderer.name,fps,p95,quality,w:cam.w,h:cam.h}},

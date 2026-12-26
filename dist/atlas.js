@@ -14,13 +14,51 @@ const wilds=(()=>{
  ]
  const nearby=named.map(([name,x,z,keeper,count],i)=>({name,x,z,keeper,count,kind:'yard',id:'local'+i}))
  const height=new Float32Array(512*512),pigment=new Uint32Array(512*512)
- const cells=new Map(),districts=new Map()
+ const cells=new Map(),districts=new Map(),prepared=new Map()
+ let origin='',work=[],pending=false
+ // A 14 by 14 window fits the 16 by 16 height ring, including the
+ // active 13 by 13 cells. Never write over a resident cell at distance.
+ function stage(x,z){
+  const a=floor(x/16-.5)-6,b=floor(z/16-.5)-6,key=a+','+b
+  if(key===origin)return
+  if(Number.isFinite(centerX)&&(Math.abs(a+6-centerX)>1||Math.abs(b+6-centerZ)>1))return
+  origin=key;work=[]
+  for(const [id,q] of prepared)if(q.i<a||q.i>=a+14||q.j<b||q.j>=b+14)prepared.delete(id)
+  for(let i=a;i<a+14;i++)for(let j=b;j<b+14;j++){
+   const id=i+','+j
+   if(!cells.has(id)&&!prepared.has(id))work.push({i,j,id})
+  }
+  schedule()
+ }
+ function schedule(){
+  if(pending||!work.length||typeof window==='undefined')return
+  pending=true
+  if(window.requestIdleCallback)window.requestIdleCallback(fill,{timeout:120})
+  else setTimeout(fill,24)
+ }
+ function fill(deadline){
+  pending=false
+  const end=performance.now()+3
+  do{
+   const q=work.pop()
+   if(!q)break
+   if(!cells.has(q.id))prepared.set(q.id,makeTile(q.i,q.j))
+  }while(performance.now()<end&&(!deadline||deadline.timeRemaining()>1))
+  schedule()
+ }
  let seed=0,startScene=3,phase=0,centerX=Infinity,centerZ=Infinity
  let yards=[],patches=[],critters=[],trees=[],near=[],plots=[]
+ const landmarks=[]
+ let state=50893
+ const fixed=()=>((state=Math.imul(1664525,state)+1013904223)>>>0)/4294967296
+ cedarLayout.landmarks(fixed,(pic,x,z,size,ratio,solid)=>{
+  fixed() // Match the phase seed consumed by each yard plant.
+  if(solid)landmarks.push({pic,x,z,size,solid})
+ })
  function random(a,b,k){return stream(seed^imul(1079449,k),a,b)}
  function initialize(s,scene){
   seed=s;startScene=scene;phase=(s%2003)*.013
-  cells.clear();districts.clear();centerX=centerZ=Infinity
+  work=[];origin='';prepared.clear();cells.clear();districts.clear();centerX=centerZ=Infinity
  }
  // A level clearing, then hills and lake basins. The four nearest
  // neighbours have their own raised clearings.
@@ -76,7 +114,18 @@ const wilds=(()=>{
  }
  function land(x,z){
   const a=closestSite(x,z)
-  if(!a)return natural(x,z)
+  if(!a){
+   // Home has a level meadow and a sloping beach. Keep the original
+   // height function for settlement generation and blend at the far bank.
+   if(abs(x)<19&&z> -26&&z<17){
+    const edge=min(1,(19-abs(x))/6,(z+26)/9,(17-z)/5)
+    const beach=min(1.62,max(-2.5,(z-cedarLayout.bank(x))*2.8))
+    if(edge===1)return beach
+    const f=edge*edge*(3-2*edge)
+    return natural(x,z)*(1-f)+beach*f
+   }
+   return natural(x,z)
+  }
   const d=(x-a.x)**2+(z-a.z)**2
   if(d>=196)return natural(x,z)
   const level=a.level??natural(a.x,a.z)
@@ -216,18 +265,22 @@ const wilds=(()=>{
   const i=floor(x/16),j=floor(z/16)
   if(i===centerX&&j===centerZ)return false
   centerX=i;centerZ=j
+  // A teleport may alias addresses currently held by a staged tile.
+  work=[];origin=''
+  for(const [id,q] of prepared)if(abs(q.i-i)>7||abs(q.j-j)>7)prepared.delete(id)
   for(const [k,q] of cells)if(abs(q.i-i)>6||abs(q.j-j)>6)cells.delete(k)
   yards=nearby.slice()
-  patches=[spot(-4.8,-8.5,1,'lavender',1.18),spot(6.7,-9.4,0,'sunflowers',1.25),spot(12,4,2,'cosmos',1.46),spot(-14,8.6,5,'poppies',1.26)]
+  patches=[spot(-4.8,-5.9,1,'lavender',1.18),spot(6.7,-7.1,0,'sunflowers',1.25),spot(12,4,2,'cosmos',1.46),spot(-14,8.6,5,'poppies',1.26)]
   critters=[visitor(-5.7,-4.8,'fox','home-fox'),visitor(5.6,-5.7,'doe','home-doe',-1),visitor(-3.7,5.2,'rabbit','home-rabbit',-1),visitor(-9,-19,'duck','lake-duck'),visitor(-11.1,-20,'duck','lake-drake',-1)]
-  trees=[{x:-9,z:-8,pic:'fir',size:9},{x:12,z:-12,pic:'cherry',size:6.8},{x:-8,z:-12,pic:'fir',size:7.3},{x:16,z:-17,pic:'oak',size:6.9},{x:-6.8,z:-5.4,pic:'rocks',size:.95}]
+  trees=landmarks.slice()
   near=[];plots=[]
   for(let dz=-6;dz<=6;dz++)for(let dx=-6;dx<=6;dx++){
    const k=(i+dx)+','+(j+dz)
    let q=cells.get(k)
-   if(!q){q=makeTile(i+dx,j+dz);cells.set(k,q)}
+   if(!q){q=prepared.get(k)||makeTile(i+dx,j+dz);prepared.delete(k);cells.set(k,q)}
    yards.push(...q.sites);patches.push(...q.beds)
-   if(abs(dx)<=4&&abs(dz)<=4){trees.push(...q.plants);critters.push(...q.fauna)}
+   if(abs(dx)<=4&&abs(dz)<=4){for(const plant of q.plants)if(abs(plant.x)>12||plant.z>14||plant.z< -13)trees.push(plant)
+    critters.push(...q.fauna)}
    if(abs(dx)<3&&abs(dz)<3)near.push(q)
   }
   for(const a of yards){
@@ -242,7 +295,7 @@ const wilds=(()=>{
   }
   return true
  }
- return {initialize,streamAround,buildings,land,ground,shade,farTile:(i,j)=>makeTile(i,j,true),path,idx,region,places,species,wildlife,height,pigment,home,byDistance,detail,
+ return {initialize,stage,get preparing(){return work.length>0},get atHome(){return Math.abs(centerX)<=1&&Math.abs(centerZ)<=1},get staged(){return prepared.size},streamAround,buildings,land,ground,shade,farTile:(i,j)=>makeTile(i,j,true),path,idx,region,places,species,wildlife,height,pigment,home,byDistance,detail,
   get tiles(){return cells.size},get yards(){return yards},get trees(){return trees},get animals(){return critters},
   get patches(){return patches},get plots(){return plots},get near(){return near}}
 })()

@@ -11,7 +11,7 @@ for(let s=1;s<9;s++){
 G=startGame(s);wilds.initialize(G.seed,3);ecology.reset()
 flying=-1;reset()
 if(s===1){
-  for(const [label,path] of [['Shoreline',[-11,-10,0,-16]],['Rock',[-6.8,-2,0,-4]],['Tree',[-6,-8,-5,0]]]){
+  for(const [label,path] of [['Shoreline',[-11,-4,0,-16]],['Rock',[-4.6,1,0,-3]],['Tree',[-6.8,-1,0,-5]]]){
     const q=hike.move(...path)
     assert.equal(q.hit,label)
     assert(!hike.blocked(q.x,q.z))
