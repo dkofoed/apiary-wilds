@@ -1,6 +1,6 @@
 // Verify actual world positions and drawing commands, including camera clipping.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
-const src=['colony','yard-layout','atlas','structures','meadow','hardware','walk'].map(name=>fs.readFileSync(path.join(__dirname,'../dist/'+name+'.js'),'utf8')).join('\n')
+const src=['colony','yard-layout','atlas','structures','meadow','hardware','pickup','walk'].map(name=>fs.readFileSync(path.join(__dirname,'../dist/'+name+'.js'),'utf8')).join('\n')
 const noop=()=>{}
 const counts={fills:0,textures:0}
 const check=(...nums)=>assert(nums.every(Number.isFinite),'invalid projected coordinate')
@@ -57,6 +57,19 @@ function verify(){
   view3d.face(v,material)
   assert.equal(counts.textures>0,corners<4)
  }
+ for(const yard of [null,...wilds.yards.slice(0,6)]){
+  wilds.park(yard)
+  const q=wilds.pickup,level=wilds.land(q.x,q.z)
+  for(const u of [-1,1])for(const v of [-2.3,2.3])
+   assert(Math.abs(wilds.land(q.x+u*cos(q.a)+v*sin(q.a),q.z-u*sin(q.a)+v*cos(q.a))-level)<.001)
+  for(const d of [2,5,20])for(let k=0;k<16;k++){
+   yaw=k*PI/8;sy=sin(yaw);cy=cos(yaw)
+   X=q.x-d*sy;Z=q.z+d*cy;eye=level+1.46;ct=cos(.15);st=sin(.15)
+   counts.fills=0;drawPickup(view3d,q,level,X,Z,eye,d<14)
+   assert(counts.fills>0)
+  }
+ }
+ wilds.park()
  for(const {cabin,hives} of wilds.buildings(0,0).slice(0,4)){
   for(const q of [cabin,...hives]){
    const house=q===cabin,level=wilds.land(q.x,q.z),height=house?4.78:hardware.dimensions(q).height

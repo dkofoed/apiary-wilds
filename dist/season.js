@@ -88,7 +88,8 @@ function profile(h){
 }
 function candidates(h){
  const r=stream(G.seed,Math.floor((G.day-1)/7),159+h.id)
- return shuffle(lines.map((_,i)=>i).filter(i=>i!==h.stock.id),r).slice(0,2).map(i=>lineage(i,r))
+ const regular=shuffle(lines.map((_,i)=>i).filter(i=>i!==h.stock.id),r).slice(0,2).map(i=>lineage(i,r))
+ return regular.concat(Object.values(G.exploration?.breeders||{}))
 }
 function donors(h){
  return [h,...G.hives.filter(x=>x!==h&&x.queen!==null)].filter(x=>x.bees&&youngBrood(x)>0)
@@ -98,7 +99,7 @@ function breeding(h){
  const queens=candidates(h)
  panel('Queen breeding','<div class="eyeline"><span>'+title(h)+'</span><span>'+supply()+'</span></div>'+
  '<p>'+(h.queen===null?'The brood nest is queenless.':'This will retire '+stockLabel(h.stock)+'.')+' A mated queen starts laying next visit. A daughter takes about 25 days to raise and mate.</p>'+
- queens.map((q,i)=>'<details class="order"><summary><b>'+stockLabel(q)+'</b> · View traits</summary>'+geneBars(q)+btn('mate:'+h.id+':'+i,'Introduce · 1 supply','gold',G.supplies===0)+'</details>').join('')+
+ queens.map((q,i)=>'<details class="order"><summary><b>'+stockLabel(q)+'</b>'+(q.source?' · '+q.source:'')+' · View traits</summary>'+geneBars(q)+btn('mate:'+h.id+':'+i,'Introduce · 1 supply','gold',G.supplies===0)+'</details>').join('')+
  '<h3>Raise a daughter</h3><small>Free · Use young larvae from a colony. Her traits will vary from her mother’s. '+(G.day>37?'She will start laying after the season ends.':'')+'</small>'+
  (donors(h).map(x=>pickButton('rear:'+h.id+':'+x.id,'From '+x.name+' · '+stockLabel(x.stock),'Forage '+x.stock.genes[1]+' · Hygiene '+x.stock.genes[4]+' · Gentleness '+x.stock.genes[3])).join('')||'<p>No young larvae available.</p>')+btn('tools'+h.id,'Back to tools'))
 }

@@ -50,6 +50,13 @@ for(let i=0;i<36;i++){
  wilds.streamAround(x,z);wilds.stage(x,z);sim.flush()
  assert.equal(wilds.tiles,169)
  assert.ok(wilds.staged<=27)
+ for(const t of wilds.near){
+  assert(t.groups,'Idle staging should include visible foliage')
+  const original=wilds.detail(t),items=t.groups.flatMap(g=>g.items)
+  assert.equal(items.length,original.length)
+  assert.deepEqual(new Set(items),new Set(original))
+  for(const g of t.groups)for(const a of g.items)assert(Math.hypot(a.x-g.x,a.z-g.z)<3)
+ }
  ref.wilds.streamAround(x,z)
  for(let a=-82;a<=82;a+=6)for(let b=-82;b<=82;b+=6){
   assert.equal(wilds.ground(x+a,z+b),ref.wilds.ground(x+a,z+b))

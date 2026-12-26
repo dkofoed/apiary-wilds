@@ -24,6 +24,7 @@ const fieldKit=(()=>{
     link('kit-shed','tools','Equipment shed',G.carriedBox?label(G.carriedBox)+' in hand':walkMode.shedDistance()),
     link('harvest','harvest','Harvest',kg(G.harvest)+' collected'),
     link('timeline','sun','Season','Timeline and forecast')])+
+   btn('run-truck',icon('truck')+'Pickup truck · '+walkMode.truckDistance(),'truckShortcut')+
    btn(G.day===42?'finale':'kit-confirm',G.day===42?'Season results':'Next visit · '+calendarDay(G.day+1)+' (+5 days)','gold')+
    '<div class="tabs">'+btn('kit-overview','Overview')+btn('close','Resume')+'</div>')
  }

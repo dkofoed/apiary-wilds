@@ -1,0 +1,24 @@
+#pop .truckShortcut,.runHeader,#pop .runRoute{display:flex;align-items:center;gap:12px}
+#pop .truckShortcut{background:#314844;color:#fff4dd;border:1px solid #ffffff29;justify-content:center;border-radius:13px}
+.truckShortcut svg,.runHeader svg,.runRoute svg{width:27px;height:27px;color:#ffca69}
+.runHeader,.runCall{padding:15px;border:1px solid #f8ce782e;border-radius:16px;background:linear-gradient(113deg,#234c42,#163336)}
+.runHeader span,.runCall,.runRoute span{display:grid;gap:5px;text-align:left}
+#pop :is(.runCall,.runRoute,.runHeader) small{font-size:13px;color:#c0d3cd;line-height:1.35}
+.runList{display:grid;gap:7px}
+#pop .runRoute{border-radius:14px;padding:12px;background:#ffffff09;border:1px solid #ffffff21}
+#pop .runRoute:is(:hover,:focus-visible),#pop .truckShortcut:hover{border-color:#ebb659;background:#ffffff17}
+.runRoute img,.runRoute svg{height:46px;object-fit:contain;width:48px;flex:none}
+.runRoute strong{font-size:13px;margin-left:auto;color:#ffcc6b;white-space:nowrap}
+.runRoute b{font-size:16px}
+.runCall{gap:10px}
+.runCall .gold{min-height:45px}
+.runComb{display:grid;grid-template-columns:repeat(9,1fr);aspect-ratio:9/7;padding:7px;background-color:#b05f18;background-image:radial-gradient(ellipse at 50% 50%,#502200 32%,#773508 55%,#dda03f 65%,transparent 73%);background-size:10px 10px;box-shadow:inset 0 0 32px #311300bf;border:6px solid #d49a46;border-radius:10px}
+#pop .runBee{position:relative;padding:0;border-radius:50%;min-width:0;overflow:visible;min-height:0}
+#pop .runBee img{width:var(--size);max-width:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(var(--spin));pointer-events:none;filter:drop-shadow(1px 2px 2px #180900b5)}
+#pop .runBee:is(:hover,:focus-visible){outline:2px solid #fff3ae;z-index:1}
+.runFrames{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#pop .runCard{border:1px solid #ffffff30;border-radius:11px;background:#ffffff09;padding:6px 6px 10px;color:#faf2d7}
+#pop .runCard:hover{background:#ffffff24;border-color:#e6b644}
+.runCard canvas{display:block;width:100%;height:auto;margin-bottom:9px;border:4px solid #d99741}
+#runHint{color:#ffd073;line-height:1.45}
+@media(max-width:460px){#pop .runRoute{padding:9px;gap:9px}.runRoute img,.runRoute svg{width:34px}.runRoute b{font-size:14px}.runRoute strong{font-size:11px}.runFrames{grid-template-columns:1fr}#pop .runCard{display:flex;align-items:center;gap:20px;padding:6px}.runCard canvas{width:46%;margin:0}}

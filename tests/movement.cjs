@@ -131,6 +131,27 @@ for(const count of [1,2,3,4,5,6]){
 }
 home=colonyStands(3);reset()
 console.log('Guided delivery and shed clearance passed across all six layouts.')
+// Walk to the pickup and repeat from the same arrival as fast travel.
+for(const site of [null,...wilds.yards.slice(0,10)]){
+ wilds.park(site)
+ if(site){
+  const b=Math.atan2(-site.x,-site.z)
+  cameraAt(site.x+Math.sin(b)*5.35,site.z+Math.cos(b)*5.35,-b,.19,1.46)
+  assert(readyHere(site)&&Math.abs(toward(site))<.01)
+ }else reset()
+ const tr=wilds.pickup
+ assert(!hike.blocked(X,Z))
+ assert.equal(hike.blocked(tr.x,tr.z).label,'Truck')
+ assert(!hike.blocked(tr.x,tr.z,.07,5))
+ navigate(tr)
+ for(let i=0;i<480&&autoWalk;i++){
+  movePlayer(.03)
+  assert(!hike.blocked(X,Z))
+ }
+ assert(!autoWalk&&readyHere(tr)&&Math.abs(toward(tr))<.15,'pickup access at '+site?.name)
+}
+wilds.park();reset()
+console.log('Pickup approach, collision, flyover and yard arrival passed.')
 // Real input handlers and clock, without rasterization or DOM painting.
 let renders=0,samples=0,passedOuter=false,passedInner=false
 bridge.sample=times=>{assert.ok(times.length>0);samples++}

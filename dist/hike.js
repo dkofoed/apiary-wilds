@@ -35,6 +35,12 @@ const hike=(()=>{
    if(level<.14+pad*.18)return wet
    if(level<.7&&(wilds.land(x-pad,z)<.075||wilds.land(x+pad,z)<.075||wilds.land(x,z-pad)<.075||wilds.land(x,z+pad)<.075))return wet
   }
+  const truck=wilds.pickup
+  if(abs(x-truck.x)<3.2&&abs(z-truck.z)<3.2&&flight<truck.height+.12){
+   const c=Math.cos(truck.a),s=Math.sin(truck.a),dx=x-truck.x,dz=z-truck.z
+   const u=c*dx-s*dz,v=s*dx+c*dz,a=max(-.98,min(.98,u)),b=max(-2.32,min(2.32,v))
+   if((a-u)**2+(b-v)**2<=pad*pad)return {x:truck.x+c*a+s*b,z:truck.z-s*a+c*b,label:'Truck',h:truck.height}
+  }
   const shed=cedarLayout.shed
   if(abs(x-shed.x)<2.6&&abs(z-shed.z)<2.6&&flight<shed.height+.1){
    const dx=x-shed.x,dz=z-shed.z,c=Math.cos(shed.a),s=Math.sin(shed.a)

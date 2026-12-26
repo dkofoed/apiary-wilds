@@ -59,6 +59,12 @@ The shed uses the shared yard layout for rendering, collision, front-door routin
 
 A four-hive preview followed the equipment path, installed a second deep, reloaded with a super, returned it, advanced the calendar and carried a smoker countdown into inspection. The second 20-second Canvas test on Auto averaged 27 FPS with p95 of 33 ms and nine intervals over 100 ms. This is a scripted rendering test. The six-hive JavaScript benchmark counts image draws and excludes rasterization. Compare it separately from physical-device tests.
 
+## Phase 1G · pickup and neighbouring yards
+
+The pickup is a parked vehicle for fast travel. The yard layout defines the direction of the approach and the vehicle footprint for collisions. The walker and pickup positions survive reloads. Each neighbour offers one job per seven-visit period, keyed to the world seed and yard. A second completion at that yard unlocks its queen line for the season. Regular queen choices remain available. The keeper test checks 48 jobs across eight seeds.
+
+Foliage groups are prepared alongside terrain during idle time. The view skips distant and off-screen groups before projecting individual plants. The continuity test verifies each tile retains all its plants after grouping.
+
 ## Remaining work
 
-Check the ground and foliage blend and frame pacing on desktop GPU and iPhone hardware. Repeat the long route and measure memory over a 30-minute session. Phase 1G still needs vehicles and richer interactions with neighbouring keepers. Phase 1H deepens flight, 1I covers environmental immersion and 1J verifies performance and reliability. See the public roadmap for later phases.
+Check the ground and foliage blend and frame pacing on desktop GPU and iPhone hardware. Repeat the long route and measure memory over a 30-minute session. Phase 1H deepens flight, 1I covers environmental immersion and 1J verifies performance and reliability. See the public roadmap for later phases.

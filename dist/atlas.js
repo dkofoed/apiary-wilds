@@ -13,9 +13,18 @@ const wilds=(()=>{
   ['Maple & Finch',21,-34,'Faye',2],['Bluebell Wood',-39,12,'Oscar',4],['Thistle Hill',6,55,'Mara',3],['Cedar Hollow',-54,-61,'Ada',5]
  ]
  const nearby=named.map(([name,x,z,keeper,count],i)=>({name,x,z,keeper,count,kind:'yard',id:'local'+i}))
+ // Local +Z points out from the hive entrances. Park off the left end.
+ let pickup
+ function park(yard){
+  const a=yard?Math.atan2(-yard.x,-yard.z):0,c=cos(a),s=sin(a)
+  const x=yard?yard.x-5.05*c+2.75*s:-6.55,z=yard?yard.z+5.05*s+2.75*c:1.95
+  pickup={id:'truck',name:'Pickup truck',kind:'truck',a,x,z,height:1.84,
+   yard:yard?.id,door:{x:x+3.64*c+2.95*s,z:z-3.64*s+2.95*c}}
+ }
+ park()
  const height=new Float32Array(512*512),pigment=new Uint32Array(512*512)
  const cells=new Map(),districts=new Map(),prepared=new Map()
- let origin='',work=[],pending=false
+ let origin='',work=[],pending=false,foliage=[]
  // A 14 by 14 window fits the 16 by 16 height ring, including the
  // active 13 by 13 cells. Never write over a resident cell at distance.
  function stage(x,z){
@@ -31,7 +40,7 @@ const wilds=(()=>{
   schedule()
  }
  function schedule(){
-  if(pending||!work.length||typeof window==='undefined')return
+  if(pending||(!work.length&&!foliage.length)||typeof window==='undefined')return
   pending=true
   if(window.requestIdleCallback)window.requestIdleCallback(fill,{timeout:120})
   else setTimeout(fill,24)
@@ -41,7 +50,12 @@ const wilds=(()=>{
   const end=performance.now()+3
   do{
    const q=work.pop()
-   if(!q)break
+   if(!q){
+    const tile=foliage.pop()
+    if(!tile)break
+    detailGroups(tile)
+    continue
+   }
    if(!cells.has(q.id))prepared.set(q.id,makeTile(q.i,q.j))
   }while(performance.now()<end&&(!deadline||deadline.timeRemaining()>1))
   schedule()
@@ -58,7 +72,7 @@ const wilds=(()=>{
  function random(a,b,k){return stream(seed^imul(1079449,k),a,b)}
  function initialize(s,scene){
   seed=s;startScene=scene;phase=(s%2003)*.013
-  work=[];origin='';prepared.clear();cells.clear();districts.clear();centerX=centerZ=Infinity
+  work=[];foliage=[];origin='';prepared.clear();cells.clear();districts.clear();centerX=centerZ=Infinity
  }
  // A level clearing, then hills and lake basins. The four nearest
  // neighbours have their own raised clearings.
@@ -260,6 +274,17 @@ const wilds=(()=>{
   }
   return tile.details=a.filter(q=>!occupied(q.x,q.z))
  }
+ // Group the final plant coordinates since clusters can straddle tile edges.
+ function detailGroups(tile){
+  if(tile.groups)return tile.groups
+  const table=new Map()
+  for(const p of detail(tile)){
+   const i=floor(p.x/4),j=floor(p.z/4),id=i*65537+j
+   if(!table.has(id))table.set(id,{x:4*i+2,z:4*j+2,items:[]})
+   table.get(id).items.push(p)
+  }
+  return tile.groups=[...table.values()]
+ }
  const byDistance=(x,z)=>(a,b)=>(a.x-x)**2+(a.z-z)**2-(b.x-x)**2-(b.z-z)**2
  function streamAround(x,z){
   const i=floor(x/16),j=floor(z/16)
@@ -283,6 +308,9 @@ const wilds=(()=>{
     critters.push(...q.fauna)}
    if(abs(dx)<3&&abs(dz)<3)near.push(q)
   }
+  foliage=near.filter(t=>!t.groups).sort((a,b)=>
+   (b.i-i)**2+(b.j-j)**2-(a.i-i)**2-(a.j-j)**2)
+  schedule()
   for(const a of yards){
    if(hypot(a.x-x,a.z-z)>90)continue
    const {cabin,hives}=layout(a)
@@ -295,7 +323,7 @@ const wilds=(()=>{
   }
   return true
  }
- return {initialize,stage,get preparing(){return work.length>0},get atHome(){return Math.abs(centerX)<=1&&Math.abs(centerZ)<=1},get staged(){return prepared.size},streamAround,buildings,land,ground,shade,farTile:(i,j)=>makeTile(i,j,true),path,idx,region,places,species,wildlife,height,pigment,home,byDistance,detail,
+ return {initialize,park,get pickup(){return pickup},stage,get preparing(){return work.length>0},get atHome(){return Math.abs(centerX)<=1&&Math.abs(centerZ)<=1},get staged(){return prepared.size},streamAround,buildings,land,ground,shade,farTile:(i,j)=>makeTile(i,j,true),path,idx,region,places,species,wildlife,height,pigment,home,byDistance,detail,detailGroups,
   get tiles(){return cells.size},get yards(){return yards},get trees(){return trees},get animals(){return critters},
   get patches(){return patches},get plots(){return plots},get near(){return near}}
 })()

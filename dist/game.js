@@ -5,6 +5,7 @@ try{const old=JSON.parse(localStorage.getItem(storeKey));if(old){G=old;firstVisi
 prepareSeason(G);activateYear(G)
 toolHive=G.hives.find(h=>h.call||h.mite>=3)?.id??0
 const shapes={
+truck:'<path d="M2 6h11v10H8m-4 0H2V6m11 3h5l4 5v2h-2m-4 0h-3M14 9v4h7"/><circle cx="6" cy="17" r="2.5"/><circle cx="18" cy="17" r="2.5"/>',
 grove:'<path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/>',
 mail:'<path d="M4 5h16l2 10v4H2v-4zM2 14h6l2 2h4l2-2h6"/>',
 apiary:'<path d="m2 6 10-4 10 4-10 4zM2 10l10 4 10-4M2 14l10 4 10-4M2 18l10 4 10-4"/>',
@@ -203,6 +204,7 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('click',e=>{
  const el=e.target.closest('[data-act]');if(!el||el.disabled)return
  let a=el.dataset.act,n=Number(a.slice(-1));chime(a==='mite'?850:480)
+ if(keeperRuns.action(a))return
  if(fieldKit.action(a))return
  if(grove.action(a))return
  if(journeyAction(a))return
