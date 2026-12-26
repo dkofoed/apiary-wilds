@@ -34,10 +34,19 @@ const beeAudio=(()=>{
  function setup(){
   if(solo)return
   voices=[0,1,2].map(voice);solo=voice(3)
-  steps=sound.createBuffer(1,7100,24000);waltz()
-  const a=steps.getChannelData(0)
-  let z=0
-  for(let j=0;j<a.length;j++){z=.9*z+.37*(Math.random()-.5);a[j]=z*Math.sin(Math.PI*j/a.length)**2*.092}
+  // Alternating heel and toe sounds. Gravel has a sharper high end.
+  steps=Array.from({length:8},(_,i)=>{
+   const grit=i>=4,b=sound.createBuffer(1,7500,24000),a=b.getChannelData(0)
+   let low=0,brush=0
+   for(let k=0;k<a.length;k++){
+    const t=k/24000,n=Math.random()-.5
+    low=.968*low+.16*n;brush=.76*brush+.24*n
+    const heel=Math.min(1,t*145)*Math.exp(-32*t),toe=Math.max(0,t-.062)*36*Math.exp(-Math.abs(t-.062)*20)
+    a[k]=(.19*low+.03*Math.sin(t*427))*heel+toe*(grit?brush*.14+(Math.random()<.06?.091:.014)*n:.16*brush+.01*n)
+   }
+   return b
+  })
+  soundscape()
  }
  function update(points){
   if(!solo||muted||sound.state!=='running')return
@@ -62,9 +71,13 @@ const beeAudio=(()=>{
   const u=t%7.4-3.7
   solo(.135*clamp((4.8-near)/3.65,0,1)*Math.exp(-3*u*u),Math.tanh(2.4*u),2300,1.05-.11*Math.tanh(u*3),t)
  }
- function step(){
-  if(muted||!steps)return
-  const s=sound.createBufferSource();s.buffer=steps;s.playbackRate.value=.87+Math.random()*.38;s.connect(sound.destination);s.start()
+ function step(gravel,speed){
+  if(muted||!steps||sound.state!=='running')return
+  const s=sound.createBufferSource(),g=sound.createGain()
+  s.buffer=steps[(gravel?4:0)+Math.floor(Math.random()*4)]
+  s.playbackRate.value=.86+Math.random()*.16+Math.min(.19,speed*.045)
+  g.gain.value=Math.min(1.35,.43+.21*speed)
+  s.connect(g);g.connect(sound.destination);s.start()
  }
  return {setup,update,step}
 })()
@@ -82,42 +95,27 @@ function toggleSound(explicit=true){
  else if(walkMode.on)walkMode.soundIcon()
 }
 
-// Original lilting three-beat miniature. Schedule against the AudioContext so
-// animation frame drops don't change the spacing between notes.
-function waltz(){
- const score=[
- [50,57,62,66, 74,78,81,78],[45,57,61,64, 76,73,69,73],
- [47,54,59,62, 74,78,83,81],[43,55,59,62, 79,78,76,74],
- [40,55,59,64, 76,79,83,86],[45,55,61,64, 85,81,79,76],
- [50,57,62,66, 78,76,74,69],[45,52,57,61, 73,74,76,0],
- [43,55,59,62, 83,81,79,74],[50,57,62,66, 81,78,74,69],
- [47,54,59,62, 78,74,71,74],[42,54,58,61, 73,76,78,0],
- [43,55,59,62, 79,83,81,79],[45,55,61,64, 76,73,69,73],
- [50,57,62,66, 74,69,66,69],[38,54,57,62, 74,0,0,0]]
- let next=0,n=0
- function note(p,t,v,len,lead=false){
-  if(!p)return
-  const f=440*2**((p-69)/12)
-  for(let i=1;i<=(lead?3:2);i++){
-   const s=sound.createOscillator(),g=sound.createGain()
-   s.frequency.value=f*(i===3?3.006:i)
-   const a=v/(i*i)*(active>=0?.43:1)
-   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(a,t+.014)
-   g.gain.exponentialRampToValueAtTime(.00001,t+len/Math.sqrt(i))
-   s.connect(g).connect(sound.destination);s.start(t);s.stop(t+len+.01)
-  }
- }
+// Slowly evolving chords leave room for birds, workers and footsteps.
+function soundscape(){
+ const score=[[38,57,64,66,73],[35,54,61,62,69],[31,50,57,61,66],[33,52,59,62,76],[38,57,62,66,69],[35,54,61,64,73],[31,50,57,62,71],[33,52,59,61,69]]
+ const bus=sound.createGain()
+ bus.gain.value=0;bus.connect(sound.destination)
+ let next=0,n=0,audible=false
  setInterval(()=>{
-  if(muted||document.hidden||!G.music||sound.state!=='running')return
-  const now=sound.currentTime
-  if(next<now)next=now+.04
-  while(next<now+.22){
-   const m=score[Math.floor(n/6)%score.length],beat=n%6
-   if(!beat)note(m[0],next,.039,.65)
-   if(beat===2||beat===4)for(let p=1;p<4;p++)note(m[p],next+.008*p,.013,.36)
-   if([0,2,3,4].includes(beat))note(m[4+[0,2,3,4].indexOf(beat)],next,.028,.93,true)
-   next+=.245;n++
-   if(n%96===0)next+=5.88
-  }
- },90)
+  if(muted||sound.state!=='running')return
+  const now=sound.currentTime,play=!!G.music&&!document.hidden
+  if(play!==audible){bus.gain.setTargetAtTime(play?1:0,now,.18);audible=play}
+  if(!play||now+.25<next)return
+  next=Math.max(now+.02,next)
+  score[n++%score.length].forEach((key,i)=>{
+   const src=sound.createOscillator(),amp=sound.createGain()
+   const t=next+[0,.46,1.29,2.1,3.33][i]
+   src.frequency.value=440*2**((key-69)/12)
+   amp.gain.setValueAtTime(0,t)
+   amp.gain.linearRampToValueAtTime((active>=0?.006:.011)*(i===4?.55:1),t+(i===4?.18:1.43))
+   amp.gain.exponentialRampToValueAtTime(.00001,t+7.42)
+   src.connect(amp).connect(bus);src.start(t);src.stop(t+7.5)
+  })
+  next+=n%8?5.86:12.4
+ },170)
 }

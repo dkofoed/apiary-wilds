@@ -80,9 +80,9 @@ function stamps(){
  return [
   ['Round trip','Inspect all three colonies.',G.hives.every(h=>h.visited),0],
   ['Mite patrol','Mark every mite in a sample.',G.counted,2],
-  ['Her Majesty','Tap a white-marked queen on a brood frame.',G.hives.some(h=>h.sighted),1],
+  ['Queen sighting','Tap a white-marked queen on a brood frame.',G.hives.some(h=>h.sighted),1],
   ['First batch','Extract your first jar of honey.',G.harvest>0,3],
-  ['Grand tour','Take a postcard in three locations.',(G.film||0).toString(2).split('1').length>=4,4],
+  ['Grand tour','Capture photo in three locations.',(G.film||0).toString(2).split('1').length>=4,4],
   ['Flower scout','Map three patches in one week on a walk.',!!G.tallies.trail,4],
   ['Queen breeder','Raise a daughter queen.',!!G.tallies.daughter,1],
   ['Neighbourly','Fill all three honey orders.',G.claims.length===3,3],
@@ -96,7 +96,8 @@ function stamps(){
 }
 function album(){
  const list=stamps()
- panel('Stamp book','<p>'+list.filter(x=>x[2]).length+' of '+list.length+' collected this season</p><div class="stamps">'+list.map(([name,desc,done,p])=>'<div class="stamp '+(done?'earned':'')+'"><div><img alt="" src="icon'+p+'.webp"><b>'+name+'</b></div><small>'+(done?'Collected':desc)+'</small></div>').join('')+'</div>'+btn('journal0','Field journal','gold'),true)
+ const art=['apiary','walk','tools','harvest','mountains']
+ panel('Milestones','<div class="eyeline">'+list.filter(x=>x[2]).length+' of '+list.length+' reached this season</div><div class="stamps">'+list.map(([name,desc,done,p])=>'<div class="stamp '+(done?'earned':'')+'"><div>'+icon(done?'check':art[p])+'<b>'+name+'</b></div><small>'+(done?'Complete':desc)+'</small></div>').join('')+'</div>'+btn('journal0','Field journal','gold'),true)
 }
 function trends(h){
  if(h.history.length<2)return ''
@@ -131,8 +132,8 @@ async function postcard(){
   for(const el of stage.querySelectorAll('.hive img')){
    const [x,y,a,b]=box(el)
    ctx.save();ctx.filter='blur(5px)';ctx.fillStyle='#422015ab';ctx.beginPath();ctx.ellipse(x+a*.58,y+b*.96,a*.6,b*.06,0,0,Math.PI*2);ctx.fill();ctx.restore()
-   const shift=el.parentNode.classList.contains('boxes2')?149:el.parentNode.classList.contains('boxes4')?-149:0
-   const cut=shift<0?151:300
+   const shift=el.parentNode.classList.contains('boxes2')?106:el.parentNode.classList.contains('boxes4')?-106:0
+   const cut=shift<0?155:260
    ctx.drawImage(el,0,cut,486,900-cut,x,y+b*cut/900,a,b*(900-cut)/900)
    ctx.drawImage(el,0,0,486,cut-shift,x,y+b*shift/900,a,b*(cut-shift)/900+.4)
   }
@@ -148,16 +149,16 @@ async function postcard(){
   wash.addColorStop(1,G.light==='dusk'?'#07163599':'#972d4433')
   ctx.fillStyle=wash;ctx.fillRect(0,0,w,h)
  }
- out.fillStyle='#fff0cb';out.fillRect(0,0,paper.width,paper.height)
+ out.fillStyle='#101e20';out.fillRect(0,0,paper.width,paper.height)
  out.drawImage(pic,edge,edge)
- out.lineWidth=2;out.strokeStyle='#8e442e';out.strokeRect(edge,edge,w,h)
- out.fillStyle='#a33c29';out.font='700 '+w*.066+'px Title, Georgia';out.fillText('Honeyvale',edge,paper.height-edge*.9,w*.45)
- out.font='700 '+w*.024+'px Jost, sans-serif';out.textAlign='right';out.fillStyle='#613126'
+ out.lineWidth=2;out.strokeStyle='#293737';out.strokeRect(edge,edge,w,h)
+ out.fillStyle='#ffc13f';out.font='700 '+w*.066+'px Condensed, sans-serif';out.fillText('APIARY WILDS',edge,paper.height-edge*.9,w*.45)
+ out.font='700 '+w*.024+'px Inter, sans-serif';out.textAlign='right';out.fillStyle='#ecf2f2'
  out.fillText(names[scene].toUpperCase()+'   /   '+weather(day).season.toUpperCase()+'   /   DAY '+day,w+edge,paper.height-edge*.96,w*.55)
  chime(1800,.08)
  G.film=(G.film||0)|(1<<scene);save()
- panel('Greetings from Honeyvale','<div class="print"></div><a class="gold savePrint" download="Honeyvale-'+scenes[scene]+'-day-'+day+'.jpg">Save postcard</a>'+btn('close','Back to the apiary'),true)
- paper.setAttribute('aria-label',names[scene]+' postcard, day '+day)
+ panel('Field photo','<div class="print"></div><a class="gold savePrint" download="Apiary-Wilds-'+scenes[scene]+'-day-'+day+'.jpg">Save photo</a>'+btn('close','Back to the apiary'),true)
+ paper.setAttribute('aria-label',names[scene]+' photo, day '+day)
  dialog.querySelector('.print').append(paper)
  dialog.querySelector('.savePrint').href=paper.toDataURL('image/jpeg',.94)
 }

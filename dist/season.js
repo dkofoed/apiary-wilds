@@ -22,10 +22,12 @@ const pantry=()=>Math.max(0,G.harvest-G.delivered)
 const dueText=h=>h.call.due===G.day?'Last day':'By day '+h.call.due
 const reportLine=h=>'<b>'+title(h)+'</b><small>'+concern[danger(h)]+' · '+dueText(h)+'</small>'
 const supply=()=>'Supplies · '+G.supplies
-const pickButton=(a,main,small,pic='',disabled=false)=>btn(a,(pic?'<img src="'+pic+'.webp" alt="">':'')+'<span><b>'+main+'</b><small>'+small+'</small></span><strong>›</strong>','choice',disabled)
+const pictureSrc=pic=>pic.startsWith('data:image/')?pic:pic+'.webp'
+const pickButton=(a,main,small,pic='',disabled=false)=>btn(a,(pic?'<img src="'+pictureSrc(pic)+'" alt="">':'')+'<span><b>'+main+'</b><small>'+small+'</small></span><strong>›</strong>','choice',disabled)
 function fieldDisplay(){
  const pending=calls().length+G.hives.filter(h=>h.bees&&h.recheck&&!h.call).length+G.orders.filter(k=>!G.claims.includes(k)&&pantry()>=orders[k][2]).length
- $('mailbox').innerHTML='<img src="post.webp" alt=""><span>Field post</span>'+(pending?'<b>'+pending+'</b>':'')
+ $('mailbox').innerHTML=icon('mail')+(pending?'<b>'+pending+'</b>':'')
+ $('mailbox').setAttribute('aria-label','Field reports'+(pending?' · '+pending+' pending':''))
  document.body.classList.toggle('still',G.still)
  if(!$('meadow').childElementCount)$('meadow').innerHTML=[1,0,2,1].map((i,j)=>'<img alt="" draggable="false" style="--plant:'+j+'" src="wild'+i+'.webp">').join('')
 }
@@ -40,7 +42,7 @@ function dailyNews(honey){
 function fieldPost(){
  const pending=calls()
  const recheck=G.hives.filter(h=>h.recheck&&!h.call&&h.bees)
- panel('Field post','<div class="eyeline"><span>Day '+G.day+' · '+weather(G.day).bloom+'</span><span>'+supply()+'</span></div>'+
+ panel('Field reports','<div class="eyeline"><span>Day '+G.day+' · '+weather(G.day).bloom+'</span><span>'+supply()+'</span></div>'+
  (pending.length||recheck.length?'':'<p>All quiet today. Check the forecast, inspect a colony or fill a honey order before tomorrow.</p>')+
  pending.map(h=>pickButton('case:'+h.id,title(h)+' · '+concern[danger(h)],dueText(h)+' · '+cases[danger(h)][1],'case'+cases[danger(h)][0])).join('')+
  recheck.map(h=>pickButton('tools'+h.id,title(h),'Care complete · Recheck mites','case2')).join('')+
@@ -52,7 +54,7 @@ function showOrders(){
  G.orders.map((k,i)=>{
   const [name,desc,amt]=orders[k],due=14*(i+1),filled=G.claims.includes(k)
   return '<section class="order"><div class="eyeline"><span>'+kg(amt)+'</span><span>'+(filled?'Delivered ✓':G.day<=due?'+2 supplies by day '+due:'+1 supply')+'</span></div><h3>'+name+'</h3><p>'+desc+'</p>'+(filled?'':btn('send:'+k,pantry()>=amt?'Deliver '+kg(amt):kg(amt-pantry())+' to go','gold',pantry()<amt))+'</section>'
- }).join('')+'<small>All orders pay one supply, plus a bonus for on-time delivery. Delivered honey counts toward your season total.</small>'+(active<0?btn('mail','Field post'):btn('close','Back to hive')))
+ }).join('')+'<small>All orders pay one supply, plus a bonus for on-time delivery. Delivered honey counts toward your season total.</small>'+(active<0?btn('mail','Field reports'):btn('close','Back to hive')))
 }
 function accessHive(h){
  return '<div class="tabs">'+btn('family:'+h.id,'Queen line')+(h.call?btn('case:'+h.id,'Field report','gold'):'')+'</div>'
@@ -64,7 +66,7 @@ function colonyBook(){
  panel('My apiary',seasonSummary()+G.hives.map(h=>{
  const status=issue(h),diff=h.bees-h.history[0][0]
  return '<section class="family"><div class="portrait"><img class="tiny" alt="" src="hive'+h.id+'.webp"><div><h3>'+title(h)+'</h3><b>'+stockLabel(h.stock)+'</b> · <b class="'+(status?'amber':'up')+'">'+(status||'Healthy')+'</b><br>'+fmt(h.bees)+' bees '+(diff?' <small>('+(diff>0?'+':'')+fmt(diff)+')</small>':'')+' · '+kg(total(h,'h'))+' · '+boxCount(h)+' boxes</div></div><div class="tabs">'+btn('family:'+h.id,'Lineage')+(h.call?btn('case:'+h.id,'Report'):'')+btn('inspect'+h.id,'Inspect','gold')+'</div></section>'
- }).join('')+'<h3>Winter goals · Day '+G.day+' / 42</h3><span>Keep a laying queen, 12,000 adults, 10 kg of honey and mites below 3% in each hive.</span><div class="row"><b>'+G.hives.filter(ready).length+' / 3 ready</b><b>'+kg(G.harvest)+' of 6 kg harvested</b></div>'+btn('mail','Field post'),true)
+ }).join('')+'<h3>Winter goals · Day '+G.day+' / 42</h3><span>Keep a laying queen, 12,000 adults, 10 kg of honey and mites below 3% in each hive.</span><div class="row"><b>'+G.hives.filter(ready).length+' / 3 ready</b><b>'+kg(G.harvest)+' of 6 kg harvested</b></div>'+btn('mail','Field reports'),true)
 }
 function geneBars(q,workers){
  return '<div class="genes">'+traits.map((s,j)=>'<div><span>'+s+'</span><i><em style="width:'+q.genes[j]+'%"></em>'+(workers?'<u style="left:'+workers[j]+'%"></u>':'')+'</i><b>'+q.genes[j]+'</b></div>').join('')+'</div>'

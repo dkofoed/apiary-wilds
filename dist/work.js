@@ -8,15 +8,15 @@ const work=(()=>{
   levels=heights.map((_,i)=>13+sum(heights.slice(0,i)))
   park=heights.map((_,i)=>sum(heights.slice(i+1)))
  }
- const paints=[['#ffbb42','#fffbef','#ffbb42'],['#82dbca','#fffbef','#82dbca'],['#ff6850','#fffbef','#ff6850']]
+ const paints=[['#e8a84b','#f2af50','#f7b64c'],['#faf1df','#fff7e8','#f7efdf'],['#719794','#799c98','#7b9c95']]
  const fronts=paints.map((_,i)=>{const p=new Image();p.src='hive'+i+'.webp';return p})
  function enamel(index,k){
   const p=fronts[index],key='enamel'+index+k
   if(mats.has(key))return mats.get(key)
   if(!p.naturalWidth)return texture('wall'+index+k,1,paints[index][k],'wall',k+index*5)
   const tile=document.createElement('canvas'),g=tile.getContext('2d')
-  tile.width=402;tile.height=[171,182,149][k]
-  g.drawImage(p,[42,40,42][index],[484,299,148][k],402,tile.height,0,0,402,tile.height)
+  tile.width=411;tile.height=[207,192,100][k]
+  g.drawImage(p,38,[463,263,156][k],tile.width,tile.height,0,0,tile.width,tile.height)
   mats.set(key,tile)
   return tile
  }
@@ -451,7 +451,7 @@ const work=(()=>{
       const x=focus.x+focus.w*queen.cx/1460,y=focus.y+focus.h*queen.cy/$('bees').height
       if(Math.hypot(x-e.clientX,y-e.clientY)<Math.max(19,focus.w*.042)){
        if(!hive().sighted){hive().sighted=true;note('Hive '+(active+1)+' · Spotted the queen on frame '+(pos%10+1)+'.');save()}
-       chime(880,.45);say('Queen sighted · Her Majesty stamp collected');ui();return
+       chime(880,.45);say('Queen sighting recorded');ui();return
       }
      }
      if(zoom)aim(e);else flip()

@@ -1,7 +1,7 @@
 // Run with node tests/world.cjs. No browser or external dependencies.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
 const {webcrypto}=require('node:crypto')
-const src=['colony','atlas','terrain','flight'].map(name=>fs.readFileSync(path.join(__dirname,'../dist/'+name+'.js'),'utf8')).join('\n')
+const src=['colony','atlas','terrain','flight','aerial','hardware'].map(name=>fs.readFileSync(path.join(__dirname,'../dist/'+name+'.js'),'utf8')).join('\n')
 // No-op canvas for the procedural wing illustration.
 const graphics=new Proxy({createLinearGradient:()=>({addColorStop(){}})},{get:(obj,key)=>obj[key]||(()=>{})})
 const test=new Function('assert','document','matchMedia','crypto','save',src+'\nlet G;('+verify.toString()+')()')
@@ -25,6 +25,11 @@ function verify(){
  assert.equal(wilds.yards.filter(a=>a.id.startsWith('local')).length,4)
  for(let i=0;i<4;i++)assert(wilds.land(wilds.yards[i].x,wilds.yards[i].z)>0)
  const W=360,H=240,field={width:W,height:H,data:new Uint8ClampedArray(W*H*4)},tile=new Uint32Array(2048*2048).fill(0x00597549)
+ assert.equal(new Set(wilds.yards.slice(0,4).map(hardware.label)).size,4)
+ for(const pitch of [1.12,Math.PI/2]){
+  aerial.paint(field,tile,0,0,151.62,0,1,Math.sin(pitch),Math.cos(pitch),262,W,H)
+  for(let k=3;k<field.data.length;k+=4)assert(field.data[k]>0,'gap in aerial terrain')
+ }
  for(const [a,b,alt] of [[0,.11,1.52],[-1,.29,.38],[1,-.2,4],[.63,1.08,19]]){
   terrain.paint(field,tile,0,0,1.62+alt,Math.sin(a),Math.cos(a),Math.sin(b),Math.cos(b),245,W,H)
   assert(field.data[(W*H-1)*4+3]>0,'ground missing below camera')

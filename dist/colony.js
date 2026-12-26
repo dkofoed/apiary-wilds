@@ -142,7 +142,7 @@ function startGame(seed=roll(),legacy=null){
  h.call={kind:opening,since:1,due:opening==='mites'?5:4}
  if(opening==='swarm')h.call.frame=h.frames.slice(0,20).sort((a,b)=>brood(b)-brood(a))[0].id
  h.lastCase=opening;h.history[0]=stats(h)
- game.log.push([1,title(h)+' · '+concern[opening]+'. Open Field post for the first report.'])
+ game.log.push([1,title(h)+' · '+concern[opening]+'. Check your inbox for details.'])
  if(legacy)game.log.push([1,title(hives[0])+' · A daughter of '+stockLabel(legacy)+' is laying this spring.'])
  return game
 }

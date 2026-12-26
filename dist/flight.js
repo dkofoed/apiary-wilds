@@ -88,7 +88,7 @@ const forageRun=(()=>{
   if(!pic.naturalWidth)return
   c.save()
   const s=Math.min(h*.166,w*.235)
-  c.translate(w*.5-s*bank*.21,h*.61+s*(.026*Math.sin(t*4.8)-rise*.06))
+  c.translate(w*.5-s*bank*.21,h*.61+s*(.026*Math.sin(t*4.8)-Math.tanh(rise*.14)*.29))
   c.rotate(bank*.26)
   const beat=t*73
   c.shadowColor='#33190c38';c.shadowBlur=4

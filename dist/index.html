@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#75babc"><title>Honeyvale · A Beekeeping Game</title>
-<link rel="icon" href="icon0.webp"><link rel="preload" href="cedar.webp" as="image">
+<meta name="theme-color" content="#0a1718"><title>Apiary Wilds · Beekeeping Simulator</title>
+<link rel="icon" href="mark.svg"><link rel="preload" href="cedar.webp" as="image">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="work.css"><link rel="stylesheet" href="walk.css"><link rel="stylesheet" href="cinema.css"><link rel="stylesheet" href="season.css"><link rel="stylesheet" href="expedition.css"></head>
+<link rel="stylesheet" href="work.css"><link rel="stylesheet" href="walk.css"><link rel="stylesheet" href="cinema.css"><link rel="stylesheet" href="season.css"><link rel="stylesheet" href="expedition.css"><link rel="stylesheet" href="wilds.css"></head>
 <body>
 <main id="yard">
 <div id="world"><img id="land" alt="" src="cedar.webp" fetchpriority="high">
@@ -13,17 +13,16 @@
 <canvas id="lights" aria-hidden="true"></canvas><div id="meadow"></div><div id="hives"></div>
 <canvas id="air"></canvas></div>
 <header>
-<div class="identity">
-<div class="crest"><i></i><svg viewBox="0 0 64 40" fill="#ffefbe" stroke="#6d3223" stroke-width="1.7"><g id="wing"><path d="M30 19Q19 0 7 6C-4 17 14 22 30 19ZM29 20Q8 18 12 28T29 20Z"/><path d="M30 11Q29 5 24 3" fill="none"/><circle cx="24" cy="3" r="1"/></g><use href="#wing" transform="translate(64) scale(-1 1)"/><circle cx="32" cy="12" r="5" fill="#6d3223"/><path d="M32 37C20 26 24 15 32 15S44 26 32 37" fill="#ffba3c"/><path d="M25 21Q32 24 39 21M26 28Q32 31 38 28" fill="none" stroke-width="3.6"/></svg><i></i></div>
-<h1 class="logo">Honeyvale</h1><button id="place" data-act="scene"></button></div>
+<div class="identity"><h1 class="logo"><img src="mark.svg" alt="">APIARY <em>WILDS</em></h1>
+<button id="place" data-act="scene"></button></div>
 <button id="sky" class="glass" data-act="forecast"></button>
-<div id="controls"></div>
+<div class="utilities"><button data-act="mail" id="mailbox" aria-label="Field reports" title="Field reports"></button><div id="controls"></div></div>
 </header>
-<button data-act="mail" id="mailbox" aria-label="Field post"></button><div id="news" aria-live="polite"></div>
+<div id="news" aria-live="polite"></div>
 <nav id="dock" class="glass" aria-label="Apiary actions"></nav>
 </main>
 <section id="walk" hidden aria-label="Walk around the apiary"></section>
 <section id="inspect" hidden></section>
 <dialog id="pop" aria-labelledby="modalTitle"></dialog><div role="status" id="toast"></div>
-<script src="colony.js"></script><script src="art.js"></script><script src="work.js"></script><script src="sound.js"></script><script src="meadow.js"></script><script src="atlas.js"></script><script src="terrain.js"></script><script src="flight.js"></script><script src="walk.js"></script><script src="cinema.js"></script><script src="season.js"></script><script src="extractor.js"></script><script src="game.js"></script>
+<script src="colony.js"></script><script src="art.js"></script><script src="work.js"></script><script src="sound.js"></script><script src="meadow.js"></script><script src="atlas.js"></script><script src="terrain.js"></script><script src="flight.js"></script><script src="hike.js"></script><script src="ecology.js"></script><script src="fauna.js"></script><script src="hardware.js"></script><script src="aerial.js"></script><script src="walk.js"></script><script src="cinema.js"></script><script src="season.js"></script><script src="extractor.js"></script><script src="game.js"></script>
 </body></html>

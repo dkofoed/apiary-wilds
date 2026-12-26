@@ -65,7 +65,7 @@ function extractor(){
   if(progress>=1){
    if(!canPick(h,f))return closePop()
    pick(h,f);save();showFrame()
-   panel('Bottled in Honeyvale','<img class="batch" src="jar.webp" alt="Honey jar"><h2 class="batchTitle">'+kg(amount)+' from '+h.name+'</h2><p>'+kg(total(h,'h'))+' left in the hive · '+kg(G.harvest)+' harvested this season.</p>'+btn('orders','Fill honey orders','gold')+btn('close','Return to frame'))
+   panel('Bottled in Apiary Wilds','<img class="batch" src="jar.webp" alt="Honey jar"><h2 class="batchTitle">'+kg(amount)+' from '+h.name+'</h2><p>'+kg(total(h,'h'))+' left in the hive · '+kg(G.harvest)+' harvested this season.</p>'+btn('orders','Fill honey orders','gold')+btn('close','Return to frame'))
    chime(660,.27);setTimeout(()=>chime(880,.38),130);setTimeout(()=>chime(1320,.44),240)
    return
   }

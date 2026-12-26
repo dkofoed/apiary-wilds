@@ -44,11 +44,12 @@ function grassClump(index){
 
 // Project the six faces of each physical box from a common camera. A face
 // that approaches the viewer is split into smaller perspective patches.
-function walkHive(c,q,index,project,X,Z,materials){
+function walkHive(c,q,index,project,X,Z,materials,eyeHeight=1.6){
  const cs=Math.cos(q.a),sn=Math.sin(q.a)
  const local=(x,z)=>[(x-q.x)*cs-(z-q.z)*sn,(x-q.x)*sn+(z-q.z)*cs]
- const [u,v]=local(X,Z)
- const pt=(x,y,z)=>project(q.x+(cs*x+sn*z)*.013,y*.013,q.z+(-sn*x+cs*z)*.013)
+ const scale=materials.width||1,tall=materials.height||1,leg=materials.feet||10
+ const [u,v]=local(X,Z).map(x=>x/scale)
+ const pt=(x,y,z)=>project(q.x+(cs*x*scale+sn*z)*.013,y*.013*tall,q.z+(-sn*x*scale+cs*z)*.013)
  const {wood,dark,metal,rim,wall,side}=materials
  function apply(A,B,C,D,tile,shade){
   if(!(A&&B&&C&&D))return
@@ -92,21 +93,39 @@ function walkHive(c,q,index,project,X,Z,materials){
   if(u<lo*.013)apply(pt(lo,f,b),pt(lo,f,a),pt(lo,y,a),pt(lo,y,b),other,.015)
   if(v>a*.013)apply(pt(lo,f,a),pt(hi,f,a),pt(hi,y,a),pt(lo,y,a),front,.035)
   if(v<b*.013)apply(pt(hi,f,b),pt(lo,f,b),pt(lo,y,b),pt(hi,y,b),other,.15)
-  if(top)apply(pt(lo,f,b),pt(hi,f,b),pt(hi,f,a),pt(lo,f,a),top,0)
+  if(top&&eyeHeight>.013*f*tall)apply(pt(lo,f,b),pt(hi,f,b),pt(hi,f,a),pt(lo,f,a),top,0)
  }
- for(let [x,z] of [[-16,21],[16,21],[16,-21],[-16,-21]].sort((a,b)=>(a[0]-b[0])*u+(a[1]-b[1])*v))block(x,0,z,5.7,10,6,dark,null)
- block(0,8,0,41,2.3,52,dark,null)
- block(0,10.3,3.2,41,1.6,58,wood)
- block(0,11.9,0,40,1.2,50,'#241607',null)
+ for(let [x,z] of [[-16,21],[16,21],[16,-21],[-16,-21]].sort((a,b)=>(a[0]-b[0])*u+(a[1]-b[1])*v))block(x,0,z,5.7,leg,6,dark,null)
+ block(0,leg-2,0,41,2.3,52,dark,null)
+ block(0,leg+.3,3.2,41,1.6,58,wood)
+ block(0,leg+1.9,0,40,1.2,50,'#241607',null)
  const ent=!q.owner&&G.hives[index].screen>=G.day?18:12
- for(let x of [-1,1])block(x*(20-ent/2),11.9,0,ent,1.2,51,wood,null)
- let base=13
+ for(let x of [-1,1])block(x*(20-ent/2),leg+1.9,0,ent,1.2,51,wood,null)
+ let base=leg+3
  for(let k=0;k<(q.boxes||boxCount(G.hives[index]));k++){
   const d=k<2?24:17,j=Math.min(2,k)
   block(0,base,0,40,d,51,wall[j],null,side[j]);base+=d
  }
  block(0,base,0,40,2.4,51,wood,null)
  block(0,base+2.4,0,43,5.4,54,rim,metal)
+ if(materials.peak){
+  const e=base+7.6,t=e+materials.peak,roof=materials.roof,end=v>=0?27:-27
+  const high=eyeHeight/(.013*tall),side=u/.013
+  // The two roof planes meet at a ridge. Cull the far slope when viewing
+  // the gable from below so the back roofing cannot show through it.
+  apply(pt(-22,e,end),pt(0,t,end),pt(22,e,end),pt(0,e,end),materials.paint[1])
+  for(const d of [-1,1]){
+   if(high-(t+1)+side*d*(t+1-e)/24>0){
+    const corners=[pt(0,t+1,-29),pt(d*24,e,-29),pt(d*24,e,29),pt(0,t+1,29)]
+    apply(...corners,roof)
+    if(d===1)apply(...corners,'#08090948')
+    for(let j=-26;j<29;j+=7)apply(pt(0,t+1,j),pt(d*24,e,j),pt(d*24,e,j+.5),pt(0,t+1,j+.5),'#f5eece47')
+   }
+   const z=Math.sign(end)*29
+   apply(pt(0,t+1,z),pt(d*24,e,z),pt(d*24,e-2,z),pt(0,t-1,z),roof)
+   apply(pt(0,t-1,z),pt(d*24,e-2,z),pt(d*24,e-2.6,z),pt(0,t-1.6,z),dark)
+  }
+ }
  if(!q.owner&&G.hives[index].shade>=G.day)block(0,base+7.8,0,53,1,62,wood)
 }
 

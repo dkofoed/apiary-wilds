@@ -158,7 +158,7 @@ function scenery(c,w,h,t,wet){
    let a=Math.sin(t*1.6+.33*k+t*.017*k)
    if(a<.15)continue
    light.fillStyle='rgba(255,249,191,'+(.82*a**3)+')'
-   const x=b.x+(k*149.3%60*.01+.21)*b.width,y=b.y+(.501+.085*(.5+.49*Math.sin(k*45)))*b.height
+   const x=b.x+(k*149.3%60*.01+.21)*b.width,y=b.y+(.57+.068*(.5+.49*Math.sin(k*45)))*b.height
    light.fillRect(x+7*Math.sin(.8*t+k),y,2+k%9,1.4)
   }
   light.restore()

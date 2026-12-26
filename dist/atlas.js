@@ -51,7 +51,11 @@ const wilds=(()=>{
   const n=sin(.039*x+phase)+cos(.052*z+phase*3)+.41*cos(.072*x+.033*z)
   return n<-.86?2:n<.18?5:n<1.1?1:3
  }
- function path(x,z){return abs(x-2.32*sin(.089*z)-1.15*sin(.024*z))}
+ function path(x,z){
+  let w=abs(x-2.32*sin(.089*z)-1.15*sin(.024*z)-6.9*max(0,1-((z+23)/18)**2))
+  if(x<1&&x>-40&&z>1&&z<17)w=min(w,abs(z-4.75+.176*x+1.24*sin(x*.28))+.17)
+  return w
+ }
  function idx(x,z){return (floor(x*2)&511)+((floor(z*2)&511)<<9)}
  function ground(x,z){
   const u=x*2,v=z*2,a=floor(u),b=floor(v),f=u-a,g=v-b
@@ -68,8 +72,8 @@ const wilds=(()=>{
   if(d<.21)return pack(180+w*10,165+w*8,113+w*7)
   const pathWidth=path(x,z)
   const dirt=max(0,min(1,(1.19+w*.061-pathWidth)*1.19))*max(0,min(1,(x*x+z*z-1)*.18))
-  const k=region(x,z,d),deeper=.95+.082*w+.078*cos(.22*z)+.075*sin(.45*x+z*.15)
-  const red=k===3?96:k===1?121:k===0?147:k===2?138:156
+  const k=region(x,z,d),deeper=.86+.082*w+.078*cos(.22*z)+.075*sin(.45*x+z*.15)
+  const red=k===3?84:k===1?112:k===0?156:k===2?116:143
   return pack(red*deeper*(1-dirt)+dirt*(192+w*9),148*deeper*(1-dirt)+dirt*(143+w*7),(46*deeper+13*sin(.19*x+z*.145))*(1-dirt)+dirt*(80+w*5))
  }
  function spot(x,z,id,tag,rich){
@@ -80,9 +84,9 @@ const wilds=(()=>{
  function visitor(x,z,animal,id,dir=1){
   return {x,z,pic:animal,kind:'animal',id,name:wildlife[animal],dir,size:({fox:.67,doe:1.39,rabbit:.39,goat:1.17,duck:.48,elk:2.35})[animal]}
  }
- function makeTile(i,j){
+ function makeTile(i,j,onlyProps=false){
   const rand=random(i,j,32),x=i*16,z=j*16,tile={i,j,plants:[],fauna:[],sites:[],beds:[],details:null}
-  for(let v=0;v<32;v++){
+  if(!onlyProps)for(let v=0;v<32;v++){
    let index=idx(x,z+v*.5)
    for(let u=0;u<32;u++){
     const X=x+u*.5,Z=z+v*.5,d=land(X,Z)
@@ -162,7 +166,7 @@ const wilds=(()=>{
    const local=(right,front)=>({x:a.x+right*c+front*s,z:a.z-right*s+front*c})
    const cabin=local(2.17,-4.3)
    if(land(cabin.x,cabin.z)>.04)trees.push({...cabin,pic:'lodge',size:4.8,yard:a})
-   for(let k=0;k<a.count;k++)plots.push({...local((k-(a.count-1)/2)*1.55,.15*cos(k)),a:bearing+.08*sin(k),n:k%3,boxes:2+(k+a.count)%3,owner:a})
+   for(let k=0;k<a.count;k++)plots.push({...local((k-(a.count-1)/2)*1.55,.15*cos(k)),a:bearing+.08*sin(k),station:k,n:k%3,boxes:2+(k+a.count)%3,owner:a})
   }
   for(const p of patches){
    if(hypot(p.x-x,p.z-z)>70)continue
@@ -171,7 +175,7 @@ const wilds=(()=>{
   }
   return true
  }
- return {initialize,streamAround,land,ground,path,idx,region,places,species,wildlife,height,pigment,home,byDistance,detail,
+ return {initialize,streamAround,land,ground,shade,farTile:(i,j)=>makeTile(i,j,true),path,idx,region,places,species,wildlife,height,pigment,home,byDistance,detail,
   get tiles(){return cells.size},get yards(){return yards},get trees(){return trees},get animals(){return critters},
   get patches(){return patches},get plots(){return plots},get near(){return near}}
 })()
