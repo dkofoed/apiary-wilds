@@ -12,9 +12,11 @@ export async function createGrove(container,api){
  const find=id=>container.querySelector('#'+id)
  const pick=find('lakePick'),watchBar=find('lakeWatch'),status=find('lakeTraffic')
  const view=find('lakeView'),back=find('lakeSky'),air=find('lakeAir'),stick=find('lakeStick'),lever=stick.firstChild
- const skyCtx=back.getContext('2d',{willReadFrequently:true}),airCtx=air.getContext('2d',{willReadFrequently:true})
+ const skyCtx=back.getContext('2d'),airCtx=air.getContext('2d')
  let field=find('lakeField'),renderer,world,wood,light=api.light,quality=0,ratio=.93
- let width,height,ready=false,paused=false,disposed=false,elapsed=0,then=0,stamp=0,frames=0,fps=0
+ // A pointermove can arrive between an Auto quality decision and its resize.
+ // Width and height always describe the last usable viewport.
+ let width=1,height=1,resizePending=true,ready=false,paused=false,disposed=false,elapsed=0,then=0,stamp=0,frames=0,fps=0
  const timings=[]
  let p95=0
  let yaw=0,pitch=.21,vx=0,vz=0,step=0,joy=null,look=null,jx=0,jz=0,focused=-1
@@ -47,7 +49,7 @@ export async function createGrove(container,api){
    orbit=orbitGoal=.27;tilt=tiltGoal=.49;watchInfo()
   }
   if(!api.still)view.animate([{opacity:.42},{opacity:1}],{duration:310,easing:'ease-out'})
-  lastRender=0;markerID=skyID='';width=0
+  lastRender=0;markerID=skyID='';resizePending=true
  }
  function closest(){
   if(focused>=0)return focused
@@ -57,9 +59,9 @@ export async function createGrove(container,api){
  function reset(){
   if(watch>=0)observe(-1)
   clear()
-  const aspect=container.clientWidth/container.clientHeight
+  const aspect=Math.max(1,container.clientWidth)/Math.max(1,container.clientHeight)
   const fov=limit(58+(1-aspect)*15,55,68)
-  const margin=Math.min(.15,52/container.clientWidth)
+  const margin=Math.min(.15,52/Math.max(1,container.clientWidth))
   const halfSpan=world.hives.length===1?.44:world.hives.length===2?.87:1.68
   const fit=.22+halfSpan/(aspect*(1-2*margin)*Math.tan(fov*Math.PI/360))
   const distance=world.hives.length===1?2.28:world.hives.length===2?2.93:3.67
@@ -107,14 +109,14 @@ export async function createGrove(container,api){
  }
  function fallback(){
   renderer?.dispose();replaceField()
-  renderer=software(field,world,art,wood);relight();width=0
+  renderer=software(field,world,art,wood);relight();resizePending=true
  }
  let gpu
  async function prepare(){
   refresh()
   let gl
   try{
-   gl=field.getContext('webgl2',{antialias:true,alpha:true,powerPreference:'high-performance'})
+   gl=field.getContext('webgl2',{antialias:devicePixelRatio<=1.5,alpha:true,powerPreference:'high-performance'})
    if(gl){
     gpu=(await import('./grove-gl.mjs')).gpu
     if(disposed)return
@@ -128,9 +130,9 @@ export async function createGrove(container,api){
   keys.clear();look=joy=null;jx=jz=vx=vz=0;lever.style.transform=''
  }
  function resize(){
-  width=container.clientWidth;height=container.clientHeight
+  width=container.clientWidth;height=container.clientHeight;resizePending=false
   const density=Math.min(devicePixelRatio||1,quality===2?1.8:1.4)
-  const cap=quality===2?1920:quality===1?850:gpu?1720:1350
+  const cap=quality===2?1920:quality===1?850:gpu?1520:1120
   const scale=Math.min(density,cap/Math.max(width,height))*(quality?1:watch>=0?Math.max(.88,ratio):ratio)
   const w=cam.w=Math.max(1,Math.round(width*scale)),h=cam.h=Math.max(1,Math.round(height*scale))
   for(const el of (gpu?[air,back]:[air,back,field])){if(el.width!==w)el.width=w;if(el.height!==h)el.height=h}
@@ -140,6 +142,9 @@ export async function createGrove(container,api){
  }
  function physics(dt){
   const dir=(a,b)=>Number(keys.has(a))-Number(keys.has(b))
+  if(![yaw,pitch,cam.yaw,cam.pitch,cam.eye,cam.x,cam.z,vx,vz,orbitGoal,tiltGoal].every(Number.isFinite)){
+   yaw=pitch=0;orbitGoal=.27;tiltGoal=.49;reset()
+  }
   if(watch>=0){
    orbitGoal=limit(orbitGoal+dir('ArrowRight','ArrowLeft')*dt,-.86,.86)
    tiltGoal=limit(tiltGoal+dir('ArrowDown','ArrowUp')*dt,.15,.99)
@@ -181,15 +186,20 @@ export async function createGrove(container,api){
   let closest=Infinity
   for(const h of [...world.hives].sort((a,b)=>hypot(a.x-cam.x,a.z-cam.z)-hypot(b.x-cam.x,b.z-cam.z))){
    const el=labels[h.id],pt=cam.project(h.x,h.height+.08,h.z)
-   el.hidden=true
-   if(!pt)continue
+   if(!pt){if(!el.hidden)el.hidden=true;continue}
    const x=pt[0]*width/cam.w,y=pt[1]*height/cam.h,d=hypot(h.x-cam.x,h.z-cam.z)
    const score=Math.abs(x-width/2)+d*4
    if(x>=0&&x<=width&&score<closest&&y<height){focused=h.id;closest=score}
    const inset=width<=730?41:62
-   if(x<inset||x>width-inset||y<125||y>height-72||d>12||used.some(p=>Math.abs(p.x-x)<(width<=730?83:119)&&Math.abs(p.y-y)<57))continue
-   el.hidden=false;used.push({x,y});el.style.left=x+'px';el.style.top=y+'px'
-   el.lastChild.textContent=d.toFixed(1)+' m'
+   if(x<inset||x>width-inset||y<125||y>height-72||d>12||used.some(p=>Math.abs(p.x-x)<(width<=730?83:119)&&Math.abs(p.y-y)<57)){
+    if(!el.hidden)el.hidden=true
+    continue
+   }
+   if(el.hidden)el.hidden=false
+   used.push({x,y})
+   el.style.transform='translate3d('+Math.round(x)+'px,'+Math.round(y)+'px,0) translate(-50%,-100%)'
+   const distance=d.toFixed(1)+' m'
+   if(el.lastChild.textContent!==distance)el.lastChild.textContent=distance
   }
  }
  function atmosphere(t){
@@ -204,11 +214,13 @@ export async function createGrove(container,api){
   }
  }
  function tick(ms){
-  if(disposed||paused||!ready||!container.clientWidth)return
+  if(disposed||paused||!ready)return
+  const w=container.clientWidth,h=container.clientHeight
+  if(!w||!h){stopInput();return}
   if(then&&ms>then)timings.push(ms-then)
   const dt=then?limit((ms-then)/1000,0,.12):.016
   then=ms;elapsed+=dt
-  if(width!==container.clientWidth||height!==container.clientHeight){
+  if(resizePending||width!==w||height!==h){
    const atStart=cam.x===0&&yaw===0&&Math.abs(pitch-Math.atan(.555/cam.z))<.00001
    resize()
    if(watch<0&&atStart&&!joy&&!look&&!keys.size)reset()
@@ -220,6 +232,7 @@ export async function createGrove(container,api){
   if(changed){sky(skyCtx,art,cam,sun[light]);skyID=sk}
   if(watch<0)water(skyCtx,cam,sun[light],t,changed)
   cam.watch=watch
+  cam.economy=quality===1||(!quality&&ratio<.8)
   markerPositions()
   if(!api.still||markerID!==lastRender){
    airCtx.clearRect(0,0,cam.w,cam.h)
@@ -242,7 +255,7 @@ export async function createGrove(container,api){
    fps=Math.round(frames*1000/(ms-stamp));stamp=ms;frames=0
    if(!quality&&!api.still&&watch<0){
     const target=limit(ratio+(fps<27?-.125:fps>52?.06:0),.58,1)
-    if(Math.abs(target-ratio)>.03){ratio=target;width=0}
+    if(Math.abs(target-ratio)>.03){ratio=target;resizePending=true}
    }
   }
  }
@@ -253,8 +266,10 @@ export async function createGrove(container,api){
   if(id>=0)api.open(id)
  }
  function drag(e){
+  if(!ready||paused||!Number.isFinite(e.clientX)||!Number.isFinite(e.clientY))return
   if(joy===e.pointerId){
    const rect=stick.getBoundingClientRect(),x=e.clientX-rect.left-rect.width*.5,y=e.clientY-rect.top-rect.height*.5
+   if(!rect.width||!rect.height)return
    const d=Math.max(rect.width*.34,hypot(x,y))
    const amount=limit((hypot(x,y)/d-.085)/.915,0,1)
    const gain=(.38+.62*amount)*amount/Math.max(.001,hypot(x,y))
@@ -263,19 +278,26 @@ export async function createGrove(container,api){
   }else if(look?.id===e.pointerId){
    if(!look.moved&&hypot(e.clientX-look.x,e.clientY-look.y)<5)return
    look.moved=true
-   const scale=1.6/Math.min(width,height)
+   const scale=1.6/Math.max(1,Math.min(width,height))
    if(watch>=0){
     orbitGoal=limit(look.orbit-(e.clientX-look.x)*scale,-.86,.86)
     tiltGoal=limit(look.tilt+(e.clientY-look.y)*scale,.15,.99)
     return
    }
-   yaw=look.yaw-(e.clientX-look.x)*scale
-   pitch=limit(look.pitch-(e.clientY-look.y)*scale,-.81,1.3)
+   const nextYaw=look.yaw-(e.clientX-look.x)*scale
+   const nextPitch=look.pitch-(e.clientY-look.y)*scale
+   if(Number.isFinite(nextYaw)&&Number.isFinite(nextPitch)){
+    yaw=nextYaw
+    pitch=limit(nextPitch,-.81,1.3)
+   }
   }
  }
- listen(stick,'pointerdown',e=>{joy=e.pointerId;stick.setPointerCapture(joy);drag(e)})
+ listen(stick,'pointerdown',e=>{
+  if(!ready||paused||joy!==null)return
+  joy=e.pointerId;stick.setPointerCapture(joy);drag(e)
+ })
  listen(view,'pointerdown',e=>{
-  if(!ready||look)return
+  if(!ready||paused||look||!Number.isFinite(e.clientX)||!Number.isFinite(e.clientY))return
   look={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch,orbit,tilt};view.setPointerCapture(e.pointerId)
  })
  listen(container,'pointermove',drag)
@@ -287,7 +309,11 @@ export async function createGrove(container,api){
   }
  }
  for(const event of ['pointerup','pointercancel','lostpointercapture'])listen(container,event,release)
- function stopInput(){clear();then=stamp=0;timings.length=0}
+ function stopInput(){
+  clear();then=stamp=0;timings.length=0
+  if(watch<0){yaw=cam.yaw;pitch=cam.pitch}
+  else{orbitGoal=orbit;tiltGoal=tilt}
+ }
  listen(window,'blur',stopInput);listen(document,'visibilitychange',stopInput)
  listen(window,'keydown',e=>{
   if(!ready||paused||api.busy()||e.metaKey||e.ctrlKey)return
@@ -320,7 +346,7 @@ export async function createGrove(container,api){
    then=stamp=0;paused=false
   },
   profile(){then=stamp=0;timings.length=0;return {name:renderer.name,fps,p95,quality,w:cam.w,h:cam.h}},
-  quality(i){quality=i;width=0;stamp=0},
+  quality(i){quality=i;resizePending=true;stamp=0},
   destroy(){disposed=true;inputs.abort();renderer.dispose()}
  }
 }

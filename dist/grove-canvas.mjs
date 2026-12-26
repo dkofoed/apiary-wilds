@@ -13,6 +13,9 @@ function triangle(c,img,a,b,d,reverse){
 }
 function face(c,img,a,b,d,e,shade){
  if(!a||!b||!d||!e)return
+ // Never clip or texture an entire offscreen box when turning away.
+ if(Math.max(a[0],b[0],d[0],e[0])<0||Math.min(a[0],b[0],d[0],e[0])>c.canvas.width||
+    Math.max(a[1],b[1],d[1],e[1])<0||Math.min(a[1],b[1],d[1],e[1])>c.canvas.height)return
  triangle(c,img,a,b,d,false);triangle(c,img,e,d,b,true)
  c.beginPath();for(const p of [a,b,e,d])c.lineTo(p[0],p[1])
  c.closePath();c.fillStyle='rgba(17,12,8,'+shade+')';c.fill()
@@ -36,8 +39,12 @@ function hive(c,h,cam,wood,light){
  }
 }
 export function software(canvas,world,art,wood){
- const c=canvas.getContext('2d',{willReadFrequently:true}),floor=sheet(1,1),fg=floor.getContext('2d')
+ const c=canvas.getContext('2d'),floor=sheet(1,1),fg=floor.getContext('2d')
  let source,map,N,key,light
+ // The bank is static. Sample heights every 6 mm rather than evaluating
+ // trigonometric terrain functions for each ground pixel while moving.
+ const shore=Float32Array.from({length:8192},(_,i)=>bank((i+.5)*extent/4096-extent))
+ const plants=world.plants.filter(p=>p.type!=='tuft'||p.k<3.4)
  const grain=sheet(512,512),gc=grain.getContext('2d')
  gc.drawImage(art.grass,0,0)
  const noise=gc.getImageData(0,0,512,512).data
@@ -49,7 +56,8 @@ export function software(canvas,world,art,wood){
  }
  function ground(cam){
   const {x,z,eye,sp,cp,sy,cy,F,w,h}=cam
-  const W=Math.ceil(w*.64),H=Math.ceil(h*.64)
+  const density=Math.min(.64,Math.sqrt((cam.economy?125000:290000)/(w*h)))
+  const W=Math.ceil(w*density),H=Math.ceil(h*density)
   if(floor.width!==W||floor.height!==H){floor.width=W;floor.height=H;map=fg.createImageData(W,H)}
   const pixels=new Uint32Array(map.data.buffer);pixels.fill(0)
   const width=2*extent
@@ -59,7 +67,7 @@ export function software(canvas,world,art,wood){
    const dist=eye/down,forward=dist*(cp-ny*sp),step=dist*w/(W*F)
    let wx=x+forward*sy-step*W/2*cy,wz=z-forward*cy-step*W/2*sy
    for(let i=0;i<W;i++,wx+=step*cy,wz+=step*sy){
-    if(Math.abs(wx)>=extent||wz>=extent||wz< -14||wz< -4&&wz<bank(wx))continue
+    if(Math.abs(wx)>=extent||wz>=extent||wz< -14||wz< -4&&wz<shore[((wx+extent)*(4096/extent))|0])continue
     const color=source[Math.floor((.5+wz/width)*N)*N+Math.floor((.5+wx/width)*N)]
     const noise=texture[((wz*165&511)<<9)+(wx*165&511)]
     pixels[j*W+i]=color+Math.max(-Math.min(255&color,255&(color>>8),255&(color>>16)),Math.min(noise,255-Math.max(255&color,255&(color>>8),255&(color>>16))))*65793
@@ -76,16 +84,21 @@ export function software(canvas,world,art,wood){
    const g=c
    g.clearRect(0,0,w,h);g.drawImage(floor,0,0,w,h)
    const list=[]
-   for(const p of world.plants){
+   for(const p of cam.economy?plants:world.plants){
     const dx=p.x-cam.x,dz=p.z-cam.z,d=dx*sy-dz*cy
     if(d<.03||d>7&&p.type==='tuft'||Math.abs(dx*cy+dz*sy)>d*w/cam.F*.7+p.w)continue
     const q=cam.project(p.x,0,p.z),a=cam.project(p.x,p.h,p.z)
-    if(!q||q[1]<0||a&&a[1]>h)continue
+    if(!q||q[1]<0||a&&a[1]>h||Math.abs(q[0]-w/2)>w/2+p.w*q[2]*.6)continue
     if(!a&&p.type==='fir'){list.push({p,q,a:[q[0],q[1]-p.h*q[2]],d});continue}
     if(!a)continue
     list.push({p,q,a,d})
    }
-   for(const hive of world.hives)list.push({hive,d:(hive.x-cam.x)*sy-(hive.z-cam.z)*cy})
+   for(const hive of world.hives){
+    const dx=hive.x-cam.x,dz=hive.z-cam.z,d=dx*sy-dz*cy
+    if(d<-.65&&cam.pitch<.2)continue
+    if(Math.abs(dx*cy+dz*sy)>.65+(Math.max(d,0)+hive.height+1)*w/(cam.F*2))continue
+    list.push({hive,d})
+   }
    for(const item of list.sort((a,b)=>b.d-a.d)){
     if(item.hive){hive(g,item.hive,cam,wood,light);continue}
     const {p,q,a,d}=item,bw=p.w*q[2],bh=q[1]-a[1]

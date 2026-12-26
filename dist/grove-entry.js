@@ -12,7 +12,7 @@ const grove=(()=>{
  }
  function exit(){
   session++;running=false;scene?.destroy();scene=null
-  root().hidden=true;root().replaceChildren();$('yard').inert=false;yard()
+  root().hidden=true;root().classList.remove('watching');root().replaceChildren();$('yard').inert=false;yard()
  }
  async function enter(){
   if(running)return

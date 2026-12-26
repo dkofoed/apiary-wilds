@@ -19,7 +19,7 @@ class RenderProbe{
    assert.ok([o.material].flat().every(m=>m?.isMaterial))
    if(o.isInstancedMesh){
     assert.ok(o.instanceMatrix.array.every(Number.isFinite))
-    if(o.count>20000)blades++
+    if(o.instanceMatrix.count>20000){blades++;assert.equal(o.count>20000,draws!==1)}
    }
    o.geometry.computeBoundingSphere()
    assert.ok(Number.isFinite(o.geometry.boundingSphere.radius))
@@ -64,7 +64,7 @@ for(let n=1;n<=6;n++){
   const wood=Object.fromEntries(hives.flatMap(h=>h.parts.flatMap(p=>[[p.material,{}],[p.face,{}]])))
   const g=gpu({width:390,height:844},{},world,{},wood,RenderProbe)
   g.setLight({},{dx:.7,dz:.3,cast:'#ffeece'})
-  for(const [w,h] of [[390,844],[390,844],[1400,900]])g.render({x:0,eye:1.46,z:4,pitch:.2,yaw:0,fov:55,w,h},1)
+  for(const [w,h] of [[390,844],[390,844],[1400,900]])g.render({x:0,eye:1.46,z:4,pitch:.2,yaw:0,fov:55,w,h,economy:draws===1,watch:-1},1)
   assert.deepEqual(sizes,[[390,844],[1400,900]])
   assert.equal(draws,3)
   g.dispose();assert.ok(cleaned)

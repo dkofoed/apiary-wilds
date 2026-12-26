@@ -3,9 +3,9 @@ import {bees} from './grove-world.mjs'
 
 // Merge ellipsoids into one coloured mesh per moving part. Coordinates below
 // are millimetres. The worker's head points along positive local Z.
-function parts(items){
+function parts(items,coarse){
  const positions=[],colors=[],indices=[]
- const seed=new T.SphereGeometry(1,8,5),color=new T.Color()
+ const seed=new T.SphereGeometry(1,coarse?5:8,coarse?3:5),color=new T.Color()
  for(const [tint,x,y,z,w,h,d,roll=0] of items){
   const base=positions.length/3
   color.set(tint)
@@ -38,33 +38,44 @@ export function workers(scene,world,keep){
   pollen.push([0xffc223,s*3.67,-1.65,-3.3,1.72,1.43,2.04])
   wings.push([0xfff2d1,s*4.12,2.44,-1.81,2.45,.34,5.8,-s*.67])
  }
- function layer(items,alpha=1){
+ function layer(items,alpha=1,coarse=false){
   const mat=keep(new T.MeshLambertMaterial({vertexColors:true,transparent:alpha<1,opacity:alpha,depthWrite:alpha===1}))
-  const mesh=keep(new T.InstancedMesh(keep(parts(items)),mat,count))
+  const mesh=keep(new T.InstancedMesh(keep(parts(items,coarse)),mat,count))
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   mesh.frustumCulled=false;scene.add(mesh)
   return mesh
  }
  const detail=layer(body),baskets=layer(pollen),wing=layer(wings,.61)
- const distant=layer([[dark,0,0,0,5,4,10],[gold,0,0,-2,5.3,4.5,3],[0xffeecc,0,3,0,11,1,4]])
+ const distant=layer([[dark,0,0,0,5,4,10],[gold,0,0,-2,5.3,4.5,3],[0xffeecc,0,3,0,11,1,4]],1,true)
  const meshes=[detail,baskets,wing,distant],q=new T.Object3D()
  function add(mesh){
   q.updateMatrix();mesh.setMatrixAt(mesh.count++,q.matrix)
  }
  return function update(cam,t){
   for(const mesh of meshes)mesh.count=0
+  const sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw),sp=Math.sin(cam.pitch),cp=Math.cos(cam.pitch)
+  const vertical=Math.tan(cam.fov*Math.PI/360),horizontal=vertical*cam.w/cam.h
+  const detailRange=cam.economy&&cam.watch<0?1.25:3.3
   for(const h of world.hives)bees(h,t,(x,y,z,j,angle,flying,loaded)=>{
+   const dx=x-cam.x,dz=z-cam.z,dy=cam.eye-y
+   const f=dx*sy-dz*cy,depth=f*cp+dy*sp
+   if(depth<.025||Math.abs(dx*cy+dz*sy)>depth*horizontal+.025||Math.abs(dy*cp-f*sp)>depth*vertical+.025)return
    const d=(x-cam.x)**2+(z-cam.z)**2+(y-cam.eye)**2
    if(d<.0144)return
    q.position.set(x,y,z);q.rotation.set(0,angle,0,'YXZ')
    q.scale.setScalar(1)
-   if(d>3.3){add(distant);return}
+   if(d>detailRange){add(distant);return}
    add(detail)
    if(loaded)add(baskets)
    q.scale.x=flying?1.42+.22*Math.sin(t*98+j):.59
    q.rotation.x=flying?.21*Math.sin(t*80+j):0
    add(wing)
   })
-  for(const mesh of meshes)mesh.instanceMatrix.needsUpdate=true
+  for(const mesh of meshes){
+   if(!mesh.count)continue
+   mesh.instanceMatrix.clearUpdateRanges()
+   mesh.instanceMatrix.addUpdateRange(0,mesh.count*16)
+   mesh.instanceMatrix.needsUpdate=true
+  }
  }
 }

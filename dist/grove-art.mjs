@@ -198,9 +198,13 @@ export function sky(c,art,cam,light){
  c.fillStyle=light.sky;c.fillRect(0,0,w,h)
  c.fillStyle='#186466';c.fillRect(0,horizon,w,h+Math.abs(horizon))
  const img=art.horizon,span=scale*2.24,high=scale*.685
- const center=w/2-yaw*span/Math.PI
- const k=Math.floor(-center/span+.5)
- for(let i=k;i<=k+Math.ceil(w/span);i++){
+ // Never increment a camera-derived index. At infinite or very large yaw
+ // i++ can leave the counter unchanged and lock up the main thread.
+ if(!Number.isFinite(yaw)||!Number.isFinite(span)||span<=0)return
+ const center=w/2-(yaw%(Math.PI*2))*span/Math.PI
+ const k=Math.floor(-center/span+.5),copies=Math.min(12,1+Math.ceil(w/span))
+ for(let n=0;n<copies;n++){
+  const i=k+n
   const x=center+(i-.5)*span
   c.save()
   if(i%2){c.translate(x+span,0);c.scale(-1,1)}else c.translate(x,0)
@@ -246,23 +250,25 @@ function orb(cam,light){
 export function lakeSurface(art){
  const base=art.horizon,w=base.width
  const reflection=base.getContext('2d').getImageData(0,525,w,520).data
- const ripples=sheet(1,1),c=ripples.getContext('2d')
+ // Panning changes the water band on almost every frame. Allocate once,
+ // then draw only the active rectangle without reallocating the canvas.
+ const pitchPixels=672,maxRows=270
+ const ripples=sheet(pitchPixels,maxRows),c=ripples.getContext('2d')
+ const pixels=c.createImageData(pitchPixels,maxRows)
  const field=new Float32Array(512*128),r=random(774)
  for(let y=0;y<128;y++){
   const drift=r()*6.28,off=r()*6.28
   for(let x=0;x<512;x++)field[y*512+x]=.58*Math.sin(x*.049087+drift)+.24*Math.cos(x*.13499+off)+.15*Math.cos(x*.34361+drift)+r()*.16
  }
- let pixels,last=-1
+ let last=-1
  return function update(g,cam,light,t,changed){
   const {x,horizon,scale}=orb(cam,light),{w:W,h:H,yaw}=cam
   if(horizon>=H||Math.cos(yaw)<-.84||!changed&&t-last<.055)return
   last=t
   const top=Math.max(0,Math.floor(horizon)),height=Math.min(H-top,Math.ceil(scale*1.9/Math.max(1.2,cam.z+5)+horizon-top))
   if(height<=0)return
-  const width=Math.min(672,Math.ceil(W*.68)),rows=Math.max(1,Math.min(270,Math.ceil(height*.8)))
-  if(ripples.width!==width||ripples.height!==rows){
-   ripples.width=width;ripples.height=rows;pixels=c.createImageData(width,rows)
-  }
+  const width=Math.max(1,Math.min(changed?352:pitchPixels,Math.ceil(W*.68)))
+  const rows=Math.max(1,Math.min(changed?108:maxRows,Math.ceil(height*.8)))
   const data=pixels.data,span=scale*2.24
   const origin=w*(.5+yaw/Math.PI-W*.5/span),stride=W*w/(width*span)
   const evening=light.name==='Sunset',night=light.name==='Dusk'
@@ -284,7 +290,7 @@ export function lakeSurface(art){
     sx=((sx%(w*2))+w*2)%(w*2)
     if(sx>=w)sx=2*w-sx-1
     const row=Math.min(519,Math.max(0,(v+wave*gain*6)|0))
-    const k=4*(row*w+sx),out=4*(j*width+i)
+    const k=4*(row*w+sx),out=4*(j*pitchPixels+i)
     const delta=(i-shineX)/spread
     const glitter=gain*(Math.max(0,wave-.87)*590+15)/(1+delta*delta)
     const flash=glitter*(night?.56:evening?1.31:1),lit=gain*wave*11
@@ -294,7 +300,7 @@ export function lakeSurface(art){
     data[out+3]=255
    }
   }
-  c.putImageData(pixels,0,0)
-  g.drawImage(ripples,0,top,W,height)
+  c.putImageData(pixels,0,0,0,0,width,rows)
+  g.drawImage(ripples,0,0,width,rows,0,top,W,height)
  }
 }

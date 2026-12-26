@@ -5,7 +5,7 @@ import {bank,extent,random} from './grove-world.mjs'
 // Each material is drawn as a batch. Transform and flight data are refreshed
 // independently so a moving worker never forces a rebuild of the scenery.
 export function gpu(canvas,context,world,art,wood,Renderer=T.WebGLRenderer){
- const renderer=new Renderer({canvas,context,alpha:true,antialias:true})
+ const renderer=new Renderer({canvas,context,alpha:true})
  renderer.debug.onShaderError=()=>{throw new Error('WebGL shader compilation failed')}
  renderer.shadowMap.enabled=true
  renderer.shadowMap.type=T.PCFSoftShadowMap
@@ -70,7 +70,7 @@ export function gpu(canvas,context,world,art,wood,Renderer=T.WebGLRenderer){
   renderer.shadowMap.needsUpdate=true
  }
  const plane=keep(new T.PlaneGeometry().translate(0,.5,0))
- const groups=new Map(),stones=[],trunks=[]
+ const groups=new Map(),stones=[],trunks=[],foliage=[]
  const stone=keep(new T.IcosahedronGeometry(.55,1))
  const pos=stone.attributes.position
  for(let i=0;i<pos.count;i++){
@@ -118,6 +118,7 @@ export function gpu(canvas,context,world,art,wood,Renderer=T.WebGLRenderer){
     transformed.y*=1.0-smoothstep(${isBlade?'5.5,8.7':type==='tuft'?'8.5,11.5':'40.0,49.0'},dist);`)
   }
   const mesh=batch(isBlade?blade:plane,mat,instances)
+  if(isBlade||type==='tuft')foliage.push({mesh,total:instances.length,isBlade})
   if(isBlade)instances.forEach((p,i)=>mesh.setColorAt(i,new T.Color().setHSL(.18+r()*.072,.58,.12+r()*.21)))
  }
  const updateWorkers=workers(scene,world,keep)
@@ -127,6 +128,11 @@ export function gpu(canvas,context,world,art,wood,Renderer=T.WebGLRenderer){
   camera.aspect=cam.w/cam.h;camera.fov=cam.fov;camera.updateProjectionMatrix()
   camera.position.set(cam.x,cam.eye,cam.z);camera.rotation.set(-cam.pitch,-cam.yaw,0,'YXZ')
   time.value=t
+  // These batches are scattered over the yard. Keep plant pairs intact
+  // and cap vertex work on slower devices without rebuilding buffers.
+  for(const {mesh,total,isBlade} of foliage){
+   mesh.count=cam.economy?2*Math.floor(total*(isBlade?.14:.31)):total
+  }
   updateWorkers(cam,t)
   renderer.render(scene,camera)
  }
