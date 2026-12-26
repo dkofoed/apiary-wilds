@@ -32,9 +32,10 @@ function fly(t){
 }
 function animate(time){
  requestAnimationFrame(animate)
- if(time-last<(active<0&&!walkMode.on&&G.still?120:14)||document.hidden||$('pop').open)return
+ if(time-last<(active<0&&!walkMode.on&&!grove.on&&G.still?120:14)||document.hidden||$('pop').open)return
  last=time
  const t=G.still?0:time*.001
+ if(active<0&&grove.on){grove.tick(time);return}
  if(active<0&&walkMode.on){walkMode.tick(time,t);return}
  beeAudio.update(null)
  if(active<0){fly(t)}else{work.tick(time,t)}

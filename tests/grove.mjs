@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict'
+import {layout,hiveParts,garden,move,bees,bank} from '../dist/grove-world.mjs'
+import {gpu} from '../dist/grove-gl.mjs'
+
+// Exercise the actual Three.js scene graph, including instanced meshes and
+// camera resize. A renderer double leaves GPU shader tests for real devices.
+let sizes=[],draws=0,cleaned=false
+class RenderProbe{
+ debug={}
+ shadowMap={}
+ capabilities={getMaxAnisotropy:()=>4}
+ setSize(w,h){sizes.push([w,h])}
+ render(scene,camera){
+  scene.updateMatrixWorld()
+  assert.ok(camera.projectionMatrix.elements.every(Number.isFinite))
+  let blades=0
+  scene.traverse(o=>{
+   if(!o.isMesh)return
+   assert.ok([o.material].flat().every(m=>m?.isMaterial))
+   if(o.isInstancedMesh){
+    assert.ok(o.instanceMatrix.array.every(Number.isFinite))
+    if(o.count>20000)blades++
+   }
+   o.geometry.computeBoundingSphere()
+   assert.ok(Number.isFinite(o.geometry.boundingSphere.radius))
+  })
+  assert.equal(blades,1)
+  draws++
+ }
+ dispose(){cleaned=true}
+}
+for(let n=1;n<=6;n++){
+ const hives=layout(n).map((p,id)=>({...p,id,boxes:1+(id+n)%4,shade:id%2,screen:n%2,flights:id*20}))
+ for(const h of hives){
+  Object.assign(h,hiveParts(h))
+  const feet=h.parts.filter(p=>p.material==='post')
+  assert.equal(feet.length,4)
+  assert.ok(feet.every(p=>Math.abs(p.y-p.d/2)<1e-7))
+  assert.equal(h.parts.filter(p=>p.material.startsWith('side')).length,h.boxes)
+  assert.ok(Math.abs(Math.max(...h.parts.map(p=>p.y+p.d/2))-h.height)<1e-6)
+  assert.ok(h.parts.some(p=>p.material==='pine'&&p.z+p.b/2>.45&&p.y<.34))
+  for(const other of hives)if(other!==h)assert.ok(Math.hypot(h.x-other.x,h.z-other.z)>1.3)
+  for(const t of [0,4.5,200]){
+   let count=0
+   bees(h,t,(x,y,z)=>{count++;assert.ok([x,y,z].every(Number.isFinite)&&y>0)})
+   assert.equal(count,h.flights)
+  }
+ }
+ const world={hives,...garden(hives)}
+ const p={x:hives[0].x,z:3}
+ move(p,0,-6,world.obstacles)
+ assert.ok(p.z>=hives[0].z+.629)
+ for(const o of world.obstacles){
+  const q={x:o.x,z:o.z+o.r+.1}
+  move(q,0,-4,[o])
+  assert.ok(Math.hypot(q.x-o.x,q.z-o.z)>=o.r-1e-6)
+ }
+ for(let x=-11;x<=11;x++){
+  const q={x,z:4}
+  move(q,0,-40,[])
+  assert.ok(q.z>=bank(x)+.519)
+ }
+ if(n===6||n===1){
+  const wood=Object.fromEntries(hives.flatMap(h=>h.parts.flatMap(p=>[[p.material,{}],[p.face,{}]])))
+  const g=gpu({width:390,height:844},{},world,{},wood,RenderProbe)
+  g.setLight({},{dx:.7,dz:.3,cast:'#ffeece'})
+  for(const [w,h] of [[390,844],[390,844],[1400,900]])g.render({x:0,eye:1.46,z:4,pitch:.2,yaw:0,fov:55,w,h},1)
+  assert.deepEqual(sizes,[[390,844],[1400,900]])
+  assert.equal(draws,3)
+  g.dispose();assert.ok(cleaned)
+  sizes=[];draws=0;cleaned=false
+ }
+}
+console.log('Cedar Lake passed • six layouts, hive stacks, flight paths, collisions and Three.js scene structure')

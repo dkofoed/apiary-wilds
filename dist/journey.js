@@ -151,6 +151,7 @@ function splitPanel(h){
 function finishInstall(h){
  if(!h)return
  installer=null;$('news').replaceChildren();toolHive=h.id;yardPage=Math.floor(h.id/3);save()
+ if(grove.on)grove.exit()
  if(walkMode.on)walkMode.exit()
  goHome();flash()
  panel(h.name+' is settled',timeline()+'<div class="row"><b>'+originNames[h.origin]+'</b><b>'+fmt(h.bees)+' workers</b></div><p>'+
