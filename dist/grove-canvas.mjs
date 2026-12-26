@@ -112,6 +112,7 @@ export function software(canvas,world,art,wood){
     if(y-bh>h||bh<1.4)continue
     item.x=w*.5+lateral*scale;item.y=y;item.bh=bh;item.bw=p.w*scale;item.d=d
     item.alpha=limit(1.4-d*.021,.66,1)*Math.min(1,(range-d)*1.5)
+    if(p.type==='fir')item.alpha*=limit((Math.hypot(dx,dz)-.55)/Math.min(2.6,p.h*.26),0,1)
     list.push(item)
    }
    for(const item of hiveItems){

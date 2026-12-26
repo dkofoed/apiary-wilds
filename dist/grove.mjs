@@ -1,5 +1,5 @@
 import {lap,adapt,summarize} from './grove-perf.mjs'
-import {layout,hiveParts,garden,move,limit,random,entranceCamera,pickHive} from './grove-world.mjs'
+import {layout,hiveParts,garden,limit,random,entranceCamera,pickHive} from './grove-world.mjs'
 import {assets,bakeGround,finishes,sun,floorMap,sky,lakeSurface} from './grove-art.mjs'
 import {software,hive} from './grove-canvas.mjs'
 
@@ -17,9 +17,9 @@ export async function createGrove(container,api){
  let watch=-1,baseFov,saved,tilt=.49,orbit=.27,orbitGoal=orbit,tiltGoal=tilt
  const inputs=new AbortController(),listen=(el,type,fn)=>el.addEventListener(type,fn,{signal:inputs.signal})
  const find=id=>container.querySelector('#'+id)
- const trail=find('lakeTrail'),launch=find('lakeFly')
+ const launch=find('lakeFly')
  const pick=find('lakePick'),watchBar=find('lakeWatch'),status=find('lakeTraffic')
- const view=find('lakeView'),back=find('lakeSky'),air=find('lakeAir'),stick=find('lakeStick'),lever=stick.firstChild
+ const view=find('lakeView'),back=find('lakeSky'),air=find('lakeAir')
  const skyCtx=back.getContext('2d'),airCtx=air.getContext('2d')
  let field=find('lakeField'),renderer,world,wood,light=api.light,quality=0,ratio=.93
  // A pointermove can arrive between an Auto quality decision and its resize.
@@ -27,11 +27,11 @@ export async function createGrove(container,api){
  let width=1,height=1,resizePending=true,ready=false,paused=false,disposed=false,elapsed=0,then=0,stamp=0,frames=0,fps=0
  const timings=[]
  let p95=0,healthy=0,test=null,report=null
- let yaw=0,pitch=.21,vx=0,vz=0,step=0,joy=null,look=null,jx=0,jz=0,focused=-1
+ let look=null
  let skyID='',markerID='',trafficKey='',lastRender=0
- const keys=new Set(),labels=[],rand=random(234)
+ const keys=new Set(),rand=random(234)
  const drops=Array.from({length:api.rain?195:65},()=>[rand(),rand(),rand()])
- const cam={ink:airCtx,x:0,z:3.4,eye:1.48,yaw,pitch,project(x,y,z){
+ const cam={ink:airCtx,x:0,z:3.4,eye:1.46,yaw:0,pitch:.15,project(x,y,z){
   const dx=x-this.x,dz=z-this.z,fwd=dx*this.sy-dz*this.cy,dy=this.eye-y,d=fwd*this.cp+dy*this.sp
   if(d<.035)return null
   const k=this.F/d
@@ -52,31 +52,14 @@ export async function createGrove(container,api){
   watch=i;watchBar.hidden=i<0;container.classList.toggle('watching',i>=0)
   find('lakeTip').hidden=true
   if(i<0){
-   Object.assign(cam,saved);yaw=cam.yaw;pitch=cam.pitch
-   cam.fov=baseFov;cam.F=cam.h*.5/Math.tan(cam.fov*Math.PI/360)
+   Object.assign(cam,saved)
+   cam.fov=baseFov||58;cam.F=cam.h*.5/Math.tan(cam.fov*Math.PI/360)
   }else{
    orbit=orbitGoal=.27;tilt=tiltGoal=.49;watchInfo()
   }
+  if(i<0&&api.returnToWorld){api.returnToWorld();return}
   if(!api.still)view.animate([{opacity:.42},{opacity:1}],{duration:310,easing:'ease-out'})
   lastRender=0;markerID=skyID='';resizePending=true
- }
- function closest(){
-  if(focused>=0)return focused
-  const d=h=>hypot(h.x-cam.x,h.z-cam.z)
-  return world.hives.reduce((a,b)=>d(a)<d(b)?a:b).id
- }
- function reset(){
-  if(watch>=0)observe(-1)
-  clear()
-  const aspect=Math.max(1,container.clientWidth)/Math.max(1,container.clientHeight)
-  const fov=cedarLayout.fov(aspect)
-  const margin=Math.min(.15,52/Math.max(1,container.clientWidth))
-  const halfSpan=world.hives.length===1?.44:world.hives.length===2?.87:1.68
-  const fit=.22+halfSpan/(aspect*(1-2*margin)*Math.tan(fov*Math.PI/360))
-  const distance=world.hives.length===1?2.28:world.hives.length===2?2.93:3.67
-  cam.x=0;cam.z=Math.max(distance,Math.min(11,fit))
-  cam.pitch=pitch= Math.atan((1.46-.905)/cam.z)
-  cam.yaw=yaw=0;cam.eye=1.46
  }
  function refresh(){
   const hives=api.read()
@@ -86,20 +69,16 @@ export async function createGrove(container,api){
   const stands=layout(hives.length)
   for(const h of hives)Object.assign(h,stands[h.id],hiveParts(h))
   world={...garden(hives),hives}
+  // Reuse the same flowers and selected grass clumps beyond the clearing.
+  world.verge=world.plants.filter(p=>p.type.startsWith('wild')||p.type==='rush'||p.type==='tuft'&&p.k<.86)
+    .map(p=>({x:p.x,z:p.z,size:p.h,width:p.w,pic:p.type,texture:art[p.type]}))
   if(!art.wood||art.woodCount<hives.length){
    art.wood=finishes(hives);art.woodCount=hives.length
   }
   wood=art.wood
   markerID=''
-  for(const l of labels)l.remove()
-  labels.length=0;pick.replaceChildren();pick.hidden=hives.length===1
+  pick.replaceChildren();pick.hidden=hives.length===1
   for(const h of hives){
-   const b=document.createElement('button')
-   b.className='lakeTag';b.setAttribute('aria-label','Inspect '+h.name+' in 3D yard')
-   b.innerHTML='<i class="'+(h.alert?'amber':'')+'"></i><b></b><small></small>'
-   b.querySelector('b').textContent=h.name
-   b.onclick=()=>api.open(h.id)
-   container.append(b);labels.push(b)
    const chip=document.createElement('button')
    chip.textContent=h.name;chip.dataset.id=h.id
    chip.setAttribute('aria-label','Watch '+h.name)
@@ -110,7 +89,7 @@ export async function createGrove(container,api){
  }
  function relight(){
   const l=sun[light]
-  find('lakeLight').querySelector('span').textContent=l.name
+
   view.style.filter=l.filter+(api.rain?' brightness(.82) saturate(.74)':'')
   container.dataset.time=light
   renderer.setLight(floorMap(world,art,l),l)
@@ -140,7 +119,7 @@ export async function createGrove(container,api){
   }catch(error){console.warn('Using canvas for Cedar Lake',error);gpu=null;fallback()}
  }
  function clear(){
-  keys.clear();look=joy=null;jx=jz=vx=vz=0;lever.style.transform=''
+  keys.clear();look=null
  }
  function resize(){
   width=container.clientWidth;height=container.clientHeight;resizePending=false
@@ -153,11 +132,8 @@ export async function createGrove(container,api){
   cam.F=h*.5/Math.tan(cam.fov*Math.PI/360)
   skyID=markerID='';lastRender=0
  }
- function physics(dt){
+ function orbitCamera(dt){
   const dir=(a,b)=>Number(keys.has(a))-Number(keys.has(b))
-  if(![yaw,pitch,cam.yaw,cam.pitch,cam.eye,cam.x,cam.z,vx,vz,orbitGoal,tiltGoal].every(Number.isFinite)){
-   yaw=pitch=0;orbitGoal=.27;tiltGoal=.49;reset()
-  }
   if(watch>=0){
    orbitGoal=limit(orbitGoal+dir('ArrowRight','ArrowLeft')*dt,-.86,.86)
    tiltGoal=limit(tiltGoal+dir('ArrowDown','ArrowUp')*dt,.15,.99)
@@ -170,50 +146,7 @@ export async function createGrove(container,api){
    cam.sy=sin(cam.yaw);cam.cy=cos(cam.yaw);cam.sp=sin(cam.pitch);cam.cp=cos(cam.pitch)
    return
   }
-  yaw+=dir('ArrowRight','ArrowLeft')*dt*1.65
-  pitch=limit(pitch+dir('ArrowDown','ArrowUp')*dt*1.18,-.81,1.3)
-  const blend=1-Math.exp(-dt*15)
-  cam.yaw+=(yaw-cam.yaw)*blend;cam.pitch+=(pitch-cam.pitch)*blend
-  if(Math.abs(yaw-cam.yaw)<.00015)cam.yaw=yaw
-  if(Math.abs(pitch-cam.pitch)<.00015)cam.pitch=pitch
   cam.sy=sin(cam.yaw);cam.cy=cos(cam.yaw);cam.sp=sin(cam.pitch);cam.cp=cos(cam.pitch)
-  const right=dir('KeyD','KeyA')+jx,forward=dir('KeyW','KeyS')-jz
-  const speed=(keys.has('ShiftLeft')||keys.has('ShiftRight')?3.9:2.18)/Math.max(1,hypot(right,forward))
-  vx+=((right*cam.cy+forward*cam.sy)*speed-vx)*blend
-  vz+=((right*cam.sy-forward*cam.cy)*speed-vz)*blend
-  const x=cam.x,z=cam.z
-  if(hypot(vx,vz)>.006)move(cam,dt*vx,dt*vz,world.obstacles)
-  const metres=hypot(cam.x-x,cam.z-z),stride=step
-  step+=metres
-  if(Math.floor(stride/.73)!==Math.floor(step/.73))api.step(hypot(vx,vz))
-  const bob=metres&&!api.still?.016*sin(step*8.6)*Math.min(1,hypot(vx,vz)*.56):0
-  cam.eye+=(1.46+bob-cam.eye)*blend
-  if(!bob&&Math.abs(cam.eye-1.46)<.0002)cam.eye=1.46
- }
- function markerPositions(){
-  const id=[cam.x,cam.z,cam.yaw,cam.pitch,cam.eye].join()
-  if(id===markerID)return
-  markerID=id;focused=-1
-  if(watch>=0){focused=watch;return}
-  const used=[]
-  let closest=Infinity
-  for(const h of [...world.hives].sort((a,b)=>hypot(a.x-cam.x,a.z-cam.z)-hypot(b.x-cam.x,b.z-cam.z))){
-   const el=labels[h.id],pt=cam.project(h.x,h.height+.08,h.z)
-   if(!pt){if(!el.hidden)el.hidden=true;continue}
-   const x=pt[0]*width/cam.w,y=pt[1]*height/cam.h,d=hypot(h.x-cam.x,h.z-cam.z)
-   const score=Math.abs(x-width/2)+d*4
-   if(x>=0&&x<=width&&score<closest&&y<height){focused=h.id;closest=score}
-   const inset=width<=730?41:62
-   if(x<inset||x>width-inset||y<125||y>height-72||d>12||used.some(p=>Math.abs(p.x-x)<(width<=730?83:119)&&Math.abs(p.y-y)<57)){
-    if(!el.hidden)el.hidden=true
-    continue
-   }
-   if(el.hidden)el.hidden=false
-   used.push({x,y})
-   el.style.transform='translate3d('+Math.round(x)+'px,'+Math.round(y)+'px,0) translate(-50%,-100%)'
-   const distance=d.toFixed(1)+' m'
-   if(el.lastChild.textContent!==distance)el.lastChild.textContent=distance
-  }
  }
  function atmosphere(t){
   const {w,h}=cam
@@ -225,25 +158,6 @@ export async function createGrove(container,api){
    const v=((y+t*(api.rain?1.14:-.012))%1+1)%1*h
    airCtx.beginPath();airCtx.ellipse(u,v,.55+k,api.rain?10:1+k,.12,0,7);airCtx.fill()
   }
- }
- function trailPose(){
-  return {x:cam.x,z:cam.z,yaw:cam.yaw,pitch:cam.pitch,vx,vz,step,eye:cam.eye,look:look&&{...look},keys:[...keys],joy:joy===null?null:{id:joy,x:jx,z:jz}}
- }
- function arrive(p){
-  if(p.home){if(watch<0)reset();return}
-  if(watch>=0)observe(-1)
-  cam.x=p.x;cam.z=p.z;cam.eye=1.46;cam.yaw=yaw=p.yaw;cam.pitch=pitch=p.pitch
-  vx=p.vx||0;vz=p.vz||0;step=p.step??step;cam.eye=p.eye||1.46
-  if(p.look){
-   try{view.setPointerCapture(p.look.id);look={...p.look,yaw,pitch,orbit,tilt,moved:true}}
-   catch{look=null}
-  }
-  for(const key of p.keys)keys.add(key)
-  if(p.joy){
-   try{stick.setPointerCapture(p.joy.id);joy=p.joy.id;jx=p.joy.x;jz=p.joy.z}
-   catch{joy=null;jx=jz=0}
-  }
-  markerID=skyID='';lastRender=0
  }
  function startTest(seconds){
   if(report||test||watch>=0||paused||disposed||!ready)return
@@ -280,6 +194,15 @@ export async function createGrove(container,api){
  const visitor={ink:airCtx,watch:-1,project:cam.project}
  function drawNear(g,p,w,h,weight,dt){
   if(disposed||!paused||!weight)return
+  // Match the live viewport even when the observation canvas is off screen.
+  const cap=quality===2?1920:quality===1?gpu?850:640:gpu?1520:1120
+  const scale=Math.min(1,cap/Math.max(w,h))*(quality?1:ratio)
+  const nw=Math.max(1,Math.round(w*scale)),nh=Math.max(1,Math.round(h*scale))
+  if(nw!==cam.w||nh!==cam.h){
+   cam.w=nw;cam.h=nh
+   for(const el of (gpu?[air,back]:[air,back,field])){el.width=nw;el.height=nh}
+   skyID='';resizePending=true
+  }
   elapsed+=dt
   const t=api.still?0:elapsed,fp=p.F/h
   Object.assign(visitor,p,{w:cam.w,h:cam.h,F:fp*cam.h,fov:360/Math.PI*Math.atan(.5/fp),
@@ -319,9 +242,7 @@ export async function createGrove(container,api){
   const dt=then?limit((ms-then)/1000,0,.12):.016
   then=ms;elapsed+=dt
   if(resizePending||width!==w||height!==h){
-   const atStart=cam.x===0&&yaw===0&&Math.abs(pitch-Math.atan(.555/cam.z))<.00001
    resize()
-   if(watch<0&&atStart&&!joy&&!look&&!keys.size)reset()
   }
   if(test){
    if(test.start===undefined){test.start=ms;test.startSize=cam.w+' × '+cam.h}
@@ -338,15 +259,8 @@ export async function createGrove(container,api){
     test.bar=progress;find('lakeProgress').value=progress
    }
   }else{
-   const previous=cam.z,previousX=cam.x
-   physics(dt)
-   if(watch<0&&api.depart&&cedarLayout.leaving(cam.x,cam.z,previous,previousX)){
-    api.depart(-1,trailPose())
-    return
-   }
+   orbitCamera(dt)
   }
-  const nearTrail=!test&&watch<0&&cam.z>5.7&&cam.z<9&&cam.cy<-.42&&Math.abs(cam.x-cedarLayout.path(cam.z))<2.2
-  if(trail.hidden===nearTrail)trail.hidden=!nearTrail
   cam.test=test?.token
   const t=api.still?0:elapsed
   const sk=[cam.pitch,cam.yaw].join()
@@ -355,12 +269,12 @@ export async function createGrove(container,api){
   cam.watch=watch
   cam.economy=quality===1||(!quality&&ratio<.8)
   if(watch<0)water(skyCtx,cam,sun[light],t,changed)
-  markerPositions()
+  markerID=[cam.x,cam.z,cam.yaw,cam.pitch,cam.eye].join()
   if(!api.still||markerID!==lastRender){
    airCtx.clearRect(0,0,cam.w,cam.h)
    const gpuMs=drawField(cam,t)
    if(test&&Number.isFinite(gpuMs))test.gpu.push(gpuMs)
-   if(watch<0)api.life?.(cam,world.hives,dt,hypot(vx,vz))
+
    lastRender=markerID;atmosphere(t)
   }
   api.listen(world.hives.map(h=>{
@@ -390,91 +304,62 @@ export async function createGrove(container,api){
    api.results?.(result)
   }
  }
- function tap(x,y){
-  if(watch>=0||!ready)return
-  if(!width||!height)return
-  const id=pickHive(cam,world.hives,x*cam.w/width,y*cam.h/height)
-  if(id>=0)api.open(id)
- }
- function drag(e){
-  if(!ready||paused||!Number.isFinite(e.clientX)||!Number.isFinite(e.clientY))return
-  if(joy===e.pointerId){
-   const rect=stick.getBoundingClientRect(),x=e.clientX-rect.left-rect.width*.5,y=e.clientY-rect.top-rect.height*.5
-   if(!rect.width||!rect.height)return
-   const d=Math.max(rect.width*.34,hypot(x,y))
-   const amount=limit((hypot(x,y)/d-.085)/.915,0,1)
-   const gain=(.38+.62*amount)*amount/Math.max(.001,hypot(x,y))
-   jx=x*gain;jz=y*gain
-   lever.style.transform='translate('+jx*rect.width*.31+'px,'+jz*rect.height*.31+'px)'
-  }else if(look?.id===e.pointerId){
-   if(!look.moved&&hypot(e.clientX-look.x,e.clientY-look.y)<5)return
-   look.lastX=e.clientX;look.lastY=e.clientY;look.moved=true
-   const scale=1.6/Math.max(1,Math.min(width,height))
-   if(watch>=0){
-    orbitGoal=limit(look.orbit-(e.clientX-look.x)*scale,-.86,.86)
-    tiltGoal=limit(look.tilt+(e.clientY-look.y)*scale,.15,.99)
-    return
-   }
-   const nextYaw=look.yaw-(e.clientX-look.x)*scale
-   const nextPitch=look.pitch-(e.clientY-look.y)*scale
-   if(Number.isFinite(nextYaw)&&Number.isFinite(nextPitch)){
-    yaw=nextYaw
-    pitch=limit(nextPitch,-.81,1.3)
-   }
-  }
- }
- listen(stick,'pointerdown',e=>{
-  if(test||report||!ready||paused||joy!==null)return
-  joy=e.pointerId;stick.setPointerCapture(joy);drag(e)
- })
+ // Walking input lives entirely on the world canvas. This overlay only
+ // orbits a selected entrance while the keeper stays at the same location.
  listen(view,'pointerdown',e=>{
-  if(test||report||!ready||paused||look||!Number.isFinite(e.clientX)||!Number.isFinite(e.clientY))return
-  look={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch,orbit,tilt};view.setPointerCapture(e.pointerId)
+  if(watch<0||paused||look||!Number.isFinite(e.clientX)||!Number.isFinite(e.clientY))return
+  look={id:e.pointerId,x:e.clientX,y:e.clientY,orbit,tilt};view.setPointerCapture(e.pointerId)
  })
- listen(container,'pointermove',drag)
- function release(e){
-  if(e.pointerId===joy){joy=null;jx=jz=0;lever.style.transform=''}
-  if(e.pointerId===look?.id){
-   const click=e.type==='pointerup'&&!look.moved&&hypot(e.clientX-look.x,e.clientY-look.y)<7
-   look=null;if(click)tap(e.clientX,e.clientY)
-  }
- }
- for(const event of ['pointerup','pointercancel','lostpointercapture'])listen(container,event,release)
+ listen(container,'pointermove',e=>{
+  if(paused||watch<0||e.pointerId!==look?.id||!Number.isFinite(e.clientX)||!Number.isFinite(e.clientY))return
+  const scale=1.6/Math.max(1,Math.min(width,height))
+  orbitGoal=limit(look.orbit-(e.clientX-look.x)*scale,-.86,.86)
+  tiltGoal=limit(look.tilt+(e.clientY-look.y)*scale,.15,.99)
+ })
+ for(const event of ['pointerup','pointercancel','lostpointercapture'])listen(container,event,e=>{
+  if(e.pointerId===look?.id)look=null
+ })
  function stopInput(){
   clear();then=stamp=0;timings.length=0
-  if(watch<0){yaw=cam.yaw;pitch=cam.pitch}
-  else{orbitGoal=orbit;tiltGoal=tilt}
+  orbitGoal=orbit;tiltGoal=tilt
  }
  listen(window,'blur',stopInput);listen(document,'visibilitychange',()=>{if(document.hidden)stopTest();stopInput()})
  listen(window,'keydown',e=>{
   if(!ready||paused||api.busy()||e.metaKey||e.ctrlKey)return
   if(report)return
   if(test){if(e.code==='Escape')stopTest();return}
-  if(e.code==='Escape')return watch>=0?observe(-1):api.exit()
-  if(e.code==='KeyO'&&!e.repeat)return observe(watch>=0?-1:closest())
-  if(e.code==='KeyE'&&!e.repeat&&focused>=0)return api.open(focused)
-  if(e.code==='KeyH')return reset()
+  if(['Escape','KeyH','KeyO'].includes(e.code)&&!e.repeat)return observe(-1)
+  if(e.code==='KeyE'&&!e.repeat&&watch>=0)return api.open(watch)
   if(e.code.startsWith('Arrow'))e.preventDefault()
   keys.add(e.code)
  })
  listen(window,'keyup',e=>keys.delete(e.code))
- listen(find('lakeObserve'),'click',()=>{if(ready)observe(closest())})
+
  listen(launch,'click',()=>{if(watch>=0&&world.hives[watch]?.flights)api.depart?.(watch)})
  listen(find('lakeInspect'),'click',()=>api.open(watch))
  listen(find('lakeReturn'),'click',()=>observe(-1))
- listen(find('lakeHome'),'click',()=>{if(ready)reset()})
- listen(find('lakeLight'),'click',()=>{if(!ready)return;light=(light+1)%sun.length;relight()})
  await prepare()
- reset();ready=true;tick(performance.now())
- return {tick,clear,startTest,stopTest,trailPose,
-  trailView(){return {drawNear,filter:view.style.filter,light,
+ ready=true
+ // The first world frame sets the dimensions of the near pass.
+ // Defer observation and benchmark drawing until an explicit request.
+ return {tick,clear,startTest,stopTest,observe,
+  changeLight(){light=(light+1)%sun.length;relight();return sun[light].name},
+  get lightName(){return sun[light].name},
+  get watching(){return watch>=0},
+  get busy(){return !!(test||report||watch>=0)},
+  trailView(){return {drawNear,get verge(){return world.verge},get filter(){return view.style.filter},get light(){return light},get quality(){return quality},
+    sample(sorted){
+     p95=Math.round(sorted[Math.ceil(sorted.length*.95)-1]||0)
+     fps=Math.round(1000/(sorted[Math.ceil(sorted.length*.5)-1]||1000))
+     if(!quality&&!api.still)[ratio,healthy]=adapt(ratio,healthy,sorted)
+    },
     sky:(g,p)=>sky(g,art,p,sun[light]),
     height:id=>world.hives[id]?.height,
     stand:(g,id,p)=>hive(g,world.hives[id],p,wood,sun[light]),
     pick:(x,y)=>pickHive(visitor,world.hives,x*visitor.w,y*visitor.h)}},
 
-  pause(){paused=true;clear();timings.length=0},
-  resume(arrival){
+  pause(){paused=true;clear();timings.length=0;resizePending=true},
+  resume(){
    if(refresh()){
     renderer.dispose()
     if(gpu){
@@ -483,7 +368,7 @@ export async function createGrove(container,api){
     }else renderer=software(field,world,art,wood)
     relight()
    }
-   if(arrival)arrive(arrival)
+
    markerID=skyID='';lastRender=0
    then=stamp=0;paused=false
   },

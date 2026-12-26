@@ -2,9 +2,9 @@
 const assert=require('node:assert/strict'),path=require('node:path')
 const fs=require("fs"),src=['colony','yard-layout','atlas','flight','hike','ecology','hardware','walk'].map(name=>fs.readFileSync(path.join(__dirname,'../dist/'+name+'.js'),'utf8')).join('\n')
 const graphics=new Proxy({createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}})},{get:(obj,key)=>obj[key]||(()=>{})})
-const noop=()=>{},panel={style:{}}
-const main=new Function('assert','document','matchMedia','addEventListener','beeAudio','$','closePop','innerWidth','innerHeight',src.replace(' return {warm,get on()', 'return {test:('+routes.toString()+'),warm,get on()')+';let G,active=-1;const save=()=>{};walkMode.test()')
-main(assert,{createElement:()=>({getContext:()=>graphics}),addEventListener:noop},()=>({matches:false}),noop,{step:noop},()=>panel,noop,1365,937)
+const noop=()=>{},panel={style:{},setPointerCapture:noop,getBoundingClientRect:()=>({left:0,top:0,width:100,height:100}),classList:{remove:noop,toggle:noop}}
+const main=new Function('assert','document','matchMedia','addEventListener','beeAudio','$','closePop','innerWidth','innerHeight',src.replace(' return {warm,get on()', 'return {test:('+routes.toString()+'),warm,get on()')+';let G,active=-1;const dialog={open:false},save=()=>{},say=console.log;walkMode.test()')
+main(assert,{createElement:()=>({getContext:()=>graphics}),addEventListener:noop},()=>({matches:false}),noop,{step:noop,update:noop},()=>panel,noop,1365,937)
 function routes(){
 let stalls=0,count=0,stuck=0
 for(let s=1;s<9;s++){
@@ -78,19 +78,71 @@ for(let n=1;n<=6;n++){
    const z=7.8+j*.09,x=cedarLayout.path(z)
    for(const offset of [-1.25,0,1.25])assert.ok(!hike.blocked(x+offset,z))
   }
-  let arrival
-  bridge={back(p){arrival=p}}
-  on=true
-  can={clientWidth:320,clientHeight:540,_W:320,_H:540}
-  field={};last=10
-  keys.add('KeyW')
-  tick(110,0)
-  assert.ok(arrival&&arrival.z<8&&arrival.z>7.5)
-  assert.ok(arrival.keys.includes('KeyW'))
-  assert.equal(bridge,null)
-  assert.equal(on,false)
+  // Exercise both directions without handing off keys or replacing the camera.
+  on=true;bridge={drawNear(){}}
+  keys.add('KeyS');keys.add('ShiftLeft')
+  for(let i=0;i<68;i++)movePlayer(.025)
+  assert.ok(Z>13&&keys.has('KeyS')&&on)
+  keys.delete('KeyS');keys.add('KeyW')
+  for(let i=0;i<85;i++)movePlayer(.025)
+  assert.ok(Z<8&&keys.has('KeyW')&&on)
+  savedSeed=G.seed;savedScene=G.scene;remember()
+  const pose=keeper()
+  assert.equal(pose.z,Z)
+  cameraAt(0,12,1,.22,1.46);restore(keeper())
+  assert.equal(Z,pose.z);assert.equal(yaw,pose.yaw)
+  G.keeper.x=NaN;assert.equal(keeper(),undefined)
+  bridge=null;on=false
  }
 }
-console.log('48 forest trail returns passed with shared hive layouts and movement input')
+console.log('48 round trips passed with continuous movement, shared layouts and saved poses')
+G=startGame(7123);savedScene=G.scene;savedSeed=G.seed
+home=colonyStands(3);wilds.initialize(G.seed,G.scene);ecology.reset()
+on=true;flying=-1;bridge={drawNear(){}}
+reset()
+const dest=wilds.buildings(0,1060).map(o=>o.cabin.yard).filter(q=>q.z>1020).sort((a,b)=>Math.hypot(a.x,a.z-1060)-Math.hypot(b.x,b.z-1060))[0]
+assert.ok(dest)
+for(const a of [dest,wilds.home]){
+ navigate(a)
+ for(let i=0;i<24000&&autoWalk;i++){
+  movePlayer(.03)
+  assert.ok(!hike.blocked(X,Z))
+  assert.equal(wilds.tiles,169)
+ }
+ console.log('Walked to',a.name,'distance left',Math.round(dist(a)),X,Z)
+ assert.ok(readyHere(a))
+}
+// Real input handlers and clock, without rasterization or DOM painting.
+let renders=0,samples=0,passedOuter=false,passedInner=false
+bridge.sample=times=>{assert.ok(times.length>0);samples++}
+render=()=>{renders++};flight=updateHud=quality=()=>{}
+can={clientWidth:390,clientHeight:844,setPointerCapture(){}}
+c={clearRect(){}}
+size=()=>{w=can._W=can.clientWidth;h=can._H=can.clientHeight;F=normalF=h*.8;field={};cache=''}
+bind()
+const stick=$('stick'),surface=can,ptr=(id,x,y)=>({pointerId:id,clientX:x,clientY:y})
+reset()
+last=100
+stick.onpointerdown(ptr(2,50,100))
+can.onpointerdown(ptr(1,130,160))
+for(let i=0;i<3000;i++){
+ if(i%750===0){
+  can.clientWidth=i%1500?844:390;can.clientHeight=i%1500?390:844
+ }
+ if(i<210)stick.onpointermove(ptr(2,50,i<100?100:0))
+ else{
+  stick.onpointermove(ptr(2,50+35*Math.sin(i*.028),50+33*Math.cos(i*.028)))
+  can.onpointermove(ptr(1,130+245*Math.sin(i*.032),160+146*Math.cos(i*.017)))
+ }
+ tick(140+i*40,i*.04)
+ if(Z>14)passedOuter=true
+ if(passedOuter&&Z<8)passedInner=true
+ assert.ok(can===surface&&on&&joy.id===2&&look.id===1)
+ assert.ok([X,Z,yaw,tilt,F,eye].every(Number.isFinite))
+}
+assert.ok(passedOuter&&passedInner&&renders>2200&&samples>55)
+can.onpointercancel(ptr(1,0,0));stick.onpointercancel(ptr(2,0,0))
+assert.ok(!joy&&!look)
+console.log('Two-minute dual pointer test passed across the clearing and four viewport configurations')
 console.log(count+' routes passed across 8 world seeds.')
 }

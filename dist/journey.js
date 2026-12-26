@@ -148,16 +148,17 @@ function splitPanel(h){
  plan.move.map(f=>{const j=h.frames.indexOf(f);return '<div class="row"><b>'+boxName(h,Math.floor(j/10))+' · '+(j%10+1)+'</b><small>'+fmt(brood(f))+' brood · '+kg(f.h)+'</small></div>'}).join('')+
  '<small>The old slots receive new foundation. Check food in both colonies on your next visit.</small>'+btn('split:'+h.id,'Move queen and frames','gold')+btn('close','Cancel'))
 }
-function finishInstall(h){
+async function finishInstall(h){
  if(!h)return
  installer=null;$('news').replaceChildren();toolHive=h.id;yardPage=Math.floor(h.id/3);save()
  if(walkMode.on)walkMode.exit()
  if(grove.on)grove.exit()
- goHome();flash()
+ goHome();await grove.enter()
+ if(!walkMode.on)return
  panel(h.name+' is settled',timeline()+'<div class="row"><b>'+originNames[h.origin]+'</b><b>'+fmt(h.bees)+' workers</b></div><p>'+
  (h.caged?'Your queen is in her cage. The first eggs should appear next visit. Expect the population to dip before the first workers emerge.':h.origin==='split'?'The old queen is here. Check the parent for a laying daughter in a few visits.':'The nuc has eggs, larvae and capped brood. Look for emerging workers and stores on both sides of the nest.')+
  '</p><small>Check the feeder and comb each visit. Add a second deep when seven frames are in use.</small>'+
- btn('inspect'+h.id,'Inspect '+h.name,'gold')+btn('close','Return to yard'))
+ btn('inspect'+h.id,'Inspect '+h.name,'gold')+btn('close','Enter the apiary'))
 }
 function installation(){
  const {type,step,fresh}=installer,nuc=type==='nuc'
@@ -177,7 +178,7 @@ function installation(){
 }
 function resetPage(){
  G=activateYear({...startGame(),scene:G.scene,still:G.still,music:G.music,light:G.light,years:G.years})
- $('news').replaceChildren();yardPage=0;toolHive=G.hives.find(h=>h.call).id;save();goHome();flash()
+ $('news').replaceChildren();yardPage=0;toolHive=G.hives.find(h=>h.call).id;save();goHome();grove.enter()
 }
 function journeyAction(action){
  const [a,b,c]=action.split(':'),h=G.hives[+b]

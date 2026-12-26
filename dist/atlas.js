@@ -53,7 +53,7 @@ const wilds=(()=>{
  const fixed=()=>((state=Math.imul(1664525,state)+1013904223)>>>0)/4294967296
  cedarLayout.landmarks(fixed,(pic,x,z,size,ratio,solid)=>{
   fixed() // Match the phase seed consumed by each yard plant.
-  if(solid)landmarks.push({pic,x,z,size,solid})
+  if(solid)landmarks.push({pic,x,z,size,solid,width:size*ratio})
  })
  function random(a,b,k){return stream(seed^imul(1079449,k),a,b)}
  function initialize(s,scene){

@@ -106,3 +106,51 @@ body:has(#lake:not([hidden])) #yard{display:none}
 #walk.connected #stick{left:max(20px,env(safe-area-inset-left),2.5vw);bottom:max(24px,env(safe-area-inset-bottom),4vh);width:clamp(90px,14vh,137px);height:auto}
 @media(max-width:730px){#walk.connected #stick{width:clamp(78px,24vw,116px)}}
 @media(max-width:365px){#walk.connected #stick{width:68px;left:8px}}
+
+/* World HUD stays attached to the same viewport from the stands to the trail. */
+#lake.loading :is(.lakeFooter,.lakeTag,.lakeHeader,#lakeStick){display:none}
+#lake.loading #lakeTip{bottom:10%;background:#0b1d20e6}
+#walk .skyActions button.switchMode{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:15px;letter-spacing:0;text-transform:none;padding:0 16px;border-radius:16px}
+#walk .skyActions button.switchMode svg{width:21px;height:21px;color:#ffca57}
+#walk .skyActions button[data-act="walkExit"]{background:#ffbf41;color:#101c1c;border-color:#ffcb66}
+#walk .skyActions button[data-act="walkExit"] svg{color:inherit}
+#walk .skyActions button:hover,#walk .travelKeys button:hover,#walk .marker:hover{box-shadow:0 0 0 2px #ffca57}
+#walk .marker{border-radius:22px;gap:7px;padding:9px 13px;background:#0a1a1cef;color:white}
+#walk .marker small{font-size:13px;font-weight:500;color:#d2dedb;font-variant-numeric:tabular-nums}
+#walk .marker:after{left:50%;height:14px}
+#walk .marker .signal:not(.warn){background:#b2e883}
+#walk .expLocation{background:linear-gradient(110deg,#0c1e20eb,#0c1e20bf);border:1px solid #ffffff28;padding:10px 22px}
+#walk .expLocation small{color:#ffe0a3;font-variant-numeric:tabular-nums}
+#walk .travelKeys{padding:5px;border-radius:18px;border:1px solid #ffffff36;background:#0c191ef2;gap:2px}
+#walk .travelKeys button{background:transparent;padding:10px 16px;border:none;box-shadow:none;color:#eff4f3;text-transform:none;letter-spacing:0}
+#walk .travelKeys #expObserve,#walk .travelKeys .engaged{background:#ffbf41;color:#162223;border-radius:13px}
+#walk .routeBar #walkTip{background:#0b191ee8;border-radius:14px}
+#walk:not(.piloting) .routeBar #walkTip{animation:worldTip .4s ease both}
+@keyframes worldTip{from{opacity:0}to{opacity:1}}
+@media(max-width:940px){
+ #walk .skyActions button.switchMode{font-size:14px;padding:0 11px;gap:5px}
+ #walk .skyActions button.switchMode svg{width:18px;height:18px}
+ #walk .marker small{display:none}
+ #walk .expLocation{left:44%}
+}
+@media(max-width:760px){
+ #walk .expLocation{left:50%;top:calc(100% + 10px);padding:7px 14px}
+ #walk .expLocation b{font-size:17px}
+ #walk .expLocation small{font-size:11px;margin-top:2px}
+ #walk .skyActions button.switchMode{font-size:13px;padding:0 10px}
+ #walk .skyActions button.switchMode svg{display:none}
+ #walk .travelKeys button{font-size:14px;padding:8px 11px}
+ #walk .marker{padding:8px 10px;gap:5px;font-size:13px}
+ #yard #dock .item{width:13.7vw;font-size:clamp(10px,2.8vw,14px)}
+}
+@media(max-height:520px){
+ #walk .expLocation{display:none}
+ #walk .routeBar #walkTip{display:none}
+ #walk.connected #stick{width:var(--instrument);bottom:var(--rim)}
+ #walk .travelKeys button{padding:6px 11px}
+}
+@media(max-width:389px){
+ #walk .skyActions button.switchMode{padding:0 8px}
+ #walk .returnHome i{display:none}
+ #walk .skyActions button{min-height:34px}
+}

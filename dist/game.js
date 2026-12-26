@@ -61,7 +61,7 @@ function yard(){
  (rows>1?btn('row:'+(1-yardPage),'Row '+(yardPage+1)+' / 2  ⇄','glass switchRow'):'')
  $('hives').innerHTML=group.map((h,j)=>{const i=h.id;return '<button class="hive" style="--offset:'+(j-(group.length-1)/2)+'" data-act="inspect'+i+'" aria-label="Inspect Hive '+(i+1)+' · '+h.name+', '+(issue(h)||'Healthy')+'" data-colony="'+i+'">'+yardStack(h)+'<span class="tag stack'+boxCount(h)+'">'+(issue(h)?'<span class="signal warn">!</span>':'<span class="signal"></span>')+'<span>'+h.name+'<small>'+(h.bees?fmt(h.bees)+' bees':'Colony lost')+'</small></span></span></button>'}).join('')
  fieldDisplay()
- $('dock').innerHTML=['Apiary','Grove','Walk','Fly','Journal','Tools','Harvest'].map((n,k)=>btn(n.toLowerCase(),icon(n.toLowerCase())+(n==='Grove'?'3D yard':n),'item'+(!k?' active':''))).join('')+'<span class="divider"></span>'+btn('day',icon('next')+(G.day<42?'+5 days':'Results'),'gold').replace('<button','<button id="advance"')
+ $('dock').innerHTML=['Grove','Apiary','Journal','Tools','Harvest'].map((n,k)=>btn(n.toLowerCase(),icon(n.toLowerCase())+(n==='Grove'?'Resume':n),'item'+(!k?' active':''))).join('')+'<span class="divider"></span>'+btn('day',icon('next')+(G.day<42?'+5 days':'Results'),'gold').replace('<button','<button id="advance"')
  document.querySelectorAll('.hive img').forEach(img=>img.onload=resize)
  resize()
 }
@@ -88,7 +88,7 @@ function advance(){
 
 const fmt=v=>v.toLocaleString('en-CA'),kg=v=>v.toFixed(1)+' kg'
 function inspect(i,j){
- $('news').replaceChildren();if(grove.on)grove.pause();if(walkMode.on)walkMode.pause();active=toolHive=i;const h=G.hives[i]
+ $('news').replaceChildren();if(grove.on)grove.pause();else if(walkMode.on)walkMode.pause();active=toolHive=i;const h=G.hives[i]
  pos=j??Math.max(0,h.frames.findIndex(f=>f.id===4));side=0;move=zoom=false
  if(h.visited!==G.day){note('Inspected Hive '+(i+1)+' · '+fmt(h.bees)+' bees, '+kg(total(h,'h'))+' honey.');h.visited=G.day}
  closePop();$('yard').inert=true;$('inspect').hidden=false;$('inspect').scrollTop=0
@@ -119,7 +119,7 @@ function settings(){
 }
 function help(){
  panel('How to play',`<p><b>Your goal</b> is to get every colony ready for winter by October 23 and harvest at least 6 kg of honey in total. Open <b>Apiary</b> to check your progress.</p>
- <h3>3D yard</h3><p>Walk among your own hives at Cedar Lake with the stick or WASD. Drag to look around. Tap a hive to inspect it.</p><h3>Walk the yard</h3><p>Choose Walk to explore with sound. Drag to look around and use the stick or WASD to move. Tap a hive to approach it, then inspect it.</p><h3>Inspect a hive</h3><p>Tap a hive and puff smoke to calm the bees. Lift off the metal lid and inner cover. Drag up on a numbered bar or tap to pull its frame. Flip the comb and look for eggs, curled larvae, tan capped brood and pale honey caps. Find the queen by her white dot.</p>
+ <h3>Explore</h3><p>Move with the stick or WASD. Drag to look around, tap a hive to inspect it or choose Observe near your stands. Fly lets you scout for a colony. Open the map to visit another apiary and use Fast travel to return. Choose Apiary for supplies, records and the next visit. Resume returns to your spot.</p><h3>Inspect a hive</h3><p>Tap a hive and puff smoke to calm the bees. Lift off the metal lid and inner cover. Drag up on a numbered bar or tap to pull its frame. Flip the comb and look for eggs, curled larvae, tan capped brood and pale honey caps. Find the queen by her white dot.</p>
  <p>Set any honey supers and the upper deep aside to reach the lower brood box. Hang one frame on the rest while you examine another. Retrieve it and return it before moving the box. Close hive puts everything back automatically. Drag sideways to orbit. Add a super from Tools or with the top box open. Swap frames within a box to make room in the centre. Brood in the two outer positions on either end has a lower survival rate.</p>
  <h3>Care for the colony</h3><p>Open Field reports in the inbox to find colonies asking for help. Act before the deadline or see how the colony copes on its own. Collect honey to fill orders and earn extra supplies. Count mites on the tray. High counts unlock mite care in Tools. Feed if stores run low. Choose a queen from the breeder or raise a daughter. Colonies have distinct family lines, and workers gradually inherit new traits as they emerge. To send a frame to another colony, pull a deep frame and choose Swap.</p>
  <h3>Milestones</h3><p>Visit the milestones in your journal. Tap the white-marked queen on a frame to record a sighting. Use the camera in the yard or on a walk to make photos. Change the light from the landscape menu below the title.</p><h3>Follow the season</h3><p>Each visit advances five days. Buy a package or nuc in Apiary, or split a strong colony there. Move up to six colonies into two rows. A second deep makes room for brood before you add supers. Nectar ripens into honey and workers emerge after 21 days. The Journal tracks changes each visit. In Fly, choose your hive, find nectar and pollen, then report home before the next visit. In Walk, choose Forage trail to find three patches per bloom and help the colony with the lightest stores. Check the calendar above your yard to see the season progress. Smoke calms a defensive hive for 30 seconds. Persistent threats can kill a colony if ignored.</p>
@@ -223,10 +223,9 @@ document.addEventListener('click',e=>{
  case 'harvest':harvest();break
  case 'settings':settings();break
  case 'reset':panel('Start over?','<p>This replaces your current colonies, journal and past season records with a new game.</p>'+btn('new','Start new game','gold')+btn('close','Keep playing'));break
- case 'new':G=activateYear({...startGame(),scene:G.scene,still:G.still,music:G.music,light:G.light});yardPage=0;toolHive=G.hives.find(h=>h.call).id;$('news').replaceChildren();save();goHome();flash();break
+ case 'new':G=activateYear({...startGame(),scene:G.scene,still:G.still,music:G.music,light:G.light});yardPage=0;toolHive=G.hives.find(h=>h.call).id;$('news').replaceChildren();save();goHome();grove.enter();break
  case 'motion':G.still=!G.still;save();settings();break
  case 'audio':toggleSound();break
- case 'walk':walkMode.enter();break
  case 'walkExit':walkMode.exit();break
  case 'walkHome':walkMode.reset();break
  case 'walkHelp':walkMode.help();break
@@ -240,5 +239,5 @@ document.addEventListener('click',e=>{
 })
 
 
-yard();if(firstVisit)newYearMenu(true);else save();requestAnimationFrame(animate)
+yard();if(firstVisit)newYearMenu(true);else{save();grove.enter()}requestAnimationFrame(animate)
 addEventListener('load',()=>{if(window.requestIdleCallback)requestIdleCallback(walkMode.warm,{timeout:3000});else setTimeout(walkMode.warm,1200)})

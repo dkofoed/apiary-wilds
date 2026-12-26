@@ -120,6 +120,7 @@ export function gpu(canvas,context,world,art,wood,Renderer=T.WebGLRenderer){
     vec3 loc=instanceMatrix[3].xyz;
     float dist=distance(cameraPosition,loc);
     float sway=sin(2.1*groveTime+loc.x*1.7+loc.z*.96);
+    ${type==='fir'?'transformed.x*=mix(.09,1.0,smoothstep(.55,2.8,distance(cameraPosition.xz,loc.xz)));':''}
     transformed.x+=position.y*position.y*sway*${isBlade?'1.38':type==='fir'?'.006':type==='rush'?'.13':'.06'};
     transformed.y*=1.0-smoothstep(${isBlade?'5.5,8.7':type==='tuft'?'8.5,11.5':'40.0,49.0'},dist);`)
   }

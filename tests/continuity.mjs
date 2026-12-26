@@ -30,10 +30,10 @@ for(let x=-12;x<=12;x+=.25){
  assert.ok(wilds.land(x,bank(x)+.7)>0)
 }
 for(const p of wilds.patches.slice(0,4))assert.ok(wilds.land(p.x,p.z)>.35)
-for(const sign of [-1,1]){
- assert.ok(c.leaving(9*sign,0,0,8.9*sign))
- assert.ok(c.arriving(8*sign,0,0,8.1*sign))
- assert.ok(!c.arriving(8.3*sign,0,0,8.6*sign))
+for(let n=1;n<=6;n++)for(const [w,h] of [[390,844],[844,390],[1440,900]]){
+ const d=c.startDistance(n,w,h)
+ assert.ok(!hike.blocked(0,d))
+ assert.equal(c.detail(0,d,1.46,.15),1)
 }
 for(let i=0;i<=90;i++){
  const a=i*Math.PI/180
