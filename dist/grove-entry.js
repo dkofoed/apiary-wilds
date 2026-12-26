@@ -88,9 +88,23 @@ const grove=(()=>{
  }
  function worldDetail(){
   const detail=scene?.trailView()
+  let direct=false
   if(detail)Object.assign(detail,{
+   direct(value){
+    if(value===direct)return
+    direct=value
+    const el=root()
+    el.classList.toggle('scenery',value)
+    el.hidden=!value;el.inert=value
+   },
    observe(i){show();scene.observe(i)},
-   refresh(){scene.resume();scene.pause()}
+   refresh(){
+    const w=weather(G.day),count=G.hives.length
+    const status=calendarDay(G.day)+' · '+w.temp+'°C · '+count+(count===1?' colony':' colonies')
+    const info=root().querySelector('.lakeTitle small')
+    if(info.textContent!==status)info.textContent=status
+    scene.resume(w.icon==='rain');scene.pause()
+   }
   })
   return detail
  }

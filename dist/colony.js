@@ -422,9 +422,23 @@ function wantsSuper(h){
  return boxCount(h)===2?h.bees>=19500&&total(h,'h')>=8:h.bees>=25500&&sum(h.frames.slice(20).map(f=>f.h+f.n))>=11
 }
 function occupiedFrames(h){return h.frames.slice(0,10).filter(f=>(f.drawn??1)>.72&&((f.drawn??1)-free(f))>.22).length}
+function carriedFor(h){
+ return G.carriedBox===(boxCount(h)===1?'deep':'super')
+}
+function carryBox(kind){
+ if(kind==='return'){
+  if(!['deep','super'].includes(G.carriedBox))return false
+  delete G.carriedBox;G.supplies++;return true
+ }
+ if(G.carriedBox||!['deep','super'].includes(kind)||G.supplies<1)return false
+ G.supplies--;G.carriedBox=kind
+ return true
+}
 function installSuper(h){
- if(!h.bees||boxCount(h)>=4||!G.supplies)return false
- G.supplies--
+ if(!h.bees||boxCount(h)>=4)return false
+ if(carriedFor(h))delete G.carriedBox
+ else if(G.supplies>0)G.supplies--
+ else return false
  const base=h.frames.length
  for(let i=0;i<10;i++)h.frames.push({...emptyFrame(base+i),drawn:G.calendar?.08:1})
  h.growth=Math.max(0,h.growth-21)

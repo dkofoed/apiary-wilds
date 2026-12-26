@@ -51,6 +51,14 @@ The clearing and the wilderness share one walker and one simulation. The former 
 - tests/movement.cjs covers 48 round trips, a kilometre-scale hike to Fernwood Point and back, and 3,000 steps using the real two-pointer handlers and simulated surfaces. tests/continuity.mjs checks the bank, terrain data, obstacles and detail curve. tests/yard-input.mjs exercises the observation controls, adaptive detail, rotation and two timed tests.
 - Browser checks covered inspecting a hive, switching to observation, flight, walking past the clearing, a reload away from home, returning by foot, management and fast travel. A 20-second benchmark in the remote browser averaged 14 FPS with 12 of 284 frames over 100 ms. This measures the local rendering route and includes browser scheduling delays. It cannot certify device performance.
 
+## Phase 1G · field controls
+
+The walker selects a stand from position and viewing angle. The field kit reads that colony at action time. Smoke is keyed by colony and visit and expires on the same monotonic clock as the inspection. The optional carriedBox in the save reserves exactly one supply. A matching installation consumes that reservation. Players can also install from supplies using the existing tools.
+
+The shed uses the shared yard layout for rendering, collision, front-door routing and sight lines. Near the stands the browser composites the three detail layers directly. Photos and the transition to the wider landscape still use a combined canvas. The Canvas renderer skips covered board faces and uses paint colours for very small details.
+
+A four-hive preview followed the equipment path, installed a second deep, reloaded with a super, returned it, advanced the calendar and carried a smoker countdown into inspection. The second 20-second Canvas test on Auto averaged 27 FPS with p95 of 33 ms and nine intervals over 100 ms. This is a scripted rendering test. The six-hive JavaScript benchmark counts image draws and excludes rasterization. Compare it separately from physical-device tests.
+
 ## Remaining work
 
-Check the ground and foliage blend and frame pacing on desktop GPU and iPhone hardware. Repeat the long route and measure memory over a 30-minute session. Phase 1G moves the remaining management interactions into the landscape. Phase 1H deepens flight, 1I covers environmental immersion and 1J verifies performance and reliability. See the public roadmap for later phases.
+Check the ground and foliage blend and frame pacing on desktop GPU and iPhone hardware. Repeat the long route and measure memory over a 30-minute session. Phase 1G still needs vehicles and richer interactions with neighbouring keepers. Phase 1H deepens flight, 1I covers environmental immersion and 1J verifies performance and reliability. See the public roadmap for later phases.

@@ -45,6 +45,7 @@ function controls(){
  $('controls').innerHTML=round('photo','camera','Capture photo')+round('help','help','How to play')+round('audio',muted?'mute':'sound',muted?'Enable sound':'Mute sound')+round('settings','settings','Settings')
 }
 function yard(){
+ if(walkMode.on&&active<0&&!grove.on){walkMode.resume();return}
  let w=weather(G.day)
  $('land').src=scenes[G.scene]+'.webp'
  document.body.dataset.light=G.light||'day'
@@ -66,8 +67,10 @@ function yard(){
  resize()
 }
 const dialog=$('pop')
+dialog.addEventListener('close',()=>{if(!dialog.open&&walkMode.on)walkMode.retime()})
 function closePop(){dialog.close();dialog.innerHTML=''}
 function panel(title,html,wide=false){
+ if(walkMode.on&&active<0&&!grove.on)walkMode.rest()
  dialog.className=wide?'wide':''
  dialog.innerHTML='<div class="bar"><h2 id="modalTitle">'+title+'</h2>'+round('close','close','Close')+'</div><div class="body">'+html+'</div>'
  if(!dialog.open)dialog.showModal()
@@ -79,6 +82,11 @@ function advance(){
  if(G.day===42)return result()
  let before=sum(G.hives.map(h=>total(h,'h')))
  nextDay();if(calls().length)yardPage=Math.floor(calls()[0].id/3);save();yard();chime(784,.33)
+ if(walkMode.on){
+  if(G.day===42)return result()
+  const change=sum(G.hives.map(h=>total(h,'h')))-before
+  return fieldKit.arrived(change)
+ }
  if([15,29].includes(G.day))dayChange()
  dailyNews(sum(G.hives.map(h=>total(h,'h')))-before)
  if(G.day===42)result()
@@ -119,10 +127,10 @@ function settings(){
 }
 function help(){
  panel('How to play',`<p><b>Your goal</b> is to get every colony ready for winter by October 23 and harvest at least 6 kg of honey in total. Open <b>Apiary</b> to check your progress.</p>
- <h3>Explore</h3><p>Move with the stick or WASD. Drag to look around, tap a hive to inspect it or choose Observe near your stands. Fly lets you scout for a colony. Open the map to visit another apiary and use Fast travel to return. Choose Apiary for supplies, records and the next visit. Resume returns to your spot.</p><h3>Inspect a hive</h3><p>Tap a hive and puff smoke to calm the bees. Lift off the metal lid and inner cover. Drag up on a numbered bar or tap to pull its frame. Flip the comb and look for eggs, curled larvae, tan capped brood and pale honey caps. Find the queen by her white dot.</p>
+ <h3>Explore</h3><p>Move with the stick or WASD. Drag to look around, tap a hive to inspect it or choose Observe near your stands. Fly lets you scout for a colony. Open the map to visit another apiary and use Fast travel to return. Choose Apiary for supplies, records and the next visit. Find the equipment shed on your map to collect a box and carry it to a hive. Resume returns to your spot.</p><h3>Inspect a hive</h3><p>Tap a hive and puff smoke to calm the bees. Lift off the metal lid and inner cover. Drag up on a numbered bar or tap to pull its frame. Flip the comb and look for eggs, curled larvae, tan capped brood and pale honey caps. Find the queen by her white dot.</p>
  <p>Set any honey supers and the upper deep aside to reach the lower brood box. Hang one frame on the rest while you examine another. Retrieve it and return it before moving the box. Close hive puts everything back automatically. Drag sideways to orbit. Add a super from Tools or with the top box open. Swap frames within a box to make room in the centre. Brood in the two outer positions on either end has a lower survival rate.</p>
  <h3>Care for the colony</h3><p>Open Field reports in the inbox to find colonies asking for help. Act before the deadline or see how the colony copes on its own. Collect honey to fill orders and earn extra supplies. Count mites on the tray. High counts unlock mite care in Tools. Feed if stores run low. Choose a queen from the breeder or raise a daughter. Colonies have distinct family lines, and workers gradually inherit new traits as they emerge. To send a frame to another colony, pull a deep frame and choose Swap.</p>
- <h3>Milestones</h3><p>Visit the milestones in your journal. Tap the white-marked queen on a frame to record a sighting. Use the camera in the yard or on a walk to make photos. Change the light from the landscape menu below the title.</p><h3>Follow the season</h3><p>Each visit advances five days. Buy a package or nuc in Apiary, or split a strong colony there. Move up to six colonies into two rows. A second deep makes room for brood before you add supers. Nectar ripens into honey and workers emerge after 21 days. The Journal tracks changes each visit. In Fly, choose your hive, find nectar and pollen, then report home before the next visit. In Walk, choose Forage trail to find three patches per bloom and help the colony with the lightest stores. Check the calendar above your yard to see the season progress. Smoke calms a defensive hive for 30 seconds. Persistent threats can kill a colony if ignored.</p>
+ <h3>Milestones</h3><p>Visit the milestones in your journal. Tap the white-marked queen on a frame to record a sighting. Choose Photo in World settings to capture the landscape. Change the light from the landscape menu below the title.</p><h3>Follow the season</h3><p>Each visit advances five days. Buy a package or nuc in Apiary, or split a strong colony there. Move up to six colonies into two rows. A second deep makes room for brood before you add supers. Nectar ripens into honey and workers emerge after 21 days. The Journal tracks changes each visit. In Fly, choose your hive, find nectar and pollen, then report home before the next visit. In Walk, choose Forage trail to find three patches per bloom and help the colony with the lightest stores. Check the calendar above your yard to see the season progress. Smoke calms a defensive hive for 30 seconds. Persistent threats can kill a colony if ignored.</p>
  <small>Apiary Wilds uses simplified game rules. Real colonies need local beekeeping guidance.</small>`+btn('close','Got it','gold'))
 }
 function overview(){
@@ -195,6 +203,7 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('click',e=>{
  const el=e.target.closest('[data-act]');if(!el||el.disabled)return
  let a=el.dataset.act,n=Number(a.slice(-1));chime(a==='mite'?850:480)
+ if(fieldKit.action(a))return
  if(grove.action(a))return
  if(journeyAction(a))return
  if(walkMode.action(a))return

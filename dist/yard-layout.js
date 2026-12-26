@@ -1,5 +1,25 @@
 // Metres, shared by terrain streaming, collisions and the near field.
 globalThis.cedarLayout??=Object.freeze({
+ shed:Object.freeze({id:'store',kind:'shed',name:'Equipment shed',x:6.1,z:-1.85,a:-.76,height:2.63}),
+ // Intersect a sight line with the walls in shed-local coordinates.
+ hides(x,z,y,tx,tz,ty,margin=0){
+  const q=this.shed,c=Math.cos(q.a),s=Math.sin(q.a)
+  const u=(x-q.x)*c-(z-q.z)*s,v=(x-q.x)*s+(z-q.z)*c
+  const dx=tx-x,dz=tz-z,du=dx*c-dz*s,dv=dx*s+dz*c
+  const w=1.25+margin,b=.94+margin
+  let near=0,far=1
+  if(Math.abs(du)<1e-7){if(Math.abs(u)>w)return false}
+  else{
+   const l=(-w-u)/du,r=(w-u)/du
+   near=Math.max(near,Math.min(l,r));far=Math.min(far,Math.max(l,r))
+  }
+  if(Math.abs(dv)<1e-7){if(Math.abs(v)>b)return false}
+  else{
+   const l=(-b-v)/dv,r=(b-v)/dv
+   near=Math.max(near,Math.min(l,r));far=Math.min(far,Math.max(l,r))
+  }
+  return near<=far&&y+(ty-y)*(y>ty?far:near)<=q.height
+ },
  stands(count){
   return Array.from({length:count},(_,i)=>{
    const col=i%3-(Math.min(3,count-3*Math.floor(i/3))-1)/2

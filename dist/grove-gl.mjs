@@ -41,7 +41,7 @@ export function gpu(canvas,context,world,art,wood,Renderer=T.WebGLRenderer){
  const panel=keep(box.clone()),indices=panel.index.array
  indices.set([...indices.slice(30),...indices.slice(24,30)],24)
  panel.clearGroups();panel.addGroup(0,30,0);panel.addGroup(30,6,1)
- for(const h of world.hives)for(const p of h.parts){
+ for(const h of [...world.hives,world.shed])for(const p of h.parts){
   const k=p.material+'/'+p.face,ca=Math.cos(h.a),sa=Math.sin(h.a)
   if(!sets.has(k))sets.set(k,[])
   sets.get(k).push({...p,x:h.x+p.x*ca+p.z*sa,z:h.z+p.z*ca-p.x*sa,a:h.a})

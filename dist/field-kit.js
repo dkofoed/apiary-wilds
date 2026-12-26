@@ -1,0 +1,96 @@
+// The field kit reads the live colony. Only the carried box belongs in
+// the save. Smoke dissipates on a real-time clock and ends at the next visit.
+const fieldKit=(()=>{
+ const smokes=new WeakMap()
+ const label=kind=>kind==='deep'?'Brood deep':'Honey super'
+ function smoke(h){
+  const until=performance.now()+30000
+  smokes.set(h,{day:G.day,until});h.alarm=0
+  return until
+ }
+ function calmUntil(h){
+  const puff=smokes.get(h)
+  return puff?.day===G.day&&puff.until>performance.now()?puff.until:0
+ }
+ const link=(key,symbol,caption,detail='')=>btn(key,icon(symbol)+'<span><b>'+caption+'</b><small>'+detail+'</small></span>','kitLink')
+ const grid=items=>'<div class="kitGrid">'+items.join('')+'</div>'
+ function home(){
+  const pending=calls().length+G.hives.filter(h=>!h.call&&h.recheck&&h.bees).length
+  const w=weather(G.day),id=walkMode.focused??0
+  panel('Apiary', '<div class="kitSummary">'+icon(w.icon)+'<div><b>'+names[G.scene]+' · '+calendarDay(G.day)+'</b><small>'+w.temp+'°C · '+w.bloom+' · Visit '+G.day+' / 42</small></div></div>'+
+   grid([link('apiary','apiary','Colonies',G.hives.length+' stands'),
+    link('mail','mail','Field reports',pending?pending+' pending':'All caught up'),
+    link('journal'+id,'journal','Journal','History and notes'),
+    link('kit-shed','tools','Equipment shed',G.carriedBox?label(G.carriedBox)+' in hand':walkMode.shedDistance()),
+    link('harvest','harvest','Harvest',kg(G.harvest)+' collected'),
+    link('timeline','sun','Season','Timeline and forecast')])+
+   btn(G.day===42?'finale':'kit-confirm',G.day===42?'Season results':'Next visit · '+calendarDay(G.day+1)+' (+5 days)','gold')+
+   '<div class="tabs">'+btn('kit-overview','Overview')+btn('close','Resume')+'</div>')
+ }
+ function next(){
+  const urgent=calls()
+  panel('Next visit',timeline()+'<p>Advance five days to '+calendarDay(G.day+1)+'. Your colonies will forage, raise brood and consume stores.</p>'+
+   (urgent.length?'<div class="dangerNote">'+urgent.map(h=>'<div>'+h.name+' · '+concern[danger(h)]+' · '+dueText(h)+'</div>').join('')+'</div>'+btn('mail','Review field reports'):'')+
+   btn('kit-advance','Advance five days','gold')+btn('close','Stay here'))
+ }
+ function arrived(change){
+  const w=weather(G.day)
+  panel(calendarDay(G.day)+' · Visit '+G.day,timeline()+'<p>'+w.desc+' · '+w.temp+'°C · '+w.bloom+'</p>'+
+   '<div class="row"><b>Honey change</b><b>'+(change>0?'+':'')+kg(change)+'</b></div>'+
+   G.hives.map(h=>'<div class="row"><span><b>'+h.name+'</b><br><small>'+fmt(h.bees)+' bees · '+stageOf(h)+'</small></span>'+
+    (h.call?btn('case:'+h.id,'Report'):btn('journal'+h.id,'Journal'))+'</div>').join('')+btn('close','Back to the field','gold'))
+ }
+ function tools(id){
+  const h=G.hives[id]
+  if(!h)return
+  toolHive=id
+  const state=h.bees?(calmUntil(h)?'Calm':tone(h)>=1.45?'Defensive':tone(h)>=.7?'Alert':'Quiet'):'Empty'
+  panel(h.name+' · Field kit','<div class="kitSummary"><img alt="" src="hive'+id%3+'.webp"><div><b>'+state+' · '+stageOf(h)+'</b><small>'+fmt(h.bees)+' workers · '+kg(total(h,'h'))+' honey</small></div></div>'+
+   (h.call?btn('case:'+id,concern[danger(h)]+' · '+dueText(h),'gold'):'')+
+   grid([link('inspect'+id,'apiary','Inspect','Open the hive'),link('tools'+id,'tools','Hive tools','Feed, boxes and care'),
+    link('journal'+id,'journal','Journal',h.visited===G.day?'Inspected today':'Colony history'),
+    link('family:'+id,'fly','Genetics','Queen and workers')])+
+   (h.bees?'<div class="row"><span><b>Varroa</b><br><small>'+miteLabel(h)+'</small></span>'+btn('sample','Take sample','soft',!!h.treat)+'</div>':'')+
+   (h.bees&&boxCount(h)<4?equipment(h):'')+
+   btn('kit-shed','Equipment shed · '+walkMode.shedDistance())+btn('close','Resume','gold'))
+ }
+ function shed(){
+  const held=G.carriedBox
+  panel('Equipment shed','<div class="eyeline"><span>'+supply()+'</span><span>'+ (held?'Carrying · '+label(held):'Hands free')+'</span></div>'+
+   (held?'<p>Carry this box to a compatible colony. The supply has already been deducted.</p>'+
+    G.hives.map(h=>btn('kit-route:'+h.id,'Walk to '+h.name+' · '+boxCount(h)+(boxCount(h)===1?' box':' boxes'),'soft',!carriedFor(h)||!h.bees||boxCount(h)>=4)).join('')+
+    btn('kit-load:return','Return box · Recover 1 supply'):
+    '<p>Choose one box with ten foundation frames. Carry it to a hive or bring it back here for a refund.</p>'+
+    ['deep','super'].map(k=>pickButton('kit-load:'+k,label(k)+' · 1 supply',k==='deep'?'For a colony with one brood box':'For a colony with two or three boxes',k==='deep'?'hive0':'hive2',G.supplies<1)).join(''))+
+   '<div class="tabs">'+btn('moreStock','Add colony')+btn('orders','Honey orders')+'</div>'+btn('close','Leave shed','gold'))
+ }
+ function action(a){
+  if(!a.startsWith('kit-'))return false
+  if(!walkMode.on||active>=0||grove.on)return true
+  const [key,value]=a.split(':')
+  switch(key){
+   case 'kit-home':home();break
+   case 'kit-overview':closePop();walkMode.exit();break
+   case 'kit-confirm':next();break
+   case 'kit-advance':closePop();advance();break
+   case 'kit-shed':walkMode.toShed();break
+   case 'kit-route':walkMode.toStand(+value);break
+   case 'kit-load':
+    if(walkMode.atShed()&&carryBox(value)){save();chime(672,.21);shed()}
+    break
+   case 'kit-tool':case 'kit-inspect':case 'kit-smoke':case 'kit-install':{
+    const id=walkMode.focused,h=G.hives[id]
+    if(!h)return true
+    if(key==='kit-tool')tools(id)
+    if(key==='kit-inspect')inspect(id)
+    if(key==='kit-install'&&carriedFor(h)&&boxCount(h)<4&&h.bees)offerSuper(h)
+    if(key==='kit-smoke'&&h.bees){
+     smoke(h);save();walkMode.puff(id)
+    }
+    break
+   }
+  }
+  return true
+ }
+ return {action,arrived,smoke,calmUntil,shed,label}
+})()

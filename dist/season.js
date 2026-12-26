@@ -257,6 +257,7 @@ function chooseLine(){
 function nextSpring(choice){
  const parent=G.hives[choice]
  if(G.day!==42||(parent&&!ready(parent)))return
+ if(walkMode.on)walkMode.exit()
  const log=G.years||[]
  log.push({kg:G.harvest,n:G.hives.filter(ready).length,orders:G.claims.length,calls:G.completed,heir:parent?stockLabel(parent.stock):null})
  G=activateYear({...startGame(roll(),parent?.stock),scene:G.scene,still:G.still,music:G.music,light:G.light,years:log});yardPage=0
@@ -278,13 +279,13 @@ function yardStack(h){
  return '<span class="tower boxes'+n+'"><img alt="" width="486" draggable="false" src="'+src+'">'+(n===3?'':'<span style="background-image:url('+src+')"></span>')+'</span>'
 }
 function equipment(h){
- const n=boxCount(h),possible=active<0||work.canExpand()
- const hint=n===1?occupiedFrames(h)+' / 10 frames in use · Aim for 7 before adding another deep.':n===4?'Full stack · 40 frames':!possible?'Close the hive or expose the top box first.':!G.supplies?'Deliver honey or scout for supplies.':wantsSuper(h)?'Ready for another ten frames.':'Ten frames of foundation · 1 supply'
- return '<div class="row"><div><b>'+(n===1?'Single deep':'Two deeps · ')+(n===1?'':n===2?'No supers':n===3?'One super':'Two supers')+'</b><br><small>'+hint+'</small></div>'+(n<4?btn('expand:'+h.id,n===1?'Add deep':'Add super','soft',!possible||!G.supplies||!h.bees):'')+'</div>'
+ const n=boxCount(h),possible=active<0||work.canExpand(),packed=carriedFor(h)
+ const hint=n===1?occupiedFrames(h)+' / 10 frames in use · Aim for 7 before adding another deep.':n===4?'Full stack · 40 frames':!possible?'Close the hive or expose the top box first.':packed?'Box in hand. Ready to install.':!G.supplies?'Deliver honey or scout for supplies.':wantsSuper(h)?'Ready for another ten frames.':'Ten frames of foundation · 1 supply'
+ return '<div class="row"><div><b>'+(n===1?'Single deep':'Two deeps · ')+(n===1?'':n===2?'No supers':n===3?'One super':'Two supers')+'</b><br><small>'+hint+'</small></div>'+(n<4?btn('expand:'+h.id,n===1?'Add deep':'Add super','soft',!possible||!packed&&!G.supplies||!h.bees):'')+'</div>'
 }
 function offerSuper(h){
  const n=boxCount(h)
- panel(n===1?'Add a second deep':'Add a honey super','<div class="eyeline"><span>'+title(h)+'</span><span>'+supply()+'</span></div><div class="row"><img class="tiny" src="hive'+h.id%3+'.webp" alt=""><h3>'+n+(n===1?' box to ':' boxes to ')+(n+1)+' · '+(n+1)*10+' frames</h3></div><p>'+(n===1?'Add ten frames of foundation above the brood nest. The bees need time, food and enough workers to draw new comb.':'Add ten frames for incoming nectar. More room eases crowding. A second super slows smaller colonies until they reach 24,500 workers.')+'</p><p>'+fmt(h.bees)+' workers · '+kg(total(h,'h'))+' honey</p>'+btn('fit:'+h.id,'Install · 1 supply','gold',!G.supplies||n>=4||!h.bees||active>=0&&!work.canExpand())+btn('close','Cancel'))
+ panel(n===1?'Add a second deep':'Add a honey super','<div class="eyeline"><span>'+title(h)+'</span><span>'+supply()+'</span></div><div class="row"><img class="tiny" src="hive'+h.id%3+'.webp" alt=""><h3>'+n+(n===1?' box to ':' boxes to ')+(n+1)+' · '+(n+1)*10+' frames</h3></div><p>'+(n===1?'Add ten frames of foundation above the brood nest. The bees need time, food and enough workers to draw new comb.':'Add ten frames for incoming nectar. More room eases crowding. A second super slows smaller colonies until they reach 24,500 workers.')+'</p><p>'+fmt(h.bees)+' workers · '+kg(total(h,'h'))+' honey</p>'+btn('fit:'+h.id,carriedFor(h)?'Install carried box':'Install · 1 supply','gold',!carriedFor(h)&&!G.supplies||n>=4||!h.bees||active>=0&&!work.canExpand())+btn('close','Cancel'))
 }
 function fitSuper(h){
  if(active>=0&&(h.id!==active||!work.canExpand()))return

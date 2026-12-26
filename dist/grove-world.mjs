@@ -36,11 +36,41 @@ export function hiveParts(h){
  return {parts,height:y+(h.shade?.145:.119)}
 }
 export const layout=globalThis.cedarLayout.stands
+// Local +Z is the front door. All dimensions use the same metre scale
+// as the stands. The single-slope roof has a projecting rain lip.
+export function buildShed(){
+ const parts=[]
+ function plank(x,y,z,w,d,b,material,face=material){
+  parts.push({x,y,z,w,d,b,material,face})
+ }
+ plank(0,.09,0,2.44,.18,1.79,'post')
+ plank(0,1.285,0,2.42,2.22,1.74,'cedar','shedFront')
+ plank(0,.105,1.00,2.56,.15,.42,'pine')
+ for(const x of [-1.19,1.19])for(const z of [-.86,.86])plank(x,1.285,z,.095,2.26,.095,'pine')
+ plank(0,2.39,0,2.75,.14,2.14,'post')
+ plank(0,2.486,-.11,2.78,.062,1.95,'metal')
+ plank(0,2.54,-.32,2.78,.052,1.52,'metal')
+ plank(0,2.59,-.68,2.78,.05,.82,'metal')
+ plank(-.82,.98,.91,.044,.19,.07,'black')
+ plank(-.75,1.01,.954,.195,.047,.11,'metal')
+ plank(.65,.96,.959,.79,.075,.19,'pine')
+ plank(.65,1.87,.96,.82,.061,.21,'pine')
+ return {...cedarLayout.shed,parts}
+}
 export function garden(hives){
  const r=random(50893),obstacles=hives.map(({x,z})=>({x,z,r:.63})),plants=[]
  function plant(type,x,z,h,ratio=1,radius=0){
   if(radius)obstacles.push({x,z,r:radius})
-  plants.push({type,x,z,h,w:h*ratio,k:r()*6.28})
+  const k=r()*6.28
+  // Consume the same seed even for plants cleared from the porch.
+  if(!radius){
+   const q=cedarLayout.shed,dx=x-q.x,dz=z-q.z
+   if(Math.abs(dx)<2.7&&Math.abs(dz)<2.7){
+    const u=dx*cos(q.a)-dz*sin(q.a),v=dx*sin(q.a)+dz*cos(q.a)
+    if(Math.abs(u)<1.53&&v> -1.12&&v<1.56)return
+   }
+  }
+  plants.push({type,x,z,h,w:h*ratio,k})
  }
  cedarLayout.landmarks(r,plant)
  // Colonies of rushes follow the bank and leave the centre sightline open.
@@ -69,7 +99,7 @@ export function garden(hives){
   const h=.063+r()*.148
   plant('tuft',x,z,h,1.95)
  }
- return {obstacles,plants}
+ return {obstacles,plants,shed:buildShed()}
 }
 export function move(p,dx,dz,obstacles){
  // Sliding on the tangent keeps glancing collisions smooth even on slow frames.

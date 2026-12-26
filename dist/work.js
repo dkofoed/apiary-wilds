@@ -355,7 +355,7 @@ const work=(()=>{
  }
  function smoke(){
   if(!cam)return
-  smoked=now()+30000;heat=0;hive().alarm=0;save()
+  smoked=fieldKit.smoke(hive());heat=0;save()
   cached=false;stingAt=0;$('stingAlert').hidden=true
   if(!G.still){
    let [x,y]=pt(cam,0,top<inner?levels[top]+heights[top]:12,top<inner?8:27)
@@ -564,7 +564,7 @@ const work=(()=>{
   }
  }
  function start(j){
-  arrange(hive());rest=null;top=j==null?lid:Math.floor(j/10);held=false;motion=hand=hover=null;targets=[];scale=1;rotation=smoked=0;heat=tone(hive())*2.1;puffs=[];stingAt=stingCount=0
+  arrange(hive());rest=null;top=j==null?lid:Math.floor(j/10);held=false;motion=hand=hover=null;targets=[];scale=1;rotation=0;smoked=fieldKit.calmUntil(hive());heat=smoked?0:tone(hive())*2.1;puffs=[];stingAt=stingCount=0
   angle=camera(top).a;pitch=camera(top).p
   $('inspect').innerHTML='<div class="workland" style="background-image:url('+scenes[G.scene]+'.webp)"></div><canvas id="stage" aria-label="3D hive. Drag sideways to orbit, up to lift."></canvas><div id="workspace"></div><div id="workHud"></div><div id="stingAlert" hidden><div id="stingEdge"></div><i id="stingHit"><img src="bee0.webp" alt=""></i><button data-act="wksmoke" id="stingText" aria-live="polite"></button></div><div hidden><canvas width="1460" height="680" id="wax"></canvas><canvas width="1460" height="680" id="bees"></canvas></div>'
   canvas=$('stage');size();bind();ui();scene(0)

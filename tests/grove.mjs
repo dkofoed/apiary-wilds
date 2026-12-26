@@ -47,6 +47,13 @@ for(let n=1;n<=6;n++){
   }
  }
  const world={hives,...garden(hives)}
+ const shed=world.shed,c=Math.cos(shed.a),s=Math.sin(shed.a)
+ const door={x:shed.x+3*s,z:shed.z+3*c,w:1000,h:800,eye:1.46,sy:-s,cy:c,sp:0,cp:1,F:690}
+ assert.equal(pickHive(door,[...hives,shed],500,400),'store')
+ const ray=(y,d)=>cedarLayout.hides(door.x,door.z,y,shed.x+d*s,shed.z+d*c,.5)
+ assert(ray(1.46,-6))
+ assert(!ray(1.46,2))
+ assert(!ray(12,-6))
  const p={x:hives[0].x,z:3}
  move(p,0,-6,world.obstacles)
  assert.ok(p.z>=hives[0].z+.629)
@@ -61,7 +68,7 @@ for(let n=1;n<=6;n++){
   assert.ok(q.z>=bank(x)+.519)
  }
  if(n===6||n===1){
-  const wood=Object.fromEntries(hives.flatMap(h=>h.parts.flatMap(p=>[[p.material,{}],[p.face,{}]])))
+  const wood=Object.fromEntries([...hives,world.shed].flatMap(h=>h.parts.flatMap(p=>[[p.material,{}],[p.face,{}]])))
   const g=gpu({width:390,height:844},{},world,{},wood,RenderProbe)
   g.setLight({},{dx:.7,dz:.3,cast:'#ffeece'})
   for(const [w,h] of [[390,844],[390,844],[1400,900]])g.render({x:0,eye:1.46,z:4,pitch:.2,yaw:0,fov:55,w,h,economy:draws===1,watch:-1},1)

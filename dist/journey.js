@@ -177,6 +177,7 @@ function installation(){
  btn('cancelStock',fresh?'Back to season choices':'Back to supplier'))
 }
 function resetPage(){
+ if(walkMode.on)walkMode.exit()
  G=activateYear({...startGame(),scene:G.scene,still:G.still,music:G.music,light:G.light,years:G.years})
  $('news').replaceChildren();yardPage=0;toolHive=G.hives.find(h=>h.call).id;save();goHome();grove.enter()
 }

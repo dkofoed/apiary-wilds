@@ -114,5 +114,30 @@ function verify(){
   assert(peak>20000)
  }
  for(const kind of ['wasps','bear','skunk','chalk','sac','swarm'])assert(seen.has(kind),kind)
+ G=startGame(550);activateYear(G)
+ installStock('package',true,42)
+ G.supplies=1
+ assert(carryBox('deep'))
+ assert.equal(G.supplies,0)
+ assert(!carryBox('super'))
+ G=JSON.parse(JSON.stringify(G))
+ const savedHive=G.hives[0]
+ assert(carriedFor(savedHive))
+ assert(installSuper(savedHive))
+ assert.equal(boxCount(savedHive),2)
+ assert.equal(G.supplies,0)
+ assert(!G.carriedBox)
+ assert(!installSuper(savedHive))
+ G.supplies=1
+ assert(carryBox('super'))
+ assert(carryBox('return'))
+ assert(!carryBox('return'))
+ assert.equal(G.supplies,1)
+ assert(carryBox('super'))
+ assert(installSuper(savedHive))
+ assert.equal(boxCount(savedHive),3)
+ assert(!G.carriedBox)
+ assert.equal(G.supplies,0)
+ console.log('Equipment reservation, reload, single refund and fitting passed.')
  console.log('Calendar, purchases, split conservation, threats, saved games and 16 full nuc seasons passed.')
 }

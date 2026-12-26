@@ -30,7 +30,7 @@ export async function createGrove(container,api){
  let look=null
  let skyID='',markerID='',trafficKey='',lastRender=0
  const keys=new Set(),rand=random(234)
- const drops=Array.from({length:api.rain?195:65},()=>[rand(),rand(),rand()])
+ const drops=Array.from({length:195},()=>[rand(),rand(),rand()])
  const cam={ink:airCtx,x:0,z:3.4,eye:1.46,yaw:0,pitch:.15,project(x,y,z){
   const dx=x-this.x,dz=z-this.z,fwd=dx*this.sy-dz*this.cy,dy=this.eye-y,d=fwd*this.cp+dy*this.sp
   if(d<.035)return null
@@ -69,6 +69,7 @@ export async function createGrove(container,api){
   const stands=layout(hives.length)
   for(const h of hives)Object.assign(h,stands[h.id],hiveParts(h))
   world={...garden(hives),hives}
+  world.targets=[world.shed,...hives]
   // Reuse the same flowers and selected grass clumps beyond the clearing.
   world.verge=world.plants.filter(p=>p.type.startsWith('wild')||p.type==='rush'||p.type==='tuft'&&p.k<.86)
     .map(p=>({x:p.x,z:p.z,size:p.h,width:p.w,pic:p.type,texture:art[p.type]}))
@@ -87,10 +88,12 @@ export async function createGrove(container,api){
   watchInfo()
   return true
  }
+ function tint(){
+  view.style.filter=sun[light].filter+(api.rain?' brightness(.82) saturate(.74)':'')
+ }
  function relight(){
   const l=sun[light]
-
-  view.style.filter=l.filter+(api.rain?' brightness(.82) saturate(.74)':'')
+  tint()
   container.dataset.time=light
   renderer.setLight(floorMap(world,art,l),l)
   skyID='';lastRender=0
@@ -153,7 +156,8 @@ export async function createGrove(container,api){
 
   if(watch>=0&&!api.rain)return
   airCtx.fillStyle=api.rain?'#ecf6ff75':'#ffe7989a'
-  for(const [x,y,k] of drops){
+  for(let i=0;i<(api.rain?195:65);i++){
+   const [x,y,k]=drops[i]
    const u=((x+t*(api.rain?.12:.013)+.014*sin(k*39+t*.74))%1)*w
    const v=((y+t*(api.rain?1.14:-.012))%1+1)%1*h
    airCtx.beginPath();airCtx.ellipse(u,v,.55+k,api.rain?10:1+k,.12,0,7);airCtx.fill()
@@ -188,9 +192,8 @@ export async function createGrove(container,api){
     cpu:summarize(run.cpu).median.toFixed(1),gpu:run.gpu.length?summarize(run.gpu).median.toFixed(1):null}
   }
  }
- // The trail reuses the same renderer and textures while the keeper's
- // camera stays parked. Copy the GPU pass within this frame, before the
- // browser discards its drawing buffer. Keep gameplay and labels untouched.
+ // The browser composites the three native layers inside the clearing.
+ // A blended pass or photo still needs pixels on a single canvas.
  const visitor={ink:airCtx,watch:-1,project:cam.project}
  function drawNear(g,p,w,h,weight,dt){
   if(disposed||!paused||!weight)return
@@ -213,6 +216,7 @@ export async function createGrove(container,api){
   water(skyCtx,visitor,sun[light],t,changed)
   airCtx.clearRect(0,0,cam.w,cam.h)
   drawField(visitor,t)
+  if(!g)return
   if(weight<1){
    // Combine all layers before fading so transparent areas stay transparent.
    const buffer=visitor.blend??=document.createElement('canvas')
@@ -347,7 +351,12 @@ export async function createGrove(container,api){
   get lightName(){return sun[light].name},
   get watching(){return watch>=0},
   get busy(){return !!(test||report||watch>=0)},
-  trailView(){return {drawNear,get verge(){return world.verge},get filter(){return view.style.filter},get light(){return light},get quality(){return quality},
+  trailView(){return {drawNear,
+    capture(g,w,h){
+     // WebGL can discard its buffer immediately after presentation.
+     if(gpu)drawField(visitor,api.still?0:elapsed)
+     g.drawImage(back,0,0,w,h);g.drawImage(field,0,0,w,h);g.drawImage(air,0,0,w,h)
+    },get verge(){return world.verge},get filter(){return view.style.filter},get light(){return light},get quality(){return quality},
     sample(sorted){
      p95=Math.round(sorted[Math.ceil(sorted.length*.95)-1]||0)
      fps=Math.round(1000/(sorted[Math.ceil(sorted.length*.5)-1]||1000))
@@ -355,11 +364,12 @@ export async function createGrove(container,api){
     },
     sky:(g,p)=>sky(g,art,p,sun[light]),
     height:id=>world.hives[id]?.height,
-    stand:(g,id,p)=>hive(g,world.hives[id],p,wood,sun[light]),
-    pick:(x,y)=>pickHive(visitor,world.hives,x*visitor.w,y*visitor.h)}},
+    stand:(g,id,p)=>hive(g,id==='store'?world.shed:world.hives[id],p,wood,sun[light]),
+    pick:(x,y)=>pickHive(visitor,world.targets,x*visitor.w,y*visitor.h)}},
 
   pause(){paused=true;clear();timings.length=0;resizePending=true},
-  resume(){
+  resume(rain=api.rain){
+   if(rain!==api.rain){api.rain=rain;tint()}
    if(refresh()){
     renderer.dispose()
     if(gpu){

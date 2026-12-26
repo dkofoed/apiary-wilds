@@ -16,27 +16,47 @@ function face(c,img,a,b,d,e,shade,cam){
  // Never clip or texture an entire offscreen box when turning away.
  if(Math.max(a[0],b[0],d[0],e[0])<0||Math.min(a[0],b[0],d[0],e[0])>cam.w||
     Math.max(a[1],b[1],d[1],e[1])<0||Math.min(a[1],b[1],d[1],e[1])>cam.h)return
- triangle(c,img,a,b,d,false);triangle(c,img,e,d,b,true)
- c.beginPath();for(const p of [a,b,e,d])c.lineTo(p[0],p[1])
- c.closePath();c.fillStyle='rgba(17,12,8,'+shade+')';c.fill()
- c.lineWidth=.62;c.strokeStyle='#3d2f1c80';c.stroke()
+ // At a few pixels across, wood grain aliases as the camera turns.
+ // Use the board's own paint instead of clipping two texture triangles.
+ const ux=b[0]-a[0],uy=b[1]-a[1],vx=d[0]-a[0],vy=d[1]-a[1]
+ const span=Math.max(Math.abs(ux),Math.abs(uy),Math.abs(vx),Math.abs(vy))
+ const area=Math.abs(ux*vy-uy*vx)
+ if(area<.25)return
+ const flat=!!img?.baseColor&&(area<span*(cam.economy?8:4)||area<100)
+ if(!flat){
+  if(Math.abs(b[0]+d[0]-a[0]-e[0])+Math.abs(b[1]+d[1]-a[1]-e[1])<.78){
+   c.save();c.transform(ux,uy,vx,vy,a[0],a[1]);c.drawImage(img,0,0,1,1);c.restore()
+  }else{
+   triangle(c,img,a,b,d,false);triangle(c,img,e,d,b,true)
+  }
+ }
+ c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.lineTo(e[0],e[1]);c.lineTo(d[0],d[1]);c.closePath()
+ if(flat){c.fillStyle=img.baseColor;c.fill()}
+ c.fillStyle='rgba(17,12,8,'+shade+')';c.fill()
+ if(!flat||area>span*2){c.lineWidth=.62;c.strokeStyle='#3d2f1c80';c.stroke()}
 }
 export function hive(c,h,cam,wood,light){
  const ca=Math.cos(h.a),sa=Math.sin(h.a)
  const X=(cam.x-h.x)*ca-(cam.z-h.z)*sa,Z=(cam.x-h.x)*sa+(cam.z-h.z)*ca
  const at=(x,y,z)=>cam.project(h.x+x*ca+z*sa,y,h.z+z*ca-x*sa)
- const parts=h.drawParts??=h.parts.map(p=>({p,d:0}))
+ // A touching, wider board completely hides a horizontal face.
+ const parts=h.drawParts??=h.parts.map(p=>{
+  const covered=dir=>h.parts.some(q=>q!==p&&
+   Math.abs(p.x-q.x)*2+p.w<=q.w&&Math.abs(p.z-q.z)*2+p.b<=q.b&&
+   (q.y-p.y)*dir>0&&(q.y-p.y)*dir<=(q.d+p.d)*.5+.0001)
+  return {p,d:0,top:!covered(1),bottom:!covered(-1)}
+ })
  for(const item of parts)item.d=(item.p.x-X)**2+(item.p.z-Z)**2
  parts.sort((a,b)=>Math.abs(b.p.y-cam.eye)-Math.abs(a.p.y-cam.eye)||b.d-a.d)
- for(const {p} of parts){
+ for(const {p,top,bottom} of parts){
   const {x,y,z,w,d,b,material}=p,x0=x-w/2,x1=x+w/2,z0=z-b/2,z1=z+b/2,Y=y+d/2,L=y-d/2
   const side=wood[material],front=wood[p.face]
   if(Z>z1)face(c,front,at(x0,Y,z1),at(x1,Y,z1),at(x0,L,z1),at(x1,L,z1),.08,cam)
   if(Z<z0)face(c,side,at(x1,Y,z0),at(x0,Y,z0),at(x1,L,z0),at(x0,L,z0),.21,cam)
   if(X>x1)face(c,side,at(x1,Y,z1),at(x1,Y,z0),at(x1,L,z1),at(x1,L,z0),light.dx>0?.32:.07,cam)
   if(X<x0)face(c,side,at(x0,Y,z0),at(x0,Y,z1),at(x0,L,z0),at(x0,L,z1),light.dx>0?.07:.32,cam)
-  if(cam.eye<L)face(c,wood.rail,at(x0,L,z1),at(x1,L,z1),at(x0,L,z0),at(x1,L,z0),.53,cam)
-  if(cam.eye>Y)face(c,side,at(x0,Y,z0),at(x1,Y,z0),at(x0,Y,z1),at(x1,Y,z1),.025,cam)
+  if(bottom&&cam.eye<L)face(c,wood.rail,at(x0,L,z1),at(x1,L,z1),at(x0,L,z0),at(x1,L,z0),.53,cam)
+  if(top&&cam.eye>Y)face(c,side,at(x0,Y,z0),at(x1,Y,z0),at(x0,Y,z1),at(x1,Y,z1),.025,cam)
  }
 }
 export function software(canvas,world,art,wood){
@@ -50,7 +70,7 @@ export function software(canvas,world,art,wood){
  const list=[]
  const plants=world.plants.map(p=>({p,d:0,x:0,y:0,bw:0,bh:0,alpha:1,
    range:p.type==='tuft'?2.4+p.k*.71:p.type.startsWith('wild')?8+p.k:Infinity}))
- const hiveItems=world.hives.map(hive=>({hive,d:0}))
+ const hiveItems=[...world.hives,world.shed].map(hive=>({hive,d:0}))
  const farFirst=(a,b)=>b.d-a.d
  const grain=sheet(512,512),gc=grain.getContext('2d')
  gc.drawImage(art.grass,0,0)
@@ -117,8 +137,9 @@ export function software(canvas,world,art,wood){
    }
    for(const item of hiveItems){
     const {hive}=item,dx=hive.x-cam.x,dz=hive.z-cam.z,d=dx*sy-dz*cy
-    if(d<-.65&&cam.pitch<.2)continue
-    if(Math.abs(dx*cy+dz*sy)>.65+(Math.max(d,0)+hive.height+1)*w/(F*2))continue
+    const radius=hive.kind==='shed'?1.85:.65
+    if(d< -radius&&cam.pitch<.2)continue
+    if(Math.abs(dx*cy+dz*sy)>radius+(Math.max(d,0)+hive.height+1)*w/(F*2))continue
     item.d=d;list.push(item)
    }
    for(const item of list.sort(farFirst)){
@@ -137,6 +158,7 @@ export function software(canvas,world,art,wood){
   const ink=cam.ink
   for(const h of world.hives){
    if(cam.watch>=0&&cam.watch!==h.id)continue
+   if(cedarLayout.hides(cam.x,cam.z,cam.eye,h.x,h.z,.47))continue
    const localZ=(cam.x-h.x)*Math.sin(h.a)+(cam.z-h.z)*Math.cos(h.a)
    bees(h,t,(x,y,z,j,heading,air,pollen)=>{
     if(localZ<.28&&y<h.height&&Math.hypot(x-h.x,z-h.z)<.51)return

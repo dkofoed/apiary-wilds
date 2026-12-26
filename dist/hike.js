@@ -35,6 +35,13 @@ const hike=(()=>{
    if(level<.14+pad*.18)return wet
    if(level<.7&&(wilds.land(x-pad,z)<.075||wilds.land(x+pad,z)<.075||wilds.land(x,z-pad)<.075||wilds.land(x,z+pad)<.075))return wet
   }
+  const shed=cedarLayout.shed
+  if(abs(x-shed.x)<2.6&&abs(z-shed.z)<2.6&&flight<shed.height+.1){
+   const dx=x-shed.x,dz=z-shed.z,c=Math.cos(shed.a),s=Math.sin(shed.a)
+   const u=c*dx-s*dz,v=s*dx+c*dz
+   const a=max(-1.26,min(1.26,u)),b=max(-.94,min(1.2,v))
+   if((a-u)**2+(b-v)**2<pad*pad||a===u&&b===v)return {x:shed.x+c*a+s*b,z:shed.z-s*a+c*b,label:'Shed',h:shed.height}
+  }
   const list=grid.get(key(floor(x/4),floor(z/4)))
   if(list)for(const a of list)if(flight<a.h+.1&&(x-a.x)**2+(z-a.z)**2<(a.r+pad)**2)return a
   return null

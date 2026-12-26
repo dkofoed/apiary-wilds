@@ -25,7 +25,8 @@ const cam={w:844,h:390,F:375,watch:-1,ink:ctx,project(x,y,z){
  return [this.w*.5+(dx*this.cy+dz*this.sy)*k,this.h*.5+(dy*this.cp-fwd*this.sp)*k,k,d]
 }}
 const art={grass:sheet(),small:{},horizon:{...sheet(),width:2172}}
-const water=lakeSurface(art),renderer=software(sheet(),world,art,{})
+const water=lakeSurface(art),renderer=software(sheet(),world,art,new Proxy({},{get:()=>board}))
+const board={...sheet(),baseColor:'#714f3b'}
 renderer.setLight({...sheet(),width:1536},sun[0])
 let samples=[],costs=[],liquid=[]
 for(let i=-60;i<600;i++){

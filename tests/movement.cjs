@@ -112,6 +112,25 @@ for(const a of [dest,wilds.home]){
  console.log('Walked to',a.name,'distance left',Math.round(dist(a)),X,Z)
  assert.ok(readyHere(a))
 }
+const shed=cedarLayout.shed
+assert.equal(hike.blocked(shed.x,shed.z).label,'Shed')
+assert(!hike.blocked(shed.x,shed.z,.06,5))
+for(const count of [1,2,3,4,5,6]){
+ home=colonyStands(count)
+ reset()
+ for(const a of [shed,...home.flatMap(h=>[h,shed])]){
+  if(readyHere(a))continue
+  navigate(a)
+  for(let i=0;i<900&&autoWalk;i++){
+   movePlayer(.03)
+   assert(!hike.blocked(X,Z))
+  }
+  assert(readyHere(a)&&!autoWalk,'delivery to '+a.name+' for '+count)
+  if(a===shed)assert(dist(a)>2.5&&Math.abs(toward(a))<.15)
+ }
+}
+home=colonyStands(3);reset()
+console.log('Guided delivery and shed clearance passed across all six layouts.')
 // Real input handlers and clock, without rasterization or DOM painting.
 let renders=0,samples=0,passedOuter=false,passedInner=false
 bridge.sample=times=>{assert.ok(times.length>0);samples++}

@@ -126,7 +126,7 @@ async function postcard(){
  const edge=Math.round(Math.min(w,h)*.043),band=Math.round(w*.098)
  paper.width=w+2*edge;paper.height=h+2*edge+band
  const ctx=pic.getContext('2d'),out=paper.getContext('2d')
- if(walk){ctx.drawImage($('walkBase'),0,0,w,h);ctx.drawImage(stage,0,0,w,h)}
+ if(walk)walkMode.photo(ctx,w,h)
  else {
   ctx.scale(zoom,zoom)
   const box=el=>{const r=el.getBoundingClientRect();return [r.left,r.top,r.width,r.height]}

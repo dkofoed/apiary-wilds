@@ -47,6 +47,7 @@ export async function assets(){
 }
 function board(seed,paint,face,sign,metal=false){
  const c=sheet(512,288),g=c.getContext('2d'),r=random(seed)
+ c.baseColor=paint
  g.fillStyle=paint;g.fillRect(0,0,512,288)
  for(let i=0;i<4300;i++){
   g.fillStyle=r()>.5?'#fffbd318':'#1c0e0614'
@@ -98,8 +99,46 @@ function landingBoard(){
  }
  return c
 }
+// Bake the cedar boards, glazed panes, recessed door and enamel sign once.
+function shedBoards(front){
+ const image=sheet(768,704),c=image.getContext('2d'),r=random(902)
+ const timber=board(802,'#31544b')
+ for(let y=0;y<704;y+=48){
+  c.drawImage(timber,0,Math.round(r()*180),512,67,0,y,768,48)
+  c.fillStyle='#101f24aa';c.fillRect(0,y,768,4)
+  c.fillStyle='#ffffff25';c.fillRect(0,y+4,768,2)
+ }
+ if(!front)return image
+ c.fillStyle='#161e1d';c.fillRect(76,77,315,640)
+ c.fillStyle='#ffe4ac';c.fillRect(62,67,343,18)
+ const wood=board(132,'#ce8031')
+ for(let x=92;x<379;x+=48){
+  c.drawImage(wood,0,0,512,288,x,92,46,612)
+ }
+ c.fillStyle='#734624';c.fillRect(94,117,285,21);c.fillRect(94,629,285,21)
+ c.fillStyle='#102023';c.fillRect(119,173,238,95)
+ c.strokeStyle='#e2be78';c.lineWidth=3;c.strokeRect(125,179,226,83)
+ c.textAlign='center';c.fillStyle='#ffebb9';c.font='bold 36px sans-serif';c.fillText('SUPPLIES',238,233)
+ c.fillStyle='#f5deaf';c.fillRect(456,164,265,286)
+ const glass=c.createLinearGradient(0,167,0,445)
+ glass.addColorStop(0,'#9ebebe');glass.addColorStop(.38,'#577a73');glass.addColorStop(.4,'#314848');glass.addColorStop(1,'#152325')
+ for(let i=0;i<2;i++)for(let j=0;j<2;j++){
+  const x=470+124*i,y=178+133*j
+  c.fillStyle=glass;c.fillRect(x,y,112,120)
+  c.fillStyle='#f6ffff40';c.fillRect(x+5,y+4,4,107)
+ }
+ for(let k=0;k<3;k++){
+  const x=474+73*k
+  c.fillStyle='#f6c169';c.fillRect(x,374,55,62)
+  c.fillStyle='#fff2d7';c.fillRect(x-1,368,57,10)
+  c.fillStyle='#b56322';c.fillRect(x,395,55,25)
+ }
+ return image
+}
 export function finishes(hives){
  const art={landing:landingBoard(),post:board(7,'#79513a'),rail:board(3,'#98603b'),pine:board(8,'#d6a661'),metal:board(12,'#acb6ba',false,null,true),rim:board(36,'#dae0dd',false,null,true),black:board(9,'#31221b')}
+ art.cedar=shedBoards(false);art.shedFront=shedBoards(true)
+ art.black.baseColor='#1c110d'
  const slot=art.black.getContext('2d')
  slot.fillStyle='#170e09de';slot.fillRect(0,0,512,288)
  const colors=['#eba031','#f7ebd4','#719791','#bf603c','#7e96a5','#d9b856']
@@ -170,6 +209,11 @@ export function floorMap(world,art,light){
   if(p.type==='tuft')continue
   stain(p.x,p.z,p.w*.66,p.w*.37,.55)
   if(p.type==='fir')for(let n=0;n<9;n++)stain(p.x+light.dx*p.h*n/11,p.z+light.dz*p.h*n/11,p.w*(.54-n*.04),p.w*(.45-n*.03),.17)
+ }
+ if(world.shed){
+  const q=world.shed
+  stain(q.x,q.z,2.46,2.42,.96)
+  for(let k=1;k<=6;k++)stain(q.x+k*.42*light.dx,q.z+k*.42*light.dz,1.9,1.78,.34)
  }
  for(const h of world.hives){
   stain(h.x,h.z,.66,.76,.94)
@@ -309,20 +353,25 @@ export function lakeSurface(art){
    const spread=width*scale/W*(.049+depth*.41)
    const wash=Math.min(.8,Math.max(0,(depth-.14)*1.72))
    const angle=Math.sin(t*1.49+j*.76)
+   const baseX=origin*freq,dx=stride*freq,invSpread=1/spread
+   const tintR=wash*13,tintG=wash*114,tintB=wash*117,reflect=1-wash
    for(let i=0;i<width;i++){
     const u=origin+i*stride
-    const wave=field[u0+((u*freq+sweep)&511)]+.55*field[u1+((u*freq*2-offset)&511)]
+    const sample=baseX+i*dx
+    const wave=field[u0+((sample+sweep)&511)]+.55*field[u1+((sample*2-offset)&511)]
     let sx=(u+gain*(12*wave+2*angle))|0
-    sx=((sx%(w*2))+w*2)%(w*2)
+    if(sx<0)sx+=2*w
+    else if(sx>=2*w)sx-=2*w
+    if(sx<0||sx>=2*w)sx-=2*w*Math.floor(sx/(2*w))
     if(sx>=w)sx=2*w-sx-1
     const row=Math.min(519,Math.max(0,(v+wave*gain*6)|0))
     const k=4*(row*w+sx),out=4*(j*pitchPixels+i)
-    const delta=(i-shineX)/spread
+    const delta=(i-shineX)*invSpread
     const glitter=gain*(Math.max(0,wave-.87)*590+15)/(1+delta*delta)
     const flash=glitter*(night?.56:evening?1.31:1),lit=gain*wave*11
-    data[out]=reflection[k]*(1-wash)+wash*13+lit+flash
-    data[out+1]=reflection[k+1]*(1-wash)+wash*114+lit+flash*(evening?.68:.94)
-    data[out+2]=reflection[k+2]*(1-wash)+wash*117+lit+flash*(evening?.32:.85)
+    data[out]=reflection[k]*reflect+tintR+lit+flash
+    data[out+1]=reflection[k+1]*reflect+tintG+lit+flash*(evening?.68:.94)
+    data[out+2]=reflection[k+2]*reflect+tintB+lit+flash*(evening?.32:.85)
     data[out+3]=255
    }
   }

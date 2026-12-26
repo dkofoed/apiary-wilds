@@ -73,6 +73,9 @@ for(let i=0;i<45;i++){
  detail.drawNear(world,pose,390,844,1,.03)
 }
 assert.ok(surfaces<=8)
+tiles=0
+detail.drawNear(null,pose,390,844,1,.03)
+detail.capture(world,390,844)
 detail.sample(Array(50).fill(41))
 detail.drawNear(world,pose,844,390,.61,.03)
 const p=game.profile()
