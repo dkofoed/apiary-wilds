@@ -58,6 +58,7 @@ const beeAudio=(()=>{
    }
    set(level*strength,dir,tone*(1+agitation*2),.928+agitation+i*.013+.017*Math.sin(t+i),t)
   })
+  if(points&&walkMode.flying>=0)return solo(.054+.027*walkMode.pace,0,1600,1.03+.17*walkMode.pace+.01*Math.sin(t*6),t)
   const u=t%7.4-3.7
   solo(.135*clamp((4.8-near)/3.65,0,1)*Math.exp(-3*u*u),Math.tanh(2.4*u),2300,1.05-.11*Math.tanh(u*3),t)
  }

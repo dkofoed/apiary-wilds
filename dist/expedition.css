@@ -1,0 +1,116 @@
+#dock [data-act="fly"] img{transform:scale(1.23) rotate(-9deg)}
+#walk{--rim:max(env(safe-area-inset-bottom),4.7vh);--instrument:clamp(103px,9.6vw,145px);--inset:max(3vw,env(safe-area-inset-right),env(safe-area-inset-left));--button:clamp(40px,5.2vh,53px)}
+.skyHud,.routeBar,.altitude{position:absolute;z-index:2;display:flex;align-items:center}
+.skyHud{top:max(2.8vh,env(safe-area-inset-top));left:var(--inset);right:var(--inset);justify-content:space-between;pointer-events:none}
+.skyHud button{pointer-events:all}
+.skyActions,.travelKeys,.returnHome{display:flex;align-items:center;gap:8px}
+#walkSound{display:contents}
+#walk .skyActions button{width:var(--button);height:var(--button)}
+#walk .skyActions button svg{width:52%;height:52%}
+#walk .skyActions .switchMode{width:auto;padding:0 18px;font-size:16px;text-transform:uppercase;letter-spacing:.06em;border-radius:50px}
+.expLocation{position:absolute;left:50%;transform:translateX(-50%);text-align:center;color:#fff4ce;text-shadow:0 2px 3px #39200d,0 0 10px #27201290;white-space:nowrap}
+.expLocation b{font:700 clamp(23px,3.45vh,39px)/1.08 Fraunces,serif;letter-spacing:-.025em}
+.expLocation small,.returnHome small,.travelKeys button,.radarBtn b{display:block;font-size:clamp(12px,1.55vh,16px);font-weight:700;letter-spacing:.085em;text-transform:uppercase}
+.expLocation small{margin-top:5px}
+.returnHome{padding:10px 19px 10px 14px;text-align:left;line-height:1.23;font-size:17px;border-radius:10px}
+.returnHome small{font-size:11px;color:var(--red);letter-spacing:.14em;margin-top:3px}
+.returnHome i,#wayArrow{display:grid;place-items:center;flex:none}
+.returnHome i{border:1px solid #9a5637;border-radius:50%;color:#a33720;width:32px;height:32px}
+#walk .radarBtn{width:var(--instrument);right:var(--inset);bottom:var(--rim);border:3px solid #ffecbe;box-shadow:0 0 0 2px #63381c,0 4px 16px #301a0e88}
+#walk #radar{border-radius:50%;border:2px solid #743c28}
+.radarBtn b{position:absolute;bottom:-10px;background:var(--paper);padding:2px 14px;border:1px solid var(--edge);border-radius:6px;box-shadow:0 1px 1px var(--edge)}
+#walk #stick{width:var(--instrument);left:var(--inset);bottom:var(--rim)}
+.altitude{right:calc(var(--inset) + var(--instrument) * .5);bottom:calc(var(--rim) + var(--instrument) + 22px);transform:translateX(50%);flex-direction:column;gap:9px}
+.altitude button{width:48px;height:48px;display:grid;place-items:center;border-radius:50%;touch-action:none}
+.altitude button:active,.travelKeys .engaged,.returnHome:hover,.travelKeys button:hover{background:#ffda87}
+#ascend svg{transform:rotate(180deg)}
+.routeBar{left:50%;transform:translateX(-50%);bottom:var(--rim);flex-direction:column;gap:10px;pointer-events:none}
+.routeBar button{pointer-events:auto}
+#expGuide{display:flex;gap:9px;align-items:center;justify-content:center;letter-spacing:.01em;text-transform:none;padding:14px 21px;white-space:nowrap;font-size:clamp(16px,2.1vh,21px);line-height:1.2}
+#toGoal{color:#ffdf95;border-left:1px solid #fff2d866;padding-left:11px}
+#wayArrow svg{color:#ffe7a9;width:1em;height:1em}
+.travelKeys button{padding:10px 18px;letter-spacing:.055em;border-radius:7px}
+#walk .routeBar #walkTip{position:static;transform:none;white-space:normal;width:max-content;max-width:90vw;line-height:1.3;padding:7px 14px;font-size:14px;background:#2e251acc;border:none;box-shadow:none;color:#fff1c7;border-radius:9px;font-weight:400}
+#chart{border-radius:9px;width:100%;height:auto;border:1px solid #a57446;box-shadow:0 2px #c39157}
+.mapTabs{display:flex;gap:6px}
+.mapTabs button{flex:1;padding:9px 4px;font-size:15px}
+.expList{display:grid;gap:8px}
+.expList .choice{padding:8px 10px}
+.expList .choice img{height:58px;object-fit:contain}
+.specimen{display:flex;align-items:center;gap:18px;background:linear-gradient(130deg,#f2cd91,#fcebc6);border:1px solid #c0945e;border-radius:10px;padding:12px}
+.specimen img{width:34%;height:112px;object-fit:contain;filter:drop-shadow(0 4px 3px #69362039)}
+.specimen b{font:700 21px Fraunces,serif}
+.specimen small{display:block;margin-top:6px}
+.sightings{display:flex;gap:2%}
+.sightings img{object-fit:contain;width:15%;height:65px;filter:brightness(0);opacity:.26}
+.sightings img.seen{opacity:1;filter:none}
+.waggle{display:grid;place-items:center;height:104px;position:relative}
+.waggle img{width:57px;position:absolute;animation:waggle 2.1s ease-in-out infinite}
+.waggle:before{content:"∞";font:144px/.7 Fraunces;color:#cb833e66}
+@keyframes waggle{0%,50%,100%{transform:translate(0,0) rotate(-26deg)}12%{transform:translate(-36px,-23px) rotate(-90deg)}25%{transform:translate(-67px,0) rotate(-180deg)}38%{transform:translate(-36px,23px) rotate(-285deg)}62%{transform:translate(36px,-23px) rotate(90deg)}75%{transform:translate(67px,0) rotate(180deg)}88%{transform:translate(36px,23px) rotate(285deg)}}
+@media(prefers-reduced-motion:reduce){.waggle img{animation:none}}
+@media(max-width:940px){
+ #walk{--button:38px}
+ .expLocation{left:46%}
+ .expLocation b{font-size:23px}
+ .expLocation small{font-size:12px}
+ .returnHome{font-size:15px;padding:9px 13px}
+ .skyActions{gap:5px}
+ #walk .skyActions .switchMode{padding:0 14px;font-size:14px}
+ #dock .item{width:10vw}
+}
+@media(max-width:750px) and (orientation:portrait),(max-aspect-ratio:4/5){
+ #dock{width:min(97%,594px);padding:9px 6px}
+ #dock .item{width:13.5%;font-size:clamp(9px,2.47vw,14px);letter-spacing:0}
+ #advance{width:18%;font-size:clamp(10px,2.63vw,14px)}
+ #walk{--button:36px;--inset:3%;--instrument:clamp(81px,22vw,115px);--rim:max(4.7vh,env(safe-area-inset-bottom))}
+ .skyHud{top:max(14px,env(safe-area-inset-top))}
+ .expLocation{top:calc(100% + 14px);left:50%}
+ .expLocation b{font-size:25px}
+ .returnHome{gap:4px;padding:9px 10px;font-size:13px}
+ .returnHome i{width:22px;height:22px}
+ .returnHome small{font-size:9px}
+ #walk .skyActions .switchMode{padding:0 13px}
+ .routeBar{bottom:calc(var(--rim) + var(--instrument) + 15px);gap:8px}
+ .travelKeys{position:absolute;top:calc(100% + 12px);flex-direction:column;gap:8px}
+ .travelKeys button{padding:9px 18px;min-width:128px}
+ #walk .routeBar #walkTip{font-size:12px;padding:6px 10px}
+ #expGuide{padding:13px 14px;font-size:15px}
+ #walk .marker{max-width:31vw;font-size:clamp(10px,2.9vw,13px);padding:7px}
+ .altitude{bottom:calc(var(--rim) + var(--instrument) + 82px);right:8%;gap:8px}
+ .altitude button{width:42px;height:42px}
+}
+@media(max-height:525px) and (orientation:landscape){
+ #walk{--rim:max(5vh,env(safe-area-inset-bottom));--button:34px;--instrument:clamp(68px,20vh,92px)}
+ .skyHud{top:max(7px,env(safe-area-inset-top))}
+ .returnHome{line-height:1;font-size:13px}
+ .returnHome small{font-size:9px}
+ .returnHome i{width:23px;height:23px}
+ .expLocation b{font-size:21px}
+ .expLocation small{font-size:10px;letter-spacing:.03em;margin-top:1px}
+ .altitude{bottom:calc(var(--rim) + var(--instrument) + 14px);gap:6px}
+ .altitude button{height:38px;width:38px}
+ .travelKeys button{padding:7px 13px;font-size:11px}
+ #expGuide{font-size:14px;padding:10px 15px}
+ .routeBar{gap:6px}
+ #walk .routeBar #walkTip{font-size:12px;padding:4px 9px}
+ #dock .item{font-size:clamp(9px,1.54vw,12px);width:min(10.6vw,78px)}
+ #advance{font-size:12px}
+}
+@media(max-width:700px) and (orientation:landscape){
+ .expLocation{display:none}
+ #advance{padding:8px}
+}
+@media(max-width:370px){
+ #walk{--button:32px}
+ .skyActions{gap:3px}
+ #walk .skyActions .switchMode{font-size:12px;padding:0 10px}
+ .returnHome i{display:none}
+ .travelKeys button{min-width:111px}
+}
+
+
+body:has(#walk:not([hidden])) #toast{bottom:auto;top:22%;font-size:14px;max-width:80%}
+body.still .waggle img{animation:none}
+#expGuide,#walk .radarBtn,#walk .marker{touch-action:manipulation}
+#chart{cursor:pointer}

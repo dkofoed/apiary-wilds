@@ -2,7 +2,7 @@
 // when the player rotates the view or walks between the hives.
 function growMeadow(grass,home,plants){
  const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{willReadFrequently:true}),r=rng(4338)
- const n=2048,units=82
+ const n=2048
  canvas.width=canvas.height=n
  for(let j=0;j<4;j++)for(let i=0;i<4;i++){
   g.save();g.translate(512*(i+i%2),512*(j+j%2));g.scale(i%2?-1:1,j%2?-1:1);g.drawImage(grass,0,0,512,512);g.restore()
@@ -14,30 +14,16 @@ function growMeadow(grass,home,plants){
   glow.addColorStop(0,color);glow.addColorStop(1,color.slice(0,7)+'00')
   g.fillStyle=glow;g.fillRect(-size,-size,2*size,2*size);g.restore()
  }
- for(let i=0;i<450;i++)pool(r()*n,r()*n,40+r()*156,r()<.58?'#152f2484':'#ffd141a3',.6+r()*.7)
- g.translate(1024,1024)
- for(let i=0;i<19;i++){
-  let x=(r()-.5)*1300,z=(r()-.5)*1300
-  if(Math.hypot(x,z)<270)continue
-  for(let k=0;k<74;k++)pool(x+(r()-.5)*232,z+(r()-.5)*176,10+45*r(),'#19221285')
+ for(let i=0;i<450;i++){
+  const x=r()*n,z=r()*n,size=40+r()*156,colour=r()<.58?'#152f2484':'#ffd141a3',depth=.6+r()*.7
+  for(let dx of [-n,0,n])for(let dz of [-n,0,n]){
+   if(x+dx+size<0||z+dz+size*depth<0||x+dx-size>n||z+dz-size*depth>n)continue
+   pool(x+dx,z+dz,size,colour,depth)
+  }
  }
- // A curved path of dry grass and stones.
- const path=z=>Math.sin(z/86)*29
- for(let z=101;z<768;z+=3)pool(path(z)+(r()-.5)*23,z,38+r()*35,'#d899512a')
- for(let i=0;i<6800;i++){
-  const z=101+r()*642,x=path(z)+(r()+r()+r()-1.5)*43,sz=.35+r()**4*1.7
-  g.fillStyle=r()<.63?'#72502485':'#ebcc8099';g.fillRect(x,z,sz,sz*.65)
- }
- for(let i=0;i<115000;i++){
-  const x=(r()-.5)*1780,z=(r()-.5)*1780
-  g.fillStyle=r()<.44?'#ffe67c87':'#1d36166f';g.fillRect(x,z,.75+r(),r()*2+.48)
- }
- for(let a of plants)pool(a.x*units+3,a.z*units,Math.max(6,a.size*57),'#14250c8a')
- for(let {x,z} of home){
-  g.save();g.translate(x*units,z*units)
-  g.shadowOffsetX=2;g.shadowOffsetY=4;g.shadowColor='#271608';g.shadowBlur=12
-  g.fillStyle='#22160460';g.beginPath();g.moveTo(-21,-25);g.lineTo(26,-24);g.lineTo(105,15);g.lineTo(95,69);g.lineTo(54,65);g.lineTo(-20,26);g.fill();g.restore()
-  pool(x*units,z*units,47,'#160f0cfb',1.15)
+ for(let k=0;k<72000;k++){
+  const x=r()*n,z=r()*n
+  g.fillStyle=k%2?'#ead28289':'#38391485';g.fillRect(x,z,.8+r(),1.5*r()+.48)
  }
  return new Uint32Array(g.getImageData(0,0,n,n).data.buffer)
 }
@@ -94,7 +80,10 @@ function walkHive(c,q,index,project,X,Z,materials){
    tri(A,B,D,true);tri(C,D,B,false)
 
   }
-  if(shade){c.fillStyle='rgba(32,20,14,'+shade+')';c.fill()}
+  if(shade){
+   c.fillStyle='rgba(32,20,14,'+shade+')'
+   c.beginPath();c.moveTo(A[0],A[1]);c.lineTo(B[0],B[1]);c.lineTo(C[0],C[1]);c.lineTo(D[0],D[1]);c.closePath();c.fill()
+  }
   c.restore()
  }
  function block(x,y,z,w,h,d,front,top=front,other=front){
@@ -109,16 +98,16 @@ function walkHive(c,q,index,project,X,Z,materials){
  block(0,8,0,41,2.3,52,dark,null)
  block(0,10.3,3.2,41,1.6,58,wood)
  block(0,11.9,0,40,1.2,50,'#241607',null)
- const ent=G.hives[index].screen>=G.day?18:12
+ const ent=!q.owner&&G.hives[index].screen>=G.day?18:12
  for(let x of [-1,1])block(x*(20-ent/2),11.9,0,ent,1.2,51,wood,null)
  let base=13
- for(let k=0;k<boxCount(G.hives[index]);k++){
+ for(let k=0;k<(q.boxes||boxCount(G.hives[index]));k++){
   const d=k<2?24:17,j=Math.min(2,k)
   block(0,base,0,40,d,51,wall[j],null,side[j]);base+=d
  }
  block(0,base,0,40,2.4,51,wood,null)
  block(0,base+2.4,0,43,5.4,54,rim,metal)
- if(G.hives[index].shade>=G.day)block(0,base+7.8,0,53,1,62,wood)
+ if(!q.owner&&G.hives[index].shade>=G.day)block(0,base+7.8,0,53,1,62,wood)
 }
 
 

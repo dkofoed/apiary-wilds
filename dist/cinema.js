@@ -86,6 +86,10 @@ function stamps(){
   ['Flower scout','Map three patches in one week on a walk.',!!G.tallies.trail,4],
   ['Queen breeder','Raise a daughter queen.',!!G.tallies.daughter,1],
   ['Neighbourly','Fill all three honey orders.',G.claims.length===3,3],
+  ['Waggle dance','Report both routes to one hive.',G.hives.some(h=>h.scouted?.n&&h.scouted?.p),4],
+  ['Far afield','Go 500 metres from home.',G.exploration?.best>=500,4],
+  ['Good company','Meet three neighbouring keepers.',Object.keys(G.exploration?.yards||{}).length>=3,1],
+  ['Wildlife book','Record all six animals.',Object.keys(G.exploration?.animals||{}).length===6,1],
   ['On call','Resolve five field reports.',G.completed>=5,2],
   ['Winter stores','Meet all three winter targets and harvest 6 kg.',G.harvest>=6&&G.hives.every(ready)||G.winterStamp,0]
  ]

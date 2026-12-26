@@ -46,7 +46,7 @@ function yard(){
  controls()
  $('hives').innerHTML=G.hives.map((h,i)=>'<button class="hive" style="--offset:'+(i-1)+'" data-act="inspect'+i+'" aria-label="Inspect Hive '+(i+1)+' · '+h.name+', '+(issue(h)||'Healthy')+'">'+yardStack(h)+'<span class="tag">'+(issue(h)?'<span class="signal warn">!</span>':'<span class="signal"></span>')+'<span>'+h.name+'<small>'+lines[h.stock.id][0]+'</small></span></span></button>').join('')
  fieldDisplay()
- $('dock').innerHTML=['Apiary','Walk','Journal','Tools','Harvest'].map((n,k)=>{const i=[0,4,1,2,3][k];return btn(n.toLowerCase(),'<img src="icon'+i+'.webp" alt="">'+n,'item'+(!i?' active':''))}).join('')+'<span class="divider"></span>'+btn('day',icon('next')+(G.day<42?'Next Day':'Results'),'gold').replace('<button','<button id="advance"')
+ $('dock').innerHTML=['Apiary','Walk','Fly','Journal','Tools','Harvest'].map((n,k)=>{const i=[0,4,5,1,2,3][k];return btn(n.toLowerCase(),'<img src="'+(i===5?'flight':'icon'+i)+'.webp" alt="">'+n,'item'+(!i?' active':''))}).join('')+'<span class="divider"></span>'+btn('day',icon('next')+(G.day<42?'Next Day':'Results'),'gold').replace('<button','<button id="advance"')
  document.querySelectorAll('.hive img').forEach(img=>img.onload=resize)
  resize()
 }
@@ -107,7 +107,7 @@ function help(){
  <h3>Walk the yard</h3><p>Choose Walk to explore with sound. Drag to look around and use the stick or WASD to move. Tap a hive to approach it, then inspect it.</p><h3>Inspect a hive</h3><p>Tap a hive and puff smoke to calm the bees. Lift off the metal lid and inner cover. Drag up on a numbered bar or tap to pull its frame. Flip the comb and look for eggs, curled larvae, tan capped brood and pale honey caps. Find the queen by her white dot.</p>
  <p>Set any honey supers and the upper deep aside to reach the lower brood box. Hang one frame on the rest while you examine another. Retrieve it and return it before moving the box. Close hive puts everything back automatically. Drag sideways to orbit. Add a super from Tools or with the top box open. Swap frames within a box to make room in the centre. Brood in the two outer positions on either end has a lower survival rate.</p>
  <h3>Care for the colony</h3><p>Open Field post under the calendar to find colonies asking for help. Act before the deadline or see how the colony copes on its own. Collect honey to fill orders and earn extra supplies. Count mites on the tray. High counts unlock mite care in Tools. Feed if stores run low. Choose a queen from the breeder or raise a daughter. Each season draws three different family lines, and workers gradually inherit new traits as they emerge. To send a frame to another colony, pull a deep frame and choose Swap.</p>
- <h3>Field stamps</h3><p>Visit the stamp book in your journal. Tap the white-marked queen on a frame to record a sighting. Use the camera in the yard or on a walk to make postcards. Change the light from the landscape menu below the title.</p><h3>Follow the season</h3><p>Use Next Day to advance time. Nectar ripens into honey and workers emerge after 21 game days. The Journal tracks changes each day. In Walk, choose Forage to find three patches each week and help the colony with the lightest stores. Spring, summer and autumn each last 14 days.</p>
+ <h3>Field stamps</h3><p>Visit the stamp book in your journal. Tap the white-marked queen on a frame to record a sighting. Use the camera in the yard or on a walk to make postcards. Change the light from the landscape menu below the title.</p><h3>Follow the season</h3><p>Use Next Day to advance time. Nectar ripens into honey and workers emerge after 21 game days. The Journal tracks changes each day. In Fly, choose your hive, find nectar and pollen, then report home before advancing the day. In Walk, choose Forage trail to find three patches each week and help the colony with the lightest stores. Spring, summer and autumn each last 14 days.</p>
  <small>Honeyvale uses simplified game rules. Real colonies need local beekeeping guidance.</small>`+btn('close','Got it','gold'))
 }
 function overview(){
@@ -120,7 +120,7 @@ function result(){
 function journal(i=0){
  let h=G.hives[i]
  const history=h.history.map((a,d)=>'<tr><td>'+(d+1)+'</td>'+a.map((v,k)=>'<td>'+(k<2?fmt(v):v.toFixed(2))+'</td>').join('')+'</tr>').reverse().join('')
- panel('Field journal',btn('album','Stamp book · '+stamps().filter(a=>a[2]).length+' / '+stamps().length,'stampBtn')+btn('almanac','Season records · Year '+((G.years?.length||0)+1))+'<div class="tabs">'+G.hives.map((x,j)=>btn('journal'+j,x.name,j===i?'gold':'soft')).join('')+'</div>'+trends(h)+'<div class="table"><table><thead><tr><th>Day</th><th>Bees</th><th>Brood</th><th>Honey</th><th>Pollen</th><th>Nectar</th></tr></thead><tbody>'+history+'</tbody></table></div><small>Daily colony totals. Stores shown in kilograms.</small><h3>Apiary notes</h3><div class="log">'+G.log.map(([d,m])=>'<p><b>Day '+d+'</b> '+m+'</p>').join('')+'</div>',true)
+ panel('Field journal',btn('album','Stamp book · '+stamps().filter(a=>a[2]).length+' / '+stamps().length,'stampBtn')+btn('almanac','Season records · Year '+((G.years?.length||0)+1))+'<div class="tabs">'+G.hives.map((x,j)=>btn('journal'+j,x.name,j===i?'gold':'soft')).join('')+'</div>'+forageRun.summary(h)+trends(h)+'<div class="table"><table><thead><tr><th>Day</th><th>Bees</th><th>Brood</th><th>Honey</th><th>Pollen</th><th>Nectar</th></tr></thead><tbody>'+history+'</tbody></table></div><small>Daily colony totals. Stores shown in kilograms.</small><h3>Apiary notes</h3><div class="log">'+G.log.map(([d,m])=>'<p><b>Day '+d+'</b> '+m+'</p>').join('')+'</div>',true)
 }
 
 
@@ -180,6 +180,7 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('click',e=>{
  const el=e.target.closest('[data-act]');if(!el||el.disabled)return
  let a=el.dataset.act,n=Number(a.slice(-1));chime(a==='mite'?850:480)
+ if(walkMode.action(a))return
  if(fieldAction(a))return
  if(a.startsWith('inspect'))return inspect(n)
  if(a.startsWith('view')){const h=G.hives[n];return inspect(n,edges.find(i=>canPick(h,h.frames[i])))}

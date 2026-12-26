@@ -309,14 +309,27 @@ function evolve(h,w){
    f.b[0]=n;laid+=n;eggs-=n;if(!eggs)break
   }
  }
+ // Each day's collection resolves when the calendar advances.
+ const bonus=k=>{
+  const f=h.scouted?.[k]
+  if(!f||G.day<=f.from||G.day>f.until+1)return 0
+  return f.amount*(w.icon==='rain'?.28:1)*clamp(h.bees/15000,.2,1)
+ }
+ const nectar=collect*.92
  const pollen=Math.min(.185*collect,Math.max(0,2.56-total(h,'p')))
- put(h,'p',pollen,[2,17,7,12,3,16,6,13,4,15],.074)
+ const pollenFrames=[2,17,7,12,3,16,6,13,4,15]
+ put(h,'p',pollen,pollenFrames,.074)
  const food=Math.min(collect*.92,Math.max(0,10-total(h,'h'))*.37)
  put(h,'n',food,nest.slice().reverse(),.28)
- put(h,'n',collect*.92-food,edges,.92)
+ put(h,'n',nectar-food,edges,.92)
+ // Store the extra forage only where comb is still available.
+ const p=Math.min(bonus('p'),Math.max(0,2.8-total(h,'p'))),n=bonus('n')
+ const scoutP=p?Math.max(0,p-put(h,'p',p,pollenFrames,.085)):0
+ const scoutN=n?Math.max(0,n-put(h,'n',n,edges,.3)):0
+ if(h.scouted)h.scoutReturn={day:G.day,p:scoutP,n:scoutN}
  const pressure=(boxCount(h)===2?1.35:boxCount(h)===4?-1.3:0)+(h.bees-21000)/5700+young/19000+s[5]/25-3.5+(w.flow>1?.9:0)
  h.growth=clamp(h.growth+(h.queen===null||G.day>29?-9:pressure+1.4*(r()-.5)),0,100)
- h.lastFlight=collect*.92;h.activity=laid;if(h.queen!==null&&G.day>h.queenDay&&(G.day-h.queenDay)%30===0)h.age++;h.alarm=Math.max(0,h.alarm-1.5)
+ h.lastFlight=nectar+scoutN;h.activity=laid;if(h.queen!==null&&G.day>h.queenDay&&(G.day-h.queenDay)%30===0)h.age++;h.alarm=Math.max(0,h.alarm-1.5)
  dailyCall(h,weather(G.day),r)
  record(h)
 }

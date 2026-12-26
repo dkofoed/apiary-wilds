@@ -1,0 +1,111 @@
+// A forager returns with a location, not a jar of honey. Only the workers
+// of the reporting colony exploit it, and only while the route is active.
+const forageRun=(()=>{
+ function data(){
+  return G.exploration??={yards:{},animals:{},reports:0,best:0,sorties:0}
+ }
+ function cargo(id){
+  const h=G.hives[id]
+  if(h.trip?.day!==G.day)h.trip={day:G.day,loads:[],used:[]}
+  return h.trip
+ }
+ function summary(h){
+  const latest=h.scoutReturn
+  const routes=Object.entries(h.scouted||{}).filter(([,a])=>a.until>=G.day)
+  const total=latest&&latest.day===G.day?Math.round((latest.p+latest.n)*1000):0
+  if(!routes.length&&!total)return ''
+  return '<div class="order"><h3>Forage flights</h3>'+
+   (total?'<p>Last flight · '+Math.round(latest.n*1000)+' g extra nectar · '+Math.round(latest.p*1000)+' g extra pollen</p>':'')+
+   routes.map(([k,a])=>'<div><b>'+a.name+'</b> · '+(k==='n'?'Nectar':'Pollen')+' · '+a.metres+' m at '+a.bearing+'° · '+(a.until-G.day+1)+' flights left</div>').join('')+'</div>'
+ }
+ function canSample(h,p){
+  const pack=cargo(h.id)
+  return !pack.used.includes(p.id)&&!pack.loads.some(a=>a.type===p.type)&&!pack.used.includes(p.type)
+ }
+ function sample(h,p,origin){
+  if(!canSample(h,p))return false
+  const pack=cargo(h.id)
+  const x=p.x-origin.x,z=p.z-origin.z
+  const from=Math.atan2(x,-z)*180/Math.PI
+  pack.loads.push({...p,bearing:Math.round((from+360)%360)%360,metres:Math.round(Math.hypot(x,z))})
+  save();return true
+ }
+ function report(h){
+  const bag=cargo(h.id)
+  if(!bag.loads.length||!h.bees)return []
+  const found=bag.loads.splice(0)
+  for(const p of found){
+   bag.used.push(p.id,p.type)
+   h.scouted??={}
+   h.scouted[p.type]={from:G.day,until:G.day+2,name:p.name,amount:p.amount,bearing:p.bearing,metres:p.metres}
+   memo(h,'Waggle dance · '+p.name+' · '+p.metres+' m at '+p.bearing+'° · '+(p.type==='n'?'Nectar':'Pollen')+' route for three days.')
+  }
+  data().reports+=found.length
+  tally('dance');save()
+  return found
+ }
+ const wing=document.createElement('canvas')
+ wing.width=428;wing.height=210
+ const u=wing.getContext('2d')
+ const glaze=u.createLinearGradient(40,15,294,190)
+ ;['#f7ffe586','#a2d9d28f','#ffffffb0','#e6ceb760','#fff1d191'].forEach((colour,i)=>glaze.addColorStop(i/4,colour))
+ function vein(points,weight=2){
+  u.beginPath()
+  for(let [x,y] of points)u.lineTo(x,y)
+  u.strokeStyle='#663c2080';u.lineWidth=weight;u.stroke()
+  u.strokeStyle='#fffddead';u.lineWidth=1;u.stroke()
+ }
+ for(let k=1;k>=0;k--){
+  u.save()
+  if(k){u.translate(0,0);u.rotate(.265);u.scale(.72,.7)}
+  u.beginPath();u.moveTo(2,101);u.bezierCurveTo(90,71,244,5,332,12);u.bezierCurveTo(432,22,442,64,387,102);u.bezierCurveTo(249,194,88,132,2,101)
+  u.fillStyle=glaze;u.fill();u.lineWidth=5;u.strokeStyle='#e1a059c4';u.stroke()
+  u.clip()
+  vein([[0,102],[150,68],[280,37],[342,13]],6)
+  vein([[0,101],[134,90],[215,73],[280,37],[384,29]],4)
+  vein([[20,108],[123,107],[150,68],[168,36]],3)
+  vein([[138,93],[174,109],[247,106],[271,70],[348,53],[380,12]],4)
+  vein([[215,73],[228,101],[203,157]])
+  vein([[254,105],[309,98],[340,114],[387,102]])
+  vein([[308,99],[301,65],[271,70],[269,43]])
+  vein([[131,98],[103,148]])
+  vein([[349,51],[373,81],[422,63]])
+  u.restore()
+ }
+ function pilot(c,pic,t,w,h,bank,speed,rise,first){
+  if(first){
+   c.save()
+   for(let k of [-1,1]){
+    c.translate(w*.5,h)
+    c.scale(k,1)
+    const s=Math.min(w,h)
+    c.beginPath();c.moveTo(.12*s,.026*s);c.quadraticCurveTo(.19*s,-.07*s,.32*s,-.112*s+.01*s*Math.sin(4*t+k))
+    c.lineWidth=s*.008;c.strokeStyle='#5326049e';c.lineCap='round';c.stroke()
+    c.scale(k,1);c.translate(-w*.5,-h)
+   }
+   c.restore();return
+  }
+  if(!pic.naturalWidth)return
+  c.save()
+  const s=Math.min(h*.166,w*.235)
+  c.translate(w*.5-s*bank*.21,h*.61+s*(.026*Math.sin(t*4.8)-rise*.06))
+  c.rotate(bank*.26)
+  const beat=t*73
+  c.shadowColor='#33190c38';c.shadowBlur=4
+  c.drawImage(pic,-s*.298,-s*.31,s*.596,s)
+  c.shadowBlur=0
+  for(let sign of [-1,1]){
+   for(let j=2;j>=0;j--){
+    c.save();c.scale(sign,1);c.translate(.114*s,-.027*s)
+    const a=Math.sin(beat-j*.56+sign*.015)
+    c.rotate(-.19+.32*a+bank*.05*sign)
+    c.scale(1-.15*a*a,.78+.19*Math.cos(beat-j*.56))
+    c.globalAlpha=j===0?.84:.19
+    c.drawImage(wing,-s*.02,-s*.237,.97*s,.48*s);c.restore()
+   }
+  }
+  c.restore()
+ }
+ return {data,cargo,report,sample,canSample,pilot,summary}
+})()
+

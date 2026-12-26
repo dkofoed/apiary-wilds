@@ -1,0 +1,178 @@
+// Coordinates in metres, positive X east and negative Z north. Cells are
+// regenerated from their coordinates, so there is no save per tile explored.
+const wilds=(()=>{
+ const {sin,cos,floor,hypot,imul,abs,min,max}=Math
+ const places=['Fireweed Ridge','Birch Hollow','Dawn Orchard','Cedar Lake','Glasswater','Foxglove Meadow']
+ const species=['Sunflowers','Lavender','Cosmos','Daisies','Lupines','Poppies']
+ const wildlife={fox:'Red fox',doe:'Deer',rabbit:'Cottontail',goat:'Mountain goat',duck:'Mallard',elk:'Bull elk'}
+ const hosts=['Mara','Louis','Jules','Annie','Elodie','Stan','Ruth','Ida','Oscar','Lily','Faye','Ada']
+ const starts=['Juniper','Redwing','Sunrise','Marigold','Clover','Westwind','Fern','Sparrow','Sundial','Oriole','Thistle','Twin Cedar','Silverbell','Rosehip','Finch','Fernwood']
+ const ends=['Hill','Vale','Point','Crossing','Hollow','Gardens','House','Grove','Farm','Rise','Bluff','Glade','Field','Bend','Heights']
+ const home={x:0,z:0,id:'home',name:'Home apiary',kind:'home'}
+ const named=[
+  ['Maple & Finch',21,-34,'Faye',2],['Bluebell Wood',-39,12,'Oscar',4],['Thistle Hill',6,55,'Mara',3],['Cedar Hollow',-54,-61,'Ada',5]
+ ]
+ const nearby=named.map(([name,x,z,keeper,count],i)=>({name,x,z,keeper,count,kind:'yard',id:'local'+i}))
+ const height=new Float32Array(512*512),pigment=new Uint32Array(512*512)
+ const cells=new Map()
+ let seed=0,startScene=3,phase=0,centerX=Infinity,centerZ=Infinity
+ let yards=[],patches=[],critters=[],trees=[],near=[],plots=[]
+ function random(a,b,k){return stream(seed^imul(1079449,k),a,b)}
+ function initialize(s,scene){
+  seed=s;startScene=scene;phase=(s%2003)*.013
+  cells.clear();centerX=centerZ=Infinity
+ }
+ // A level clearing, then hills and lake basins. The four nearest
+ // neighbours have their own raised clearings.
+ function land(x,z){
+  const r=x*x+z*z
+  if(r<=55)return 1.62
+  const lake=max(0,1-((x+11)**2*.00345+(z+24)**2*.0052))
+  const base=2.12+1.74*sin(.068*x+.027*z+phase)+1.55*sin(.057*z-.021*x)+.97*sin(.12*x-.086*z+phase*3)+.35*cos(.21*z+.164*x)
+  let level=base
+  if(r<6400){
+   const k=min(1,(r-55)/1350)
+   level=1.62+(base-1.62)*k*k*(3-2*k)
+   if(lake>0)level=min(level,1.85-4.6*lake)
+   for(let i=0;i<nearby.length;i++){
+    const a=nearby[i],ds=(x-a.x)**2+(z-a.z)**2
+    if(ds<225)level=max(level,2.15-.016*ds)
+   }
+   if(r<230)level=max(level,1.6-.005*r)
+  }
+  // Keep an apron of dry ground under the far side of Cedar Hollow.
+  if(r>=6400&&r<9600){const d=(x+54)**2+(z+61)**2;if(d<225)level=max(level,2.15-.016*d)}
+  return level
+ }
+ function region(x,z,y=land(x,z)){
+  if(x*x+z*z<260)return startScene
+  if(y<=.42)return 4
+  if(y>4.12)return 0
+  const n=sin(.039*x+phase)+cos(.052*z+phase*3)+.41*cos(.072*x+.033*z)
+  return n<-.86?2:n<.18?5:n<1.1?1:3
+ }
+ function path(x,z){return abs(x-2.32*sin(.089*z)-1.15*sin(.024*z))}
+ function idx(x,z){return (floor(x*2)&511)+((floor(z*2)&511)<<9)}
+ function ground(x,z){
+  const u=x*2,v=z*2,a=floor(u),b=floor(v),f=u-a,g=v-b
+  const p=a&511,q=(a+1)&511,o=(b&511)<<9,n=((b+1)&511)<<9
+  return (height[o+p]*(1-f)+height[o+q]*f)*(1-g)+(height[n+p]*(1-f)+height[n+q]*f)*g
+ }
+ function pack(r,g,b){return (min(255,max(0,r))|0)|(min(255,max(0,g))<<8)|(min(255,max(0,b))<<16)}
+ function shade(x,z,d){
+  const w=sin(.72*x+z*.43)+cos(.87*z-x*.665)+sin(.35*z-.39*x)
+  if(d<=0){
+   let v=max(.03,1+d*.68)
+   return pack(18+35*v,98+97*v+w*4,124+66*v+w*3)
+  }
+  if(d<.21)return pack(180+w*10,165+w*8,113+w*7)
+  const pathWidth=path(x,z)
+  const dirt=max(0,min(1,(1.19+w*.061-pathWidth)*1.19))*max(0,min(1,(x*x+z*z-1)*.18))
+  const k=region(x,z,d),deeper=.95+.082*w+.078*cos(.22*z)+.075*sin(.45*x+z*.15)
+  const red=k===3?96:k===1?121:k===0?147:k===2?138:156
+  return pack(red*deeper*(1-dirt)+dirt*(192+w*9),148*deeper*(1-dirt)+dirt*(143+w*7),(46*deeper+13*sin(.19*x+z*.145))*(1-dirt)+dirt*(80+w*5))
+ }
+ function spot(x,z,id,tag,rich){
+  const pollen=id%2===0
+  return {x,z,id:tag,name:species[id],species:id,pic:id<3?'bloom'+id:'wild'+(id-3),kind:'patch',
+   type:pollen?'p':'n',rich,amount:(pollen?.095:.26)*rich}
+ }
+ function visitor(x,z,animal,id,dir=1){
+  return {x,z,pic:animal,kind:'animal',id,name:wildlife[animal],dir,size:({fox:.67,doe:1.39,rabbit:.39,goat:1.17,duck:.48,elk:2.35})[animal]}
+ }
+ function makeTile(i,j){
+  const rand=random(i,j,32),x=i*16,z=j*16,tile={i,j,plants:[],fauna:[],sites:[],beds:[],details:null}
+  for(let v=0;v<32;v++){
+   let index=idx(x,z+v*.5)
+   for(let u=0;u<32;u++){
+    const X=x+u*.5,Z=z+v*.5,d=land(X,Z)
+    height[index+u]=max(0,d);pigment[index+u]=shade(X,Z,d)
+   }
+  }
+  const add=(X,Z,pic,size)=>tile.plants.push({x:X,z:Z,pic,size,flip:rand()>.5})
+  const far=hypot(x+8,z+8)
+  // One bee farm per 96 metre district, with the nearest four hand-placed.
+  if(i%6===0&&j%6===0&&(i||j)){
+   let X=x+5,Z=z+6
+   for(let k=0;k<8&&(land(X,Z)<.85||land(X+3,Z-4)<.5);k++){X=x+rand()*23-7;Z=z+rand()*23-7}
+   if(land(X,Z)>.6&&land(X+3,Z)>.14&&land(X-3,Z)>.14&&land(X,Z+3)>.14&&land(X,Z-3)>.14){
+    tile.sites.push({name:starts[floor(rand()*starts.length)]+' '+ends[floor(rand()*ends.length)],x:X,z:Z,id:'yard'+i+','+j,kind:'yard',
+      keeper:hosts[floor(rand()*hosts.length)],count:2+floor(rand()*4)})
+   }
+  }
+  const chance=rand()
+  if(far>19&&chance<.66){
+   const X=x+3+rand()*10,Z=z+3+rand()*10
+   if(land(X,Z)>.34&&path(X,Z)>1.5&&!tile.sites.length)
+    tile.beds.push(spot(X,Z,floor(rand()*6),'b'+i+','+j,1+rand()*.97))
+  }
+  if(far>15&&rand()<.45){
+   const X=x+rand()*12+2,Z=z+rand()*12+2,d=land(X,Z)
+   const kind=d<=0?'duck':d>4?'goat':d<1.2?'doe':['rabbit','fox','doe','elk','rabbit'][floor(rand()*5)]
+   tile.fauna.push(visitor(X,Z,kind,'a'+i+','+j,rand()>.5?1:-1))
+  }
+  for(let n=0;n<19;n++){
+   const X=x+rand()*16,Z=z+rand()*16,d=land(X,Z)
+   if(d<.14||path(X,Z)<1.3||X*X+Z*Z<118||tile.sites.some(a=>hypot(X-a.x,Z-a.z)<7)||nearby.some(a=>hypot(X-a.x,Z-a.z)<6))continue
+   if(X>-14&&X<18&&Z<0&&Z>-29)continue
+   const b=region(X,Z,d),t=rand()
+   if(n<(b===3?9:b===2?6:b===1?5:2)){
+    const pic=b===2?t<.75?'cherry':'oak':b===0||b===3||t<.39?'fir':'oak'
+    add(X,Z,pic,(pic==='fir'?7:pic==='cherry'?4:5)*(.74+rand()*.92))
+   }else if(rand()<.52)add(X,Z,t>.45?'rocks':'shrub',.48+rand()*(b===0?2.1:1.08))
+  }
+  return tile
+ }
+ function detail(tile){
+  if(tile.details)return tile.details
+  const r=random(tile.i,tile.j,79),a=[]
+  for(let k=0;k<190;k++){
+   const x=tile.i*16+r()*16,z=tile.j*16+r()*16
+   if(path(x,z)<.85||land(x,z)<.04||x*x+z*z<63)continue
+   const id=floor(r()*5)
+   if(k<34){
+    const pic=['wild0','wild1','wild2','bloom2','bloom1'][id]
+    for(let j=0;j<4;j++)a.push({x:x+r()*1.15,z:z+r()*1.2,pic,size:.25+r()*.43,flip:r()<.5})
+   }else a.push({x,z,pic:'tuft'+id,size:.16+r()*.2})
+  }
+  return tile.details=a
+ }
+ const byDistance=(x,z)=>(a,b)=>(a.x-x)**2+(a.z-z)**2-(b.x-x)**2-(b.z-z)**2
+ function streamAround(x,z){
+  const i=floor(x/16),j=floor(z/16)
+  if(i===centerX&&j===centerZ)return false
+  centerX=i;centerZ=j
+  for(const [k,q] of cells)if(abs(q.i-i)>6||abs(q.j-j)>6)cells.delete(k)
+  yards=nearby.slice()
+  patches=[spot(-4.8,-8.5,1,'lavender',1.18),spot(6.7,-9.4,0,'sunflowers',1.25),spot(12,4,2,'cosmos',1.46),spot(-14,8.6,5,'poppies',1.26)]
+  critters=[visitor(-5.7,-4.8,'fox','home-fox'),visitor(5.6,-5.7,'doe','home-doe',-1),visitor(-3.7,5.2,'rabbit','home-rabbit',-1),visitor(-9,-19,'duck','lake-duck'),visitor(-11.1,-20,'duck','lake-drake',-1)]
+  trees=[{x:-9,z:-8,pic:'fir',size:9},{x:12,z:-12,pic:'cherry',size:6.8},{x:-8,z:-12,pic:'fir',size:7.3},{x:16,z:-17,pic:'oak',size:6.9},{x:-6.8,z:-5.4,pic:'rocks',size:.95}]
+  near=[];plots=[]
+  for(let dz=-6;dz<=6;dz++)for(let dx=-6;dx<=6;dx++){
+   const k=(i+dx)+','+(j+dz)
+   let q=cells.get(k)
+   if(!q){q=makeTile(i+dx,j+dz);cells.set(k,q)}
+   yards.push(...q.sites);patches.push(...q.beds)
+   if(abs(dx)<=4&&abs(dz)<=4){trees.push(...q.plants);critters.push(...q.fauna)}
+   if(abs(dx)<3&&abs(dz)<3)near.push(q)
+  }
+  for(const a of yards){
+   if(hypot(a.x-x,a.z-z)>90)continue
+   const bearing=Math.atan2(-a.x,-a.z),s=sin(bearing),c=cos(bearing)
+   const local=(right,front)=>({x:a.x+right*c+front*s,z:a.z-right*s+front*c})
+   const cabin=local(2.17,-4.3)
+   if(land(cabin.x,cabin.z)>.04)trees.push({...cabin,pic:'lodge',size:4.8,yard:a})
+   for(let k=0;k<a.count;k++)plots.push({...local((k-(a.count-1)/2)*1.55,.15*cos(k)),a:bearing+.08*sin(k),n:k%3,boxes:2+(k+a.count)%3,owner:a})
+  }
+  for(const p of patches){
+   if(hypot(p.x-x,p.z-z)>70)continue
+   const r=random(floor(p.x),floor(p.z),62)
+   for(let k=0;k<10;k++)trees.push({pic:p.pic,x:p.x+(k?2*r()-1:0),z:p.z+(k?2*r()-1:0),size:k?.59+r()*.61:1.18,flip:k%2,bed:p})
+  }
+  return true
+ }
+ return {initialize,streamAround,land,ground,path,idx,region,places,species,wildlife,height,pigment,home,byDistance,detail,
+  get tiles(){return cells.size},get yards(){return yards},get trees(){return trees},get animals(){return critters},
+  get patches(){return patches},get plots(){return plots},get near(){return near}}
+})()
+
