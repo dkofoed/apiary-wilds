@@ -10,16 +10,17 @@ function resize(){
 addEventListener('resize',resize);addEventListener('load',resize)
 function fly(t){
  const ctx=$('air').getContext('2d'),w=innerWidth,H=innerHeight,rain=weather(G.day).icon==='rain'
- ctx.clearRect(0,0,w,H);atmosphere(ctx,w,H,t,rain)
+ ctx.clearRect(0,0,w,H);atmosphere(ctx,w,H,t,rain);scenery(ctx,w,H,t,rain)
  for(let i=0;i<(rain?135:65);i++){
  const x=(i*1783+Math.sin(i+t*.4)*19+t*(rain?85:8))%w,y=(i*278+t*(rain?620:8)+Math.cos(t*.34+i)*30)%H
  ctx.fillStyle=rain?'#e6f3ff66':'rgba(255,245,169,'+(.38+.36*Math.sin(t*1.7+i))+')'
  ctx.beginPath();ctx.ellipse(x,y,rain?.7:1.6,rain?8:1.6,-.18,0,Math.PI*2);ctx.fill()
  }
  anchors.forEach(([x,y,s],i)=>{
- let n=Math.min(rain?3:18,Math.floor(G.hives[i].bees/1550))
+ let hive=G.hives[i],n=Math.ceil(traffic(hive)*17)
+ landing(ctx,hive,x,y,s,t)
  for(let j=0;j<n;j++){
- const k=i*23+j,phase=(t*(.084+.03*Math.sin(k))+k*.4321)%1,range=Math.sin(phase*Math.PI),dir=k%2?1:-1,
+ const k=i*23+j,phase=(t*(.079+.03*Math.sin(k)+.016*tone(hive))+k*.4321)%1,range=Math.sin(phase*Math.PI),dir=k%2?1:-1,
  X=x+dir*s*range*(.34+.76*(.5+.5*Math.sin(8*k))+.09*Math.cos(5*t+k))+.1*s*Math.sin(t*2+k),
  Y=y-s*range*(.08+.72*(.5+.5*Math.cos(3.2*k))+.11*Math.cos(3*t+k))+.037*s*Math.cos(k+t*6)
  ctx.save();ctx.translate(X,Y);ctx.rotate(.4*Math.sin(k+t*4));const a=clamp(s/235,.7,1.45)*(.8+range*.45)
@@ -31,7 +32,7 @@ function fly(t){
 }
 function animate(time){
  requestAnimationFrame(animate)
- if(time-last<33||document.hidden||$('pop').open)return
+ if(time-last<(active<0&&!walkMode.on&&G.still?120:14)||document.hidden||$('pop').open)return
  last=time
  const t=G.still?0:time*.001
  if(active<0&&walkMode.on){walkMode.tick(time,t);return}
@@ -72,6 +73,7 @@ function drawComb(f,h){
  }
  const border=ctx.createLinearGradient(0,0,0,H);border.addColorStop(0,'#361602ac');border.addColorStop(.055,'#39170400');border.addColorStop(.93,'#39170400');border.addColorStop(1,'#3917047a')
  ctx.fillStyle=border;ctx.fillRect(0,0,w,H)
+ if(h.call?.frame===f.id&&!side)swarmCells(ctx,w,H)
  swarm=[]
  if(h.bees&&h.queen===f.id&&side===0)swarm.push({queen:1,x:835,y:H*.5,k:rand()*6})
  for(let i=0;i<Math.min(82,h.bees/400*(brood(f)?1:.48))*work.density();i++){
@@ -84,14 +86,13 @@ function drawComb(f,h){
 function crawl(t){
  const c=$('bees');if(!c)return
  const ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height)
- ctx.shadowColor='#230d01c2';ctx.shadowOffsetY=4;ctx.shadowBlur=5
+
  for(const bug of swarm){
  const {queen,x,y,k}=bug
  let b=bugs[queen],s=queen?103:71+9*Math.sin(k)
  if(!b.naturalWidth)continue
- bug.cx=x+16*Math.cos(.55*t+k);bug.cy=y+13*Math.sin(.46*t+2*k);ctx.save();ctx.translate(bug.cx,bug.cy);ctx.rotate(k+.89*Math.sin(.67*t+k)+.11*Math.sin(t*2.4+k));ctx.drawImage(b,-s/2,-s*.6667,s,s*1.3333);ctx.restore()
+ bug.cx=x+16*Math.cos(.55*t+k);bug.cy=y+13*Math.sin(.46*t+2*k);ctx.save();ctx.translate(bug.cx,bug.cy);ctx.rotate(k+.89*Math.sin(.67*t+k)+.11*Math.sin(t*2.4+k));ctx.drawImage(beeStamp(b),-s*.65,-s*.785,s*1.30,s*1.64);ctx.restore()
  }
- ctx.shadowColor='transparent'
  if(lens||zoom){
  const [x,y]=lens||[730,c.height/2],r=zoom?202:127
  ctx.save();ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.clip()
@@ -126,3 +127,64 @@ function ambience(){
  document.addEventListener('visibilitychange',()=>{if(document.hidden)sound.suspend();else if(!muted)sound.resume()})
 }
 
+
+// Cache the soft penumbra once, rather than blurring dozens of wings per frame.
+function beeStamp(img){
+ if(img.stamp)return img.stamp
+ const tile=img.stamp=document.createElement('canvas');tile.width=156;tile.height=197
+ const g=tile.getContext('2d')
+ g.shadowColor='#230d01c2';g.shadowOffsetY=6;g.shadowBlur=8;g.drawImage(img,18,14,120,160)
+ return tile
+}
+const flightPic=new Image();flightPic.src='flight.webp'
+function landing(c,h,x,y,s,t){
+ if(!h.bees||!bugs[0].naturalWidth)return
+ const beard=danger(h)==='heat',fighting=['raid','wasps'].includes(danger(h))
+ const n=Math.ceil(h.bees/3700)+(beard?65:fighting?22:0)
+ const v=t*(fighting?4:1.2+.62*tone(h))
+ for(let j=0;j<n;j++){
+  let dx=Math.sin(j*3.33)*.235+.038*Math.cos(v+j),dy=.022*Math.cos(v+j*43)
+  if(beard&&j>6)dy-=.04*(1+Math.sin(j*13))+.12*(1-Math.abs(dx*3.9))*(.5+.5*Math.cos(j*19))
+  const a=Math.max(7,s*.062)
+  c.drawImage(bugs[0],x+dx*s-a*.5,y+dy*s-a*.63,a,a*1.32)
+ }
+}
+function scenery(c,w,h,t,wet){
+ if(wet||G.light==='dusk')return
+ if(G.scene===3){
+  const b=$('land').getBoundingClientRect(),light=$('lights').getContext('2d')
+  light.save()
+  for(let k=0;k<84;k++){
+   let a=Math.sin(t*1.6+.33*k+t*.017*k)
+   if(a<.15)continue
+   light.fillStyle='rgba(255,249,191,'+(.82*a**3)+')'
+   const x=b.x+(k*149.3%60*.01+.21)*b.width,y=b.y+(.501+.085*(.5+.49*Math.sin(k*45)))*b.height
+   light.fillRect(x+7*Math.sin(.8*t+k),y,2+k%9,1.4)
+  }
+  light.restore()
+ }
+ if(!t||!flightPic.naturalWidth)return
+ const u=t%21
+ if(u>5.7)return
+ const p=u/5.7,d=(1-Math.cos(6.28*p))*.5,s=(.035+.058*d)*Math.min(w,h)
+ c.save()
+ c.translate((w+2*s)*p-s,h*(.75-.105*d+.059*Math.sin(p*13)+.009*Math.sin(t*7)))
+ c.rotate(.25*Math.sin(p*9));c.drawImage(flightPic,-s*.5,-s*.55,s,s*1.055);c.restore()
+}
+function swarmCells(c,w,h){
+ const rand=rng(250)
+ for(const [x,y,scale] of [[405,h-166,.96],[484,h-132,.78],[1065,h-180,1]]){
+  c.save();c.translate(x,y);c.scale(scale,scale);c.rotate(.08)
+  c.beginPath();c.moveTo(-26,0);c.bezierCurveTo(-55,34,-18,129,-4,131);c.bezierCurveTo(22,138,48,24,27,0);c.closePath()
+  const g=c.createLinearGradient(-35,0,38,0)
+  ;['#964512','#ffd36a','#e29b42','#804117','#52230b'].forEach((a,i)=>g.addColorStop(i/4,a))
+  c.fillStyle=g;c.shadowColor='#200900e3';c.shadowOffsetY=12;c.shadowOffsetX=9;c.shadowBlur=13;c.fill()
+  c.shadowColor='transparent';c.clip()
+  for(let k=0;k<95;k++){
+   const x=rand()*74-37,y=rand()*134
+   c.beginPath();c.ellipse(x,y,4+rand()*5,5,rand(),0,7)
+   c.fillStyle='#702a0944';c.fill();c.lineWidth=2;c.strokeStyle='#ffe48488';c.stroke()
+  }
+  c.restore()
+ }
+}

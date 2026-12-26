@@ -58,6 +58,8 @@ function windowsAtDusk(c,x,y,w,h,t){
  }else if(G.scene===1){
   lamp(234,59,18,11,.13+.86*Math.max(0,Math.cos(t*1.8))**10)
   if(G.light==='dusk')for(let x of [157,195,273,308])lamp(x,190,8,9)
+ }else if(G.scene===3){
+  for(let x of [382,393,408])lamp(x,140,6,9)
  }else{
   for(let x of [82,140,322,381]){
    lamp(x,162,17,33,x<160?.71:.9)
@@ -80,13 +82,17 @@ function stamps(){
   ['Mite patrol','Mark every mite in a sample.',G.counted,2],
   ['Her Majesty','Tap a white-marked queen on a brood frame.',G.hives.some(h=>h.sighted),1],
   ['First batch','Extract your first jar of honey.',G.harvest>0,3],
-  ['Grand tour','Take a postcard in all three locations.',G.film===7,4],
+  ['Grand tour','Take a postcard in three locations.',(G.film||0).toString(2).split('1').length>=4,4],
+  ['Flower scout','Map three patches in one week on a walk.',!!G.tallies.trail,4],
+  ['Queen breeder','Raise a daughter queen.',!!G.tallies.daughter,1],
+  ['Neighbourly','Fill all three honey orders.',G.claims.length===3,3],
+  ['On call','Resolve five field reports.',G.completed>=5,2],
   ['Winter stores','Meet all three winter targets and harvest 6 kg.',G.harvest>=6&&G.hives.every(ready)||G.winterStamp,0]
  ]
 }
 function album(){
  const list=stamps()
- panel('Stamp book','<p>'+list.filter(x=>x[2]).length+' of 6 collected this season</p><div class="stamps">'+list.map(([name,desc,done,p])=>'<div class="stamp '+(done?'earned':'')+'"><div><img alt="" src="icon'+p+'.webp"><b>'+name+'</b></div><small>'+(done?'Collected':desc)+'</small></div>').join('')+'</div>'+btn('journal0','Field journal','gold'),true)
+ panel('Stamp book','<p>'+list.filter(x=>x[2]).length+' of '+list.length+' collected this season</p><div class="stamps">'+list.map(([name,desc,done,p])=>'<div class="stamp '+(done?'earned':'')+'"><div><img alt="" src="icon'+p+'.webp"><b>'+name+'</b></div><small>'+(done?'Collected':desc)+'</small></div>').join('')+'</div>'+btn('journal0','Field journal','gold'),true)
 }
 function trends(h){
  if(h.history.length<2)return ''
@@ -112,7 +118,7 @@ async function postcard(){
  const edge=Math.round(Math.min(w,h)*.043),band=Math.round(w*.098)
  paper.width=w+2*edge;paper.height=h+2*edge+band
  const ctx=pic.getContext('2d'),out=paper.getContext('2d')
- if(walk)ctx.drawImage(stage,0,0,w,h)
+ if(walk){ctx.drawImage($('walkBase'),0,0,w,h);ctx.drawImage(stage,0,0,w,h)}
  else {
   ctx.scale(zoom,zoom)
   const box=el=>{const r=el.getBoundingClientRect();return [r.left,r.top,r.width,r.height]}
@@ -121,8 +127,12 @@ async function postcard(){
   for(const el of stage.querySelectorAll('.hive img')){
    const [x,y,a,b]=box(el)
    ctx.save();ctx.filter='blur(5px)';ctx.fillStyle='#422015ab';ctx.beginPath();ctx.ellipse(x+a*.58,y+b*.96,a*.6,b*.06,0,0,Math.PI*2);ctx.fill();ctx.restore()
-   ctx.drawImage(el,x,y,a,b)
+   const shift=el.parentNode.classList.contains('boxes2')?149:el.parentNode.classList.contains('boxes4')?-149:0
+   const cut=shift<0?151:300
+   ctx.drawImage(el,0,cut,486,900-cut,x,y+b*cut/900,a,b*(900-cut)/900)
+   ctx.drawImage(el,0,0,486,cut-shift,x,y+b*shift/900,a,b*(cut-shift)/900+.4)
   }
+  for(const el of stage.querySelectorAll('#meadow img'))ctx.drawImage(el,...box(el))
   ctx.drawImage($('air'),0,0,width,height)
  }
  ctx.setTransform(1,0,0,1,0,0)

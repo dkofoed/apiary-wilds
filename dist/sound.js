@@ -45,7 +45,8 @@ const beeAudio=(()=>{
   if(t-last<.04)return
   last=t;let near=Infinity
   voices.forEach((set,i)=>{
-   const strength=clamp(G.hives[i].bees/25000,0,1.4)*(weather(G.day).icon==='rain'?.66:1)
+   const hive=G.hives[i],agitation=hive.alarm*.022+(100-hive.workers[3])*.0008+(hive.queen===null?.053:0)
+   const strength=clamp(hive.bees/28000,0,1.33)*(active===i?1:.57+.44*traffic(hive))
    let level=.056,dir=.5*(i-1),tone=680
    if(points){
     const {distance,right,forward}=points[i]
@@ -55,7 +56,7 @@ const beeAudio=(()=>{
    }else if(active>=0){
     level=active===i?.41*work.density():.016;dir=0;tone=1560
    }
-   set(level*strength,dir,tone,.96+i*.019+.017*Math.sin(t+i),t)
+   set(level*strength,dir,tone*(1+agitation*2),.928+agitation+i*.013+.017*Math.sin(t+i),t)
   })
   const u=t%7.4-3.7
   solo(.135*clamp((4.8-near)/3.65,0,1)*Math.exp(-3*u*u),Math.tanh(2.4*u),2300,1.05-.11*Math.tanh(u*3),t)

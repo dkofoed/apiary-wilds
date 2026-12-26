@@ -1,7 +1,13 @@
 // Orthographic hive stage. All measurements are in centimetres.
 const work=(()=>{
- const names=['Lower brood box','Upper brood box','Honey super','Inner cover','Outer cover']
- const heights=[24,24,17,2.4,5.4],levels=[13,37,61,78,80.4],park=[0,24.8,7.8,5.4,0]
+ let inner,lid,names,heights,levels,park
+ function arrange(h){
+  inner=boxCount(h);lid=inner+1
+  names=Array.from({length:inner},(_,i)=>boxName(h,i)).concat('Inner cover','Outer cover')
+  heights=Array.from({length:inner},(_,i)=>i<2?24:17).concat(2.4,5.4)
+  levels=heights.map((_,i)=>13+sum(heights.slice(0,i)))
+  park=heights.map((_,i)=>sum(heights.slice(i+1)))
+ }
  const paints=[['#ffbb42','#fffbef','#ffbb42'],['#82dbca','#fffbef','#82dbca'],['#ff6850','#fffbef','#ff6850']]
  const fronts=paints.map((_,i)=>{const p=new Image();p.src='hive'+i+'.webp';return p})
  function enamel(index,k){
@@ -19,6 +25,10 @@ const work=(()=>{
  const now=()=>performance.now(), hive=()=>G.hives[active],frame=()=>hive().frames[pos]
  const mix=(a,b,x)=>a+(b-a)*x, ease=t=>t*t*(3-2*t), segment=(p,a,b)=>ease(clamp((p-a)/(b-a),0,1))
  const density=()=>smoked>now()?.47:1+heat*.11
+ const mist=document.createElement('canvas');mist.width=mist.height=160
+ const mistCtx=mist.getContext('2d'),cloud=mistCtx.createRadialGradient(80,80,0,80,80,80)
+ cloud.addColorStop(0,'#fffde9');cloud.addColorStop(1,'#fffdf100')
+ mistCtx.fillStyle=cloud;mistCtx.fillRect(0,0,160,160)
  const mats=new Map(),backdrop=document.createElement('canvas')
  let cached=false
  function texture(key,type,tint,kind,seed=0){
@@ -64,7 +74,7 @@ const work=(()=>{
  }
  const wood=()=>texture('pine',0,null,'wood'),dark=()=>texture('dark',3,null,'wood')
  function camera(k){
-  const close=k>2
+  const close=k>=inner
   return {a:close?.39:.105,p:close?.43:1.14,mag:1}
  }
  // Camera basis vectors projected into screen space, including the local yaw of each part.
@@ -115,7 +125,7 @@ const work=(()=>{
  function beesOn(v,k,t,cover){
   if(!hive().bees)return
   let r=rng(498+k*88+active)
-  let n=Math.round((cover?8:k===2?28:65)*density()*hive().bees/25000)
+  let n=Math.round((cover?8:k>=2?28:65)*density()*hive().bees/25000)
   for(let i=0;i<n;i++){
    const a=r()*6.28,phase=t*(.47+r()*.7)+a,j=Math.floor(r()*10)
    const x=(j-4.5)*3.6+Math.sin(phase)*1.3,z=(r()-.5)*41+1.9*Math.cos(phase*.72)
@@ -126,12 +136,12 @@ const work=(()=>{
  }
  function part(v,k,t,access=false,aside=false,covered=false,index=active){
   const h=heights[k],lift=access?'lift':aside?'restore':null
-  if(k===4){
+  if(k===lid){
    block(v,0,0,0,43,h,54,texture('rim',2,null,'band'),texture('zinc',2,null,'metal'))
    if(lift){target(v,0,h,0,43,54,lift);target(v,0,h/2,27,43,h,lift,true)}
    return
   }
-  if(k===3){
+  if(k===inner){
    block(v,0,0,0,40,h,51,wood(),dark())
    if(covered)return
    block(v,0,h-.22,0,36,.05,47,wood())
@@ -141,7 +151,7 @@ const work=(()=>{
    if(lift)target(v,0,h,0,40,51,lift)
    return
   }
-  const wall=enamel(index,k)
+  const wall=enamel(index,Math.min(k,2))
   block(v,0,0,0,40,h,51,wall,wood())
   if(lift&&k!==0)target(v,0,h/2,25.5,40,h,lift,true)
   if(covered)return
@@ -165,10 +175,10 @@ const work=(()=>{
 
 
  function fit(k){
-  let mobile=W<650,short=H<510,opened=k<3
+  let mobile=W<650,short=H<510,opened=k<inner
   let height=short?H-148:H-(mobile?253:212)
-  const factor=Math.min(W/(opened?59:65),Math.max(height,145)/(opened?66:109))
-  return {s:factor, x:W*.5-(opened&&!mobile&&W/H>1?Math.min(W*.1,factor*14):0),y:H*.49-(mobile?33:19),y0:opened?levels[k]+heights[k]-6:42}
+  const factor=Math.min(W/(opened?59:65),Math.max(height,145)/(opened?66:levels[lid]+28))
+  return {s:factor, x:W*.5-(opened&&!mobile&&W/H>1?Math.min(W*.1,factor*14):0),y:H*.49-(mobile?33:19),y0:opened?levels[k]+heights[k]-6:levels[lid]*.52}
  }
  function scene(t){
   if(held&&!motion&&cached&&!hand?.mode){
@@ -188,7 +198,7 @@ const work=(()=>{
   }
   cam=view(x,y+s*Math.cos(tilt)*y0,0,s,yaw,tilt)
   const right=(lev)=>at(cam,56,lev,-6)
-  let parked=k<4
+  let parked=k<lid
   shadow(at(cam,8,0,4),72,66,.85)
   if(parked||shifting)shadow(right(0),63,67,.67)
   function hook(){
@@ -210,7 +220,7 @@ const work=(()=>{
     part(at(cam,0,levels[i],0),i,t,i===k,false,i<k-(shifting?1:0))
    }
    if(yaw<0)hook()
-   if(k>=3&&hive().bees){
+   if(k>=inner&&hive().bees){
     for(let i=0;i<16*density();i++){
      const q=pt(cam,Math.sin(i*156)*9+Math.sin(t+i),12,27+2*Math.sin(i+t*.7))
      bee(...q,1.9*s,Math.cos(i+t*.6)*2)
@@ -218,7 +228,7 @@ const work=(()=>{
    }
   }
   function pile(){
-   for(let i=4;i>k;i--)part(right(park[i]),i,t,false,i===k+1,i>k+1)
+   for(let i=lid;i>k;i--)part(right(park[i]),i,t,false,i===k+1,i>k+1)
   }
   if(yaw<.11){pile();stack()}else{stack();pile()}
   if(shifting){
@@ -227,7 +237,7 @@ const work=(()=>{
    part(at(cam,56*f,Y,-6*f,.065*Math.sin(ratio*6.28)),k,t)
   }
   if(!held&&!motion&&hive().bees){
-   const from=pt(cam,0,k<3?levels[k]+heights[k]:12,k<3?0:26)
+   const from=pt(cam,0,k<inner?levels[k]+heights[k]:12,k<inner?0:26)
    for(let i=0;i<8*density();i++){
     const phase=t*.51+i*77
     bee(from[0]+s*28*Math.sin(phase)*Math.cos(phase*2.4),from[1]-s*14*Math.sin(phase*1.7),s*1.8,-phase*2.1)
@@ -241,9 +251,10 @@ const work=(()=>{
   for(const p of puffs){
    let a=(now()-p.start)/2700
    if(a<0||a>1)continue
-   let g=c.createRadialGradient(p.x+p.v*a,p.y-a*H*.27,0,p.x+p.v*a,p.y-a*H*.27,p.r*(.2+a*1.4))
-   g.addColorStop(0,'rgba(250,249,235,'+(.41*(1-a))+')');g.addColorStop(1,'rgba(247,244,239,0)')
-   c.fillStyle=g;c.fillRect(0,0,W,H)
+   const r=p.r*(.2+a*1.4)
+   c.globalAlpha=.38*(1-a)
+   c.drawImage(mist,p.x+p.v*a-r,p.y-a*H*.27-r,2*r,2*r)
+   c.globalAlpha=1
   }
   puffs=puffs.filter(p=>now()-p.start<2700)
  }
@@ -271,7 +282,7 @@ const work=(()=>{
  function size(){
   cached=false;W=canvas.clientWidth;H=canvas.clientHeight;dpr=Math.min(2,devicePixelRatio,1900/Math.max(W,H))
   canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr)
-  c=canvas.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0)
+  c=canvas.getContext('2d',{willReadFrequently:true});c.setTransform(dpr,0,0,dpr,0,0)
  }
  function tick(ms,t){
   if(!canvas)return
@@ -315,9 +326,9 @@ const work=(()=>{
  }
  function smoke(){
   if(!cam)return
-  smoked=now()+30000;heat=0
+  smoked=now()+30000;heat=0;hive().alarm=0;save()
   if(!G.still){
-   let [x,y]=pt(cam,0,top<3?levels[top]+heights[top]:12,top<3?8:27)
+   let [x,y]=pt(cam,0,top<inner?levels[top]+heights[top]:12,top<inner?8:27)
    for(let i=0;i<30;i++)puffs.push({x:x+(Math.random()-.5)*cam.s*25,y,start:now()+i*26,r:cam.s*(6+Math.random()*7),v:(Math.random()-.4)*cam.s*23})
   }
   if(!muted&&breeze){
@@ -332,24 +343,29 @@ const work=(()=>{
  }
  function layer(back=false,manual=false,after){
   if(rest!=null){say('Return the hanging frame before moving a box.');return}
-  if(held||motion||back&&top===4||!back&&top===0)return
+  if(held||motion||back&&top===lid||!back&&top===0)return
   const k=top+(back?1:0)
   camStart=back?camera(k):{a:angle,p:pitch}
   camEnd=back?{a:angle,p:pitch}:camera(k-1)
-  scale=1;run('layer',back?1:0,back?0:1,after?490:940,manual,{k,after})
+  scale=1;run('layer',back?1:0,back?0:1,after?310:670,manual,{k,after})
  }
  function pull(j,manual=false,hanger=false){
-  if(top>2||held||motion)return
+  if(top>=inner||held||motion)return
   if(rest===top*10+j){hanger=true;rest=null}
   pos=top*10+j;held=true;side=0;rotation=0;zoom=false
-  heat=Math.min(5,heat+.55);drawComb(frame(),hive())
-  run('pull',0,1,760,manual,{hanger})
+  const h=hive()
+  if(!smoked){
+   heat=Math.min(5,heat+.95-h.workers[3]*.007)
+   h.alarm=Math.min(5,h.alarm+(104-h.workers[3])*.007)
+  }
+  drawComb(frame(),h);save()
+  run('pull',0,1,560,manual,{hanger})
  }
  function lower(after,manual=false,hanger=false){
   if(!held||motion)return
   move=false;zoom=false
   if(side&&!manual){flip(()=>lower(after,false,hanger));return}
-  run('pull',1,0,650,manual,{after,hanger})
+  run('pull',1,0,470,manual,{after,hanger})
  }
  function flip(after){
   if(!held||motion)return
@@ -359,7 +375,7 @@ const work=(()=>{
   if(motion)return
   if(held)lower(finish)
   else if(rest!=null){pull(rest%10);motion.after=finish}
-  else if(top<4)layer(true,false,finish)
+  else if(top<lid)layer(true,false,finish)
   else goHome()
  }
 
@@ -449,7 +465,7 @@ const work=(()=>{
   canvas.onwheel=e=>{if(!motion&&!held)scale=clamp(scale*Math.exp(-e.deltaY*.001),.58,1.38);e.preventDefault()}
  }
  function ui(){
-  const h=hive(),f=frame(),k=top,opened=k<=2
+  const h=hive(),f=frame(),k=top,opened=k<inner
   $('workHud').classList.toggle('holding',held)
   let b=(a,t,cls='soft',disabled=false,title='')=>btn('wk'+a,t,cls,disabled,title)
   const hname=names[k],busy=$('workHud')
@@ -457,15 +473,15 @@ const work=(()=>{
   const label=held?hname+' · Frame '+(pos%10+1)+' · Side '+(side?'B':'A'):hname
   const mood=smoked?'Calm':heat>=3?'Defensive':heat>=1?'Alert':'Quiet'
   const brief=held?frameInfo(f,h):''
-  const hint=rest!=null&&!held?'Frame '+(rest%10+1)+' is hanging. Inspect another frame or retrieve it.':held?(zoom?'Move over the cells to magnify.':'Drag sideways to flip or down to return.'):opened?'Lift a numbered frame or drag sideways to orbit.':'Drag up to lift the cover. Drag sideways to orbit.'
+  const hint=!held&&h.call?.frame!=null?('Swarm cells reported · '+names[Math.floor(h.frames.findIndex(f=>f.id===h.call.frame)/10)]+' · Frame '+(h.frames.findIndex(f=>f.id===h.call.frame)%10+1)):rest!=null&&!held?'Frame '+(rest%10+1)+' is hanging. Inspect another frame or retrieve it.':held?(zoom?'Move over the cells to magnify.':'Drag sideways to flip or down to return.'):opened?'Lift a numbered frame or drag sideways to orbit.':'Drag up to lift the cover. Drag sideways to orbit.'
   const smoker=b('smoke','<img src="icon2.webp" alt="">Smoke','soft smoke',false,'Use smoker')
   const left=held?b('lens',icon('zoom')+'<span>Zoom</span>','soft '+(zoom?'on':''),false,'Magnifier')+b('flip',icon('flip')+' Flip')+b('swap','Swap'):smoker
-  const right=held?b('lower','Return frame','gold'):b('lift',k===4?'Lift lid':k===3?'Lift inner cover':k===2?'Lift super':'Lift upper box','gold',k===0)
-  const restore=k<4&&!held?b('restore',k===3?'Replace lid':k===2?'Replace cover':k===1?'Replace super':'Replace upper box',k?'soft':'gold'):''
+  const right=held?b('lower','Return frame','gold'):b('lift',k===lid?'Lift lid':k===inner?'Lift inner cover':k>=2?'Lift super':'Lift upper box','gold',k===0)
+  const restore=k<lid&&!held?b('restore',k===inner?'Replace lid':k===inner-1?'Replace cover':k>=1?'Replace super':'Replace upper box',k?'soft':'gold'):''
   const rightBtn=k||held?right:''
   const restBtn=held?(rest==null?b('hang','Hang frame'):''):rest!=null?b('rest','Retrieve '+(rest%10+1),'gold'):''
-  const extra=held&&canPick(h,f)?btn('pick','Harvest '+kg(f.h),'soft harvestBtn'):''
-  busy.innerHTML=`<div class="wtop"><div class="workname glass"><h2>Hive ${active+1}</h2><span>${label}</span></div>
+  const extra=held&&canPick(h,f)?btn('pick','Harvest '+kg(f.h),'soft harvestBtn'):!held&&rest==null&&k===inner-1&&inner<4&&h.bees?btn('expand:'+active,'Add super','soft',!G.supplies):''
+  busy.innerHTML=`<div class="wtop"><div class="workname glass"><h2>${h.name}</h2><span>${label}</span></div>
   <div class="wmenu">${btn('audio',icon(muted?'mute':'sound'),'round audioBtn',false,muted?'Enable sound':'Mute sound')}${round('help','help','How to play')}${b('done','Close hive '+icon('close'),'soft endHive')}</div></div>
   <div class="wstatus">${b('info','<span class="signal '+(issue(h)?'warn">!':'">')+'</span>'+(issue(h)||'Colony')+' '+icon('down'),'glass infoBtn')}${btn('tools','Hive tools','glass infoBtn')}<span class="glass mood" id="mood">${mood}</span></div>
   ${held?'':`<div class="camera">${b('reset','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/><circle cx="12" cy="12" r="3"/></svg>','round',false,'Reset view')}${b('far','−','round',false,'Zoom out')}${b('near','+','round',false,'Zoom in')}</div>`}
@@ -477,11 +493,11 @@ const work=(()=>{
  function frameInfo(f,h){
   const e=sum(f.b.slice(0,3)),l=sum(f.b.slice(3,9))
   const data=[['Eggs',fmt(e)],['Larvae',fmt(l)],['Capped brood',fmt(brood(f)-l-e)],['Honey',kg(f.h)],['Pollen',kg(f.p)],['Nectar',kg(f.n)]]
-  return (h.queen===f.id&&!side?'<strong class="queen">'+(h.sighted?'Queen sighted':'Tap the queen · white mark')+'</strong>':'')+'<div class="legend glass">'+data.map(([label,val],i)=>'<div><i class="cell c'+i+'"></i>'+label+'<b>'+val+'</b></div>').join('')+'</div>'
+  return (h.call?.frame===f.id&&!side?'<strong class="queen">Swarm cells · See field report</strong>':h.queen===f.id&&!side?'<strong class="queen">'+(h.sighted?'Queen sighted':'Tap the queen · white mark')+'</strong>':'')+'<div class="legend glass">'+data.map(([label,val],i)=>'<div><i class="cell c'+i+'"></i>'+label+'<b>'+val+'</b></div>').join('')+'</div>'
  }
  function info(){
   let h=hive()
-  panel('Hive '+(active+1)+' · '+(issue(h)||'Healthy'),'<div>'+metrics(h)+'</div><p>Queen · '+(h.queen===null?'Missing':held&&frame().id===h.queen&&!side?'On this frame':'Present')+'<br>Varroa · '+miteLabel(h)+'</p>'+[2,1,0].map(i=>{
+  panel(title(h),accessHive(h)+'<div>'+metrics(h)+'</div><p>Queen · '+(h.queen===null?'Missing':held&&frame().id===h.queen&&!side?'On this frame':'Present')+'<br>Varroa · '+miteLabel(h)+'</p>'+Array.from({length:inner},(_,j)=>inner-j-1).map(i=>{
    let rack=h.frames.slice(i*10,i*10+10)
    return '<div class="row"><b>'+names[i]+'</b><small>'+kg(sum(rack.map(f=>f.h)))+' honey · '+fmt(sum(rack.map(brood)))+' brood</small></div>'
   }).join('')+btn('sample','Varroa check','gold',!!h.treat||!h.bees)+btn('tools','Hive tools'))
@@ -510,30 +526,34 @@ const work=(()=>{
    case 'done':finish();break
    case 'flip':flip();break
    case 'lens':zoom=!zoom;lens=null;ui();break
-   case 'swap':panel('Swap frame '+(pos%10+1),'<p>Choose another slot in the '+names[top].toLowerCase()+'. The other frame will take your empty spot.</p><div class="swapgrid">'+hive().frames.slice(top*10,top*10+10).map((f,i)=>btn('wkslot'+i,(i+1)+'<small>'+(brood(f)?'Brood':kg(f.h))+'</small>','soft',pos%10===i||rest===top*10+i)).join('')+'</div>');break
+   case 'swap':panel('Swap frame '+(pos%10+1),'<p>Choose another slot in the '+names[top].toLowerCase()+'. The other frame will take your empty spot.</p><div class="swapgrid">'+hive().frames.slice(top*10,top*10+10).map((f,i)=>btn('wkslot'+i,(i+1)+'<small>'+(brood(f)?'Brood':kg(f.h))+'</small>','soft',pos%10===i||rest===top*10+i)).join('')+'</div>'+(pos<20&&brood(frame())?btn('transfer','Share brood with another hive') :''));break
    case 'near':scale=Math.min(1.38,scale+.15);break
    case 'far':scale=Math.max(.58,scale-.15);break
    case 'reset':angle=camera(top).a;pitch=camera(top).p;scale=1;break
   }
  }
  function start(j){
-  rest=null;top=j==null?4:Math.floor(j/10);held=false;motion=hand=hover=null;targets=[];scale=1;rotation=smoked=heat=0;puffs=[]
+  arrange(hive());rest=null;top=j==null?lid:Math.floor(j/10);held=false;motion=hand=hover=null;targets=[];scale=1;rotation=smoked=0;heat=tone(hive())*1.7;puffs=[]
   angle=camera(top).a;pitch=camera(top).p
   $('inspect').innerHTML='<div class="workland" style="background-image:url('+scenes[G.scene]+'.webp)"></div><canvas id="stage" aria-label="3D hive. Drag sideways to orbit, up to lift."></canvas><div id="workspace"></div><div id="workHud"></div><div hidden><canvas width="1460" height="680" id="wax"></canvas><canvas width="1460" height="680" id="bees"></canvas></div>'
   canvas=$('stage');size();bind();ui();scene(0)
   if(j!=null)pull(j%10)
  }
  function refresh(){cached=false;if(held)drawComb(frame(),hive());ui()}
- function escape(){if(!motion&&!hand){if(held)lower();else if(rest!=null)pull(rest%10);else if(top<4)layer(true);else goHome()}}
+ function escape(){if(!motion&&!hand){if(held)lower();else if(rest!=null)pull(rest%10);else if(top<lid)layer(true);else goHome()}}
  function arrow(dir){if(!motion&&!held){angle=clamp(angle+dir*.12,-1.3,1.3)}}
- function exterior(ctx,i,x,y,s,yaw,tilt){
-  const prev=c
-  c=ctx
-  const v=view(x,y,0,s,yaw,tilt)
-  base(v)
-  for(let k=0;k<5;k++)part(at(v,0,levels[k],0),k,0,false,false,true,i)
-  c=prev
+ function exterior(i){
+  return {wood:wood(),dark:dark(),metal:texture('zinc',2,null,'metal'),rim:texture('rim',2,null,'band'),
+   wall:[0,1,2].map(k=>enamel(i,k)),side:[0,1,2].map(k=>texture('walk'+i+k,1,paints[i][k],'wall',k+i*5))}
  }
- return {exterior,start,tick,refresh,escape,arrow,names,action,density,stop(){canvas=null;held=false;motion=null}}
+ function canExpand(){return !hand&&!motion&&!held&&rest==null&&(top===lid||top===inner-1)}
+ function expanded(){
+  const closed=top===lid
+  arrange(hive())
+  cached=false;scale=1
+  if(closed){top=lid;ui()}
+  else layer(true)
+ }
+ return {exterior,start,tick,refresh,escape,arrow,action,density,canExpand,expanded,stop(){canvas=null;held=false;motion=null}}
 })()
 

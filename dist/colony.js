@@ -22,79 +22,334 @@ function expandHive(h){
  h.frames.push(...upper,...superFrames)
 }
 function free(f){return Math.max(0,1-brood(f)/cap-(f.h+f.n)/capacity(f)-f.p/2)}
-function startGame(){
- return {day:1,harvest:0,scene:0,still:matchMedia('(prefers-reduced-motion: reduce)').matches,log:[[1,'The first spring flight. Hive 2 looks quieter than its neighbours. Check for Varroa.']],hives:[0,1,2].map(i=>{
- const h={id:i,bees:[26400,20800,24000][i],mite:[1.2,3.64,0.7][i],queen:4+i,feed:0,treat:0,check:0,count:0,visited:0,picked:0,frames:Array.from({length:10},(_,j)=>{
- const k=Math.min(j,9-j),n=[.1,.24,.15,.08,.07][k],p=[.025,.18,.28,.14,.08][k]
- return {id:j,h:[3.22,2.3,.97,.4,.16][k]*[1,.62,.86][i],p,n,b:Array.from({length:21},(_,d)=>Math.round([0,0,101,194,237][k]*[1,.76,.94][i]*(1+.09*Math.sin(j+d))))}
- })};expandHive(h);h.history=[stats(h)];return h})}
+
+// Each season has a persistent roll. Independent daily streams keep a check,
+// a UI action or reloading a tab from changing tomorrow's weather or bees.
+function stream(seed,day=0,channel=0){
+ let s=seed^Math.imul(day+5,0x85ebca6b)^Math.imul(channel+11,0xc2b2ae35)
+ return ()=>{
+  s=(s+0x6D2B79F5)|0
+  let t=Math.imul(s^s>>>15,1|s)
+  t=t+Math.imul(t^t>>>7,61|t)^t
+  return ((t^t>>>14)>>>0)/4294967296
+ }
 }
-function stats(h){return [h.bees,total(h,'b'),total(h,'h'),total(h,'p'),total(h,'n')]}
-function weather(day){
- const season=Math.min(2,Math.floor((day-1)/14)), rain=[3,7,8,14,19,26,31,35,36,40].includes(day),cloud=!rain&&[2,6,10,15,22,30,33,38,41].includes(day)
- return {season:['Spring','Summer','Autumn'][season],temp:[19,25,16][season]+Math.round(3*Math.sin(day*1.3))-(rain?5:cloud?3:0),icon:rain?'rain':cloud?'cloud':'sun',desc:rain?'Rain':cloud?'Cloudy':'Sunny',flow:(rain?.07:cloud?.68:1)*[1,1.55,.58][season]}
+function roll(){return crypto.getRandomValues(new Uint32Array(1))[0]}
+function shuffle(items,r){
+ const a=items.slice()
+ for(let i=a.length-1;i>0;i--){let j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+ return a
 }
+const range=(r,a,b)=>Math.round(a+(b-a)*r())
+const mid=[4,5,3,6,2,7,1,8,0,9],nest=mid.flatMap(i=>[i,i+10]),sup=[...mid.map(i=>20+i),...mid.map(i=>30+i)],center=nest.concat(sup),edges=sup.concat(nest.slice().reverse())
+const stats=h=>[h.bees,total(h,'b'),total(h,'h'),total(h,'p'),total(h,'n')]
+const title=h=>'Hive '+(h.id+1)+' · '+h.name
+// Game breeder lines. The values are fictional, not breed ratings.
+const lines=[
+ ['Italian',84,78,40,76,53,56,36],
+ ['Carniolan',82,60,80,80,55,85,87],
+ ['Buckfast',76,81,63,78,63,38,54],
+ ['Russian',45,60,81,40,85,60,73],
+ ['Caucasian',49,77,61,85,49,38,68],
+ ['Coastal mix',60,64,69,54,69,58,84],
+ ['Prairie mix',69,74,54,48,72,44,50]
+]
+const traits=['Laying drive','Foraging','Thrift','Gentleness','Hygiene','Swarm drive','Cool flight']
+const colonyNames=['Juniper','Poppy','Briar','Dahlia','Clover','Maple','Thistle','Iris','Willow','Wren','Cedar','Aster','Piper','Hazel','Goldie','Fern','Holly','Ivy','Mabel','Rose','Myrtle','Linden','Flora','Sage','Pearl','Violet','Aspen']
+function lineage(id,r,mother){
+ const genes=lines[id].slice(1).map((v,i)=>clamp(Math.round((mother?mother.genes[i]*.64+v*.36:v)+range(r,-16,16)),12,98))
+ return {id,genes,serial:range(r,100,999),mother:mother?.serial||null}
+}
+const stockLabel=q=>lines[q.id][0]+' '+q.serial
+function seasonWeather(seed){
+ const r=stream(seed,0,27),heat=range(r,16,24),gap=range(r,24,32)
+ const times=[0,range(r,7,10),range(r,13,16),range(r,21,23),range(r,30,35)]
+ const flora=['Willow','Apple blossom','Blackberry','Fireweed','Goldenrod']
+ let rain=false,temp=18
+ return Array.from({length:42},(_,i)=>{
+  const day=i+1,stage=Math.floor(i/14),hot=day>=heat&&day<heat+3,dry=day>=gap&&day<gap+4
+  const bloom=times.filter(x=>day>=x).length-1
+  rain=day!==1&&!hot&&!dry&&r()<(rain?.46:[.25,.11,.29][stage])
+  const cloud=day>1&&!hot&&!rain&&r()<.32
+  temp=hot?range(r,31,36):Math.round(.36*temp+.64*([19,25,16][stage]+range(r,-5,5)-(rain?5:cloud?2:0)))
+  const flow=(rain?.048:cloud?.67:hot?.6:1)*(dry?.12:[.82,1.22,1.6,1.35,.73][bloom])*(.83+r()*.38)
+  return {season:['Spring','Summer','Autumn'][stage],temp,flow,icon:rain?'rain':cloud?'cloud':'sun',desc:rain?'Rain':cloud?'Cloudy':hot?'Heat':dry?'Dry':'Sunny',bloom:dry?'Nectar dearth':flora[bloom],dry}
+ })
+}
+const weather=d=>G.forecast[clamp(d-1,0,41)]
+function emptyFrame(id){return {id,h:0,p:0,n:0,b:Array(21).fill(0)}}
+function take(h,key,amount,order){
+ for(const j of order){let f=h.frames[j];if(!f)continue;let q=Math.min(amount,f[key]);f[key]-=q;amount-=q;if(amount<.00001)break}
+ return amount
+}
+function put(h,key,amount,order,limit=Infinity){
+ for(const j of order){
+  let f=h.frames[j];if(!f)continue;let unit=key==='p'?2:capacity(f),q=Math.min(amount,free(f)*unit,limit)
+  f[key]+=q;amount-=q;if(amount<.00001)break
+ }
+ return amount
+}
+function foundHive(h,name,queen,r){
+ Object.assign(h,{name,stock:queen,workers:queen.genes.slice(),age:range(r,2,26),queenDay:-50,
+  growth:range(r,15,46),alarm:0,call:null,resolved:0,cool:0,shade:0,screen:0,insulated:0,returns:0,queenDue:0,
+  focus:range(r,2,7),busy:0,drift:r(),lastFlight:0,loss:0,swarms:0,
+  activity:0,breakUntil:0})
+ return h
+}
+function initialHive(i,r,name,q,role,bad){
+ const h=foundHive({id:i,bees:range(r,...[[15600,20000],[21100,25700],[27000,31800]][role]),mite:bad?3.1+r()*1.4:.38+r()*1.74,
+  queen:4,feed:0,treat:0,check:0,count:0,visited:0,picked:0,frames:Array.from({length:role===0?20:30},(_,j)=>emptyFrame(j))},name,q,r)
+ const strong=h.bees/24000
+ h.growth+=role*10
+ const width=range(r,3,5),split=.22+r()*.3
+ for(let d=0;d<21;d++){
+  let eggs=Math.round((760+5*q.genes[0])*strong*(.85+.31*r())*(.94+.12*Math.sin(h.drift*10+d/4)))
+  const row=mid.slice(0,width*2).flatMap(j=>[j,j+10])
+  const weights=row.map(j=>(j>=10?split:1-split)*Math.exp(-Math.abs(j%10-4.5)*.44)*(.59+r()*.82))
+  const norm=sum(weights)
+  row.forEach((j,k)=>{
+   const f=h.frames[j];f.b[d]=Math.min(Math.floor(eggs*weights[k]/norm),Math.floor(free(f)*cap*.6))
+  })
+ }
+ h.queen=mid[range(r,0,4)]+(r()<split?10:0)
+ put(h,'p',.72+r()*1.62,[2,7,13,16,4,17,5,12,14,15],.22+r()*.19)
+ const reserve=5.6+r()*4.2+role*2.1
+ put(h,'h',reserve,[0,9,10,19,1,8,11,18,2,7,12,17].concat(nest),1.78+r()*.86)
+ put(h,'h',r()*1.6+(role===2?2.2:0),sup,2.26)
+ put(h,'n',.48+r()*1.56,shuffle(edges,r),.25)
+ h.history=[stats(h)]
+ return h
+}
+function startGame(seed=roll(),legacy=null){
+ const r=stream(seed),q=shuffle(lines.map((_,i)=>i),r),names=shuffle(colonyNames,r),roles=shuffle([0,1,2],r),bad=range(r,0,2)
+ const opening=shuffle(['mites','mites','mites','stores',legacy?'mites':'loss','swarm','congestion','dearth'],r)[0]
+ if(legacy){
+  const id=q.indexOf(legacy.id)
+  ;[q[0],q[id]]=[q[id],q[0]]
+ }
+ const hives=roles.map((role,i)=>initialHive(i,r,names[i],lineage(q[i],r,i===0?legacy:null),role,opening==='mites'&&i===bad))
+ const game={day:1,harvest:0,scene:3,still:matchMedia('(prefers-reduced-motion: reduce)').matches,log:[],hives,seed}
+ prepareSeason(game)
+ const h=hives[opening==='swarm'||opening==='congestion'?roles.indexOf(2):opening==='stores'?roles.indexOf(0):bad]
+ if(opening==='stores')take(h,'h',total(h,'h')-3.65,edges)
+ if(opening==='swarm')h.growth=95
+ if(opening==='congestion')h.growth=81
+ if(opening==='loss'){
+  h.queen=null;h.loss=1
+  for(const f of h.frames)f.b[0]=0
+ }
+ if(opening==='dearth')take(h,'p',total(h,'p')-.26,nest)
+ h.call={kind:opening,since:1,due:opening==='mites'?5:4}
+ if(opening==='swarm')h.call.frame=h.frames.slice(0,20).sort((a,b)=>brood(b)-brood(a))[0].id
+ h.lastCase=opening;h.history[0]=stats(h)
+ game.log.push([1,title(h)+' · '+concern[opening]+'. Open Field post for the first report.'])
+ if(legacy)game.log.push([1,title(hives[0])+' · A daughter of '+stockLabel(legacy)+' is laying this spring.'])
+ return game
+}
+function prepareSeason(game){
+ if(game.seasonVersion===5)return
+ game.seed??=roll()
+ const r=stream(game.seed,3,72),ids=shuffle(lines.map((_,i)=>i),r),names=shuffle(colonyNames,r)
+ game.forecast=seasonWeather(game.seed)
+ game.hives.forEach((h,i)=>{
+  expandHive(h)
+  if(!h.stock){
+   foundHive(h,names[i],lineage(ids[i],r),r)
+   const kind=!h.bees?'':h.queen===null?'loss':h.mite>=2.96&&!h.treat?'mites':total(h,'h')<4?'stores':''
+   if(kind&&game.day<=40){h.call={kind,since:game.day,due:Math.min(game.day+3,42)};h.lastCase=kind}
+  }
+ })
+ Object.assign(game,{seasonVersion:5,supplies:3,completed:0,delivered:0,claims:[],dispatches:[],tallies:{},orders:shuffle(['tea','market','bakery'],r)})
+}
+function note(msg){G.log.unshift([G.day,msg])}
+function memo(h,msg){
+ note(title(h)+' · '+msg)
+ G.dispatches.unshift({day:G.day,i:h.id,msg})
+ G.dispatches.length=Math.min(12,G.dispatches.length)
+}
+function record(h){h.history[G.day-1]=stats(h)}
+const tally=k=>G.tallies[k]=(G.tallies[k]||0)+1
+const danger=h=>h.call?.kind
+const concern={mites:'Check Varroa',swarm:'Queen cells',loss:'Queen missing',raid:'Robbing',heat:'Bearding',dearth:'Low pollen',storm:'Storm damage',flow:'Nectar rush',cold:'Cold snap',wasps:'Wasps at entrance',stores:'Low stores',fall:'Brood slowing',congestion:'Brood nest full'}
 function issue(h){
  if(!h.bees)return 'Colony lost'
- if(h.queen===null)return 'Queen missing'
+ if(h.call)return concern[danger(h)]
  if(total(h,'h')+h.feed<5)return 'Low stores'
  if(h.treat)return 'Mite care underway'
- if(h.mite>=2.84)return h.check&&h.count>=9?'High Varroa':'Check Varroa'
- if(h.recheck||(h.check&&G.day-h.check>=10))return 'Recheck Varroa'
+ if(h.queen===null)return h.queenDue?'Queen developing':'Queen missing'
+ if(h.recheck)return 'Recheck Varroa'
+ if(h.mite>=2.85)return h.check&&h.count>=9?'High Varroa':'Check Varroa'
  if(total(h,'p')<.3)return 'Low pollen'
+ if(h.growth>77)return 'Swarm risk'
+ if(wantsSuper(h))return 'Ready to expand'
  if(sum(h.frames.map(free))<.45)return 'Short on space'
  return ''
 }
-function note(msg){G.log.unshift([G.day,msg])}
-function take(h,key,amount,order){
- for(const j of order){let f=h.frames[j],q=Math.min(amount,f[key]);f[key]-=q;amount-=q;if(amount<.00001)break}
- return amount
+function tone(h){
+ if(!h.bees)return 0
+ return clamp((92-h.workers[3])*.012+(h.queen===null?.72:0)+h.alarm*.27+(weather(G.day).icon==='rain'?.4:0)+(danger(h)==='raid'?.58:0),0,2.9)
 }
-const mid=[4,5,3,6,2,7,1,8,0,9],nest=mid.flatMap(i=>[i,i+10]),sup=mid.map(i=>20+i),center=nest.concat(sup),edges=sup.concat(nest.slice().reverse())
-function put(h,key,amount,order,limit=1){
-
- for(const j of order){let f=h.frames[j],unit=key==='n'?capacity(f):2,q=Math.min(amount,free(f)*unit,limit);f[key]+=q;amount-=q;if(amount<.00001)break}
+function traffic(h){
+ if(!h.bees)return 0
+ const w=weather(G.day)
+ return clamp((h.bees/26000)*(.52+h.workers[1]/118)*(.32+.64*w.flow)*(w.icon==='rain'?.31:1)*(G.light==='dusk'?.28:1)+(danger(h)==='raid'?.7:0),.06,2.2)
 }
+function raise(h,kind,days){
+ if(h.call||!h.bees||G.day>40)return
+ h.call={kind,since:G.day,due:Math.min(42,G.day+days)}
+ if(kind==='swarm')h.call.frame=h.frames.slice(0,20).sort((a,b)=>brood(b)-brood(a))[0].id
+ h.lastCase=kind
+ memo(h,concern[kind]+' · Respond by day '+h.call.due+'.')
+}
+function resolve(h,text,credit=true){
+ if(h.call&&credit){G.completed++;h.resolved++}
+ h.call=null;h.cool=G.day+3
+ memo(h,text)
+}
+function introduce(h,stock,delay){
+ h.stock=stock;h.age=0;h.queenDay=G.day;h.queen=delay?null:h.frames[mid[0]].id;h.queenDue=delay?G.day+delay:0
+ h.growth=8;h.alarm=0;h.sighted=false;h.loss=0
+}
+function daughter(h,donor=h){
+ const q=donor.stock,r=stream(G.seed,G.day,70+h.id)
+ return lineage(q.id,r,q)
+}
+function youngBrood(h){return sum(h.frames.map(f=>sum(f.b.slice(0,5))))}
+function loseQueen(h){
+ h.queen=null;h.queenDue=0;h.loss=G.day;h.sighted=false;h.growth=0
+}
+function overdue(h){
+ const kind=danger(h)
+ if(!kind||G.day<=h.call.due)return
+ let text
+ switch(kind){
+  case 'swarm':{
+   const lost=Math.round(h.bees*.42)
+   h.bees-=lost;h.swarms++;take(h,'h',1.2,center)
+   introduce(h,daughter(h),range(stream(G.seed,G.day,h.id),10,16))
+   text=lost.toLocaleString()+' bees swarmed with their queen. A daughter may start laying on day '+h.queenDue+'.';break}
+  case 'loss':
+   if(youngBrood(h)){introduce(h,daughter(h),19);text='The bees started an emergency queen. Laying pauses until day '+h.queenDue+'.'}
+   else text='No young larvae remain. A new queen is needed.'
+   break
+  case 'mites':h.mite=Math.min(12,h.mite*1.16);text='Mite pressure climbed. Sample and start care in Tools.';break
+  case 'heat':h.bees=Math.round(h.bees*.95);h.breakUntil=G.day+1;text='Comb overheated. Brood rearing paused for two days.';break
+  case 'raid':case 'wasps':take(h,'h',kind==='raid'?3.1:1.6,edges);h.bees=Math.round(h.bees*.945);h.mite=Math.min(12,h.mite+.41);text='Fighting at the entrance cost workers and stores.';break
+  case 'storm':case 'cold':for(let f of h.frames)for(let i=0;i<9;i++)f.b[i]=Math.floor(f.b[i]*.7);text='Chilled brood left gaps in the young larvae.';break
+  case 'dearth':case 'stores':h.breakUntil=G.day+2;text='The colony cut back on brood for three days.';break
+  case 'congestion':h.growth=Math.min(100,h.growth+17);text='The brood nest tightened. Swarm pressure increased.';break
+  default:text='The short bloom ended without extra forage.'
+ }
+ resolve(h,text,false)
+}
+function dailyCall(h,w,r){
+ if(h.call||!h.bees||G.day>40)return
+ if(h.queen===null&&!h.queenDue&&!h.loss){h.loss=G.day;return raise(h,'loss',3)}
+ if(total(h,'h')+h.feed<4&&h.lastCase!=='stores')return raise(h,'stores',2)
+ if(h.queen!==null&&h.growth>=92&&G.day<=30&&h.bees>17500)return raise(h,'swarm',3)
+ if(h.cool>G.day||h.lastEvent===G.day||G.hives.filter(f=>f.call).length>=2)return
+ if(h.queen!==null&&G.day>5&&G.day<37&&r()<.001+Math.max(0,h.age-13)*.0012+h.mite*.00065){
+  loseQueen(h);return raise(h,'loss',3)
+ }
+ if(!h.treat&&!h.recheck&&h.mite>=2.96&&h.lastCase!=='mites')return raise(h,'mites',3)
+ const choice=[]
+ if(w.icon==='rain'){choice.push('storm');if(h.insulated<G.day&&h.bees<27000)choice.push('cold')}
+ if(w.temp>=29&&h.shade<G.day)choice.push('heat','heat')
+ if(w.flow>1.02)choice.push('flow')
+ if((h.growth>62||wantsSuper(h))&&G.day<28&&h.queen!==null)choice.push('congestion')
+ if((w.dry||G.day>29||h.feed)&&h.screen<G.day)choice.push('raid')
+ if(G.day>29&&h.screen<G.day)choice.push('wasps')
+ if(total(h,'p')<.46||w.dry)choice.push('dearth')
+ if((r()<.165||G.day===2&&!G.completed)&&choice.length){
+  const event=shuffle(choice,r).find(k=>k!==h.lastCase)
+  if(event)raise(h,event,event==='raid'||event==='heat'?1:2)
+ }
+}
+// Brood moves one age band every day. New workers gradually take on the
+// replacement queen's characteristics as her offspring start emerging.
 function evolve(h,w){
- if(!h.bees){h.history.push(stats(h));return}
- const oldIssue=issue(h),adult=h.bees,collect=w.flow*clamp(adult/25000,.24,1.4)*clamp(1-(h.mite-1)*.061,.5,1),young=total(h,'b')
- let need=.14+adult/180000+young/190000,used=Math.min(h.feed,need);h.feed-=used
- const hungry=take(h,'h',need-used,center)>.001
- take(h,'p',young*.0000055,center)
+ if(!h.bees){record(h);return}
+ overdue(h)
+ const r=stream(G.seed,G.day,10+h.id)
+ if(h.queenDue&&G.day>=h.queenDue){
+  h.queenDue=0;h.queenDay=G.day;h.queen=h.frames[4].id
+  memo(h,'The new queen is laying. Look for fresh eggs in the brood nest.')
+ }
+ const a=h.bees,young=total(h,'b'),s=h.workers,lay=h.stock.genes[0]
+ const weatherFactor=w.temp<18?.62+s[6]/174:w.temp>=30&&h.shade<G.day?.68:1
+ const collect=w.flow*weatherFactor*(boxCount(h)===4&&a<24500?.87:1)*clamp(a/25000,.09,1.85)*(.49+s[1]/124)*clamp(1-(h.mite-1)*.062,.34,1)*
+  (h.screen>=G.day?.92:1)*(h.busy>=G.day?.68:1)*(h.returns>=G.day?1.38:1)*(.86+.29*r())*(1-h.alarm*.044)
+ let need=(.07+a/156000+young/174000)*(1.29-s[2]*.0043)*(w.temp<16&&h.insulated<G.day?1.16:1)
+ const used=Math.min(h.feed,need);h.feed-=used
+ const hungry=take(h,'h',need-used,center)>.0001
+ const lowP=take(h,'p',young*.0000048,center)>.0001
  let emerge=0
  for(const [i,f] of h.frames.entries()){
-  const ripe=f.n*.62;f.n-=ripe;f.h+=ripe
-  emerge+=Math.round(f.b.pop()*(Math.abs(i%10-4.5)>3?.68:1))
+  const ripe=f.n*(w.icon==='rain'?.32:.55+s[1]*.0016);f.n-=ripe;f.h+=ripe
+  emerge+=Math.round(f.b.pop()*(Math.abs(i%10-4.5)>3?.68:.97))
   f.b.unshift(0)
+  if(hungry||lowP)for(let d=1;d<8;d++)f.b[d]=Math.floor(f.b[d]*(hungry?.79:.92))
  }
- const mort=.027+Math.max(0,h.mite-2)*.009+(hungry?.12:0)
- h.bees=Math.round(adult*(1-mort)+emerge*clamp(1-h.mite*.035,.3,1))
- if(h.bees<3000){h.bees=0;h.queen=null;h.history.push(stats(h));note('Hive '+(h.id+1)+' lost its colony.');return}
- if(h.treat){h.mite*=.51;h.treat--;if(!h.treat){h.recheck=true;note('Hive '+(h.id+1)+' finished mite care. Check again to see the result.')}}
- else h.mite=Math.min(12,h.mite*1.037+.009)
- if(G.day===16&&h.id===2){h.queen=null;note('Hive 3 lost its queen. Introduce a new queen from Tools.')}
- if(h.queen!==null){
- let eggs=Math.floor((w.season==='Autumn'?550:1250)*clamp(h.bees/22000,.35,1)*clamp(total(h,'p')/.6,.2,1)*(hungry?.1:1))
- const order=nest.slice(0,12).sort((i,j)=>((i+G.day)%5)-((j+G.day)%5))
- for(const j of order){const f=h.frames[j],laid=Math.min(eggs,Math.floor(free(f)*cap),155);f.b[0]=laid;eggs-=laid}
- h.queen=h.frames[order[0]].id
+ const dead=.0255+.001*r()+Math.max(0,h.mite-1.9)*.009+(hungry?.12:0)
+ h.bees=Math.round(a*(1-dead)+emerge*clamp(1-h.mite*.033,.32,1))
+ if(h.bees<3000){h.bees=0;loseQueen(h);h.call=null;h.treat=0;memo(h,'Colony lost.');record(h);return}
+ if(h.queen!==null&&G.day-h.queenDay>=21)for(let i=0;i<s.length;i++)s[i]+=(h.stock.genes[i]-s[i])*clamp(emerge/h.bees,0,.15)
+ if(h.treat){h.mite*=.46+.09*r();h.treat--;if(!h.treat){h.recheck=true;h.lastCase='';memo(h,'Mite care finished. Check again to measure the change.')}}
+ else h.mite=Math.min(12,h.mite*(1+(.017+young/750000)*(1.56-s[4]/94))+r()*.015)
+ let laid=0
+ if(h.queen!==null&&G.day>h.breakUntil){
+  const season=w.season==='Autumn'?.46:w.season==='Spring'?.94:1
+  let eggs=Math.floor(season*(640+lay*11.2)*clamp(h.bees/21200,.24,1.18)*clamp(total(h,'p')/.66,.15,1)*(hungry?.07:1)*clamp(1-(h.age-12)*.014,.68,1)*(.9+.21*r()))
+  const top=r()<.39?10:0,c=clamp(h.focus+range(r,-2,2),2,7)
+  h.focus=c
+  const rank=nest.map(j=>({j,d:Math.abs(j%10-c)+Math.abs(Math.floor(j/10)-top/10)*2.4+r()*2})).sort((a,b)=>a.d-b.d)
+  for(let {j} of rank){
+   const f=h.frames[j],n=Math.min(eggs,Math.floor(free(f)*cap),range(r,159,362))
+   if(n&&!laid)h.queen=f.id
+   f.b[0]=n;laid+=n;eggs-=n;if(!eggs)break
+  }
  }
- put(h,'p',Math.min(.16*collect,Math.max(0,2.25-total(h,'p'))),[2,17,7,12,3,16,6,13,4,15],.065)
- const food=Math.min(collect*.91,Math.max(0,10-total(h,'h'))*.34)
- put(h,'n',food,nest.slice().reverse(),.22)
- put(h,'n',collect*.91-food,edges,.72)
- h.history.push(stats(h))
- if(oldIssue!==issue(h)&&issue(h))note('Hive '+(h.id+1)+' · '+issue(h))
+ const pollen=Math.min(.185*collect,Math.max(0,2.56-total(h,'p')))
+ put(h,'p',pollen,[2,17,7,12,3,16,6,13,4,15],.074)
+ const food=Math.min(collect*.92,Math.max(0,10-total(h,'h'))*.37)
+ put(h,'n',food,nest.slice().reverse(),.28)
+ put(h,'n',collect*.92-food,edges,.92)
+ const pressure=(boxCount(h)===2?1.35:boxCount(h)===4?-1.3:0)+(h.bees-21000)/5700+young/19000+s[5]/25-3.5+(w.flow>1?.9:0)
+ h.growth=clamp(h.growth+(h.queen===null||G.day>29?-9:pressure+1.4*(r()-.5)),0,100)
+ h.lastFlight=collect*.92;h.activity=laid;if(h.queen!==null&&G.day>h.queenDay&&(G.day-h.queenDay)%30===0)h.age++;h.alarm=Math.max(0,h.alarm-1.5)
+ dailyCall(h,weather(G.day),r)
+ record(h)
 }
 function nextDay(){
  if(G.day>=42)return
  const w=weather(G.day);G.day++
- for(const h of G.hives)evolve(h,w)
+ for(const h of shuffle(G.hives,stream(G.seed,G.day,38)))evolve(h,w)
 }
 function ready(h){return h.bees>=12000&&total(h,'h')>=10&&h.mite<3&&h.queen!==null}
-function canPick(h,f){return !!h.bees&&!h.treat&&h.queen!==f.id&&!brood(f)&&f.h>=(f.id>=20?2:2.5)&&total(h,'h')-f.h>=5}
+function canPick(h,f){return !!f&&!!h.bees&&!h.treat&&h.queen!==f.id&&!brood(f)&&f.h>=(f.id>=20?2:2.5)&&total(h,'h')-f.h>=5}
 function pick(h,f){
  if(!canPick(h,f))return
- const amount=f.h;h.picked+=amount;G.harvest+=amount;f.h=0;note('Hive '+(h.id+1)+' · Harvested '+amount.toFixed(1)+' kg of honey.');h.history[G.day-1]=stats(h)
+ const amount=f.h;h.picked+=amount;G.harvest+=amount;f.h=0
+ if(danger(h)==='congestion'||danger(h)==='flow')resolve(h,'A harvested frame opened up space for nectar.')
+ h.growth=Math.max(0,h.growth-6)
+ memo(h,'Harvested '+amount.toFixed(1)+' kg of honey.');record(h)
 }
 
+
+function boxCount(h){return h.frames.length/10}
+function boxName(h,i){return ['Lower brood box','Upper brood box',boxCount(h)===4?'Lower super':'Honey super','Upper super'][i]}
+function wantsSuper(h){
+ if(!h.bees||boxCount(h)>=4||G.day>31)return false
+ return boxCount(h)===2?h.bees>=19500&&total(h,'h')>=8:h.bees>=25500&&sum(h.frames.slice(20).map(f=>f.h+f.n))>=11
+}
+function installSuper(h){
+ if(!h.bees||boxCount(h)>=4||!G.supplies)return false
+ G.supplies--
+ const base=h.frames.length
+ for(let i=0;i<10;i++)h.frames.push(emptyFrame(base+i))
+ h.growth=Math.max(0,h.growth-21)
+ const msg='Added ten empty frames in a new honey super.'
+ if(danger(h)==='congestion')resolve(h,msg)
+ else memo(h,msg)
+ tally('expand');record(h);return true
+}
