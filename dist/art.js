@@ -33,12 +33,14 @@ function animate(time){
  if(time-last<33||document.hidden||$('pop').open)return
  last=time
  const t=G.still?0:time*.001
- if(active<0){fly(t)}else{crawl(t)}
+ if(active<0){fly(t)}else{work.tick(time,t)}
 }
 function drawComb(f,h){
+ const height=f.id>=20?447:693
+ for(let el of [$('wax'),$('bees')])if(el.height!==height)el.height=height
  const c=$('wax'),ctx=c.getContext('2d'),w=c.width,H=c.height,rand=rng(h.id*200+f.id*17+side+342)
  const cells=[],r=10.55,sx=Math.sqrt(3)*r
- for(let j=0;j<44;j++)for(let i=0;i<81;i++){
+ for(let j=0;j<Math.ceil(H/(r*1.5))+1;j++)for(let i=0;i<81;i++){
   let x=(i+(j%2)*.5)*sx,y=j*r*1.5,dx=x/w-.49-.045*Math.sin(f.id+side),dy=y/H-.58
   let m=Math.hypot(dx,dy*.94)+.04*Math.sin(14*dx+f.id)*Math.cos(dy*7+side)+rand()*.105
   cells.push({x,y,m,top:y/H-.98*dx*dx+.055*Math.sin(15*dx+side+f.id)+rand()*.16,t:'empty'})
@@ -46,7 +48,7 @@ function drawComb(f,h){
  let rest=cells.slice(),len=rest.length
  function fill(k,p,by){rest.sort((a,b)=>a[by]-b[by]);for(let a of rest.splice(0,Math.round(p*len)))a.t=k}
  fill('egg',sum(f.b.slice(0,3))/cap,'m');fill('larva',sum(f.b.slice(3,9))/cap,'m');fill('brood',sum(f.b.slice(9))/cap,'m')
- fill('pollen',f.p/2,'m');fill('honey',f.h/3.5,'top');fill('nectar',f.n/3.5,'top')
+ fill('pollen',f.p/2,'m');fill('honey',f.h/capacity(f),'top');fill('nectar',f.n/capacity(f),'top')
  ctx.fillStyle='#b26721';ctx.fillRect(0,0,w,H)
  const path=new Path2D()
  for(let i=0;i<6;i++){let a=Math.PI/3*i;path.lineTo(Math.sin(a)*r,Math.cos(a)*r)}path.closePath()
@@ -68,14 +70,12 @@ function drawComb(f,h){
  const border=ctx.createLinearGradient(0,0,0,H);border.addColorStop(0,'#361602ac');border.addColorStop(.055,'#39170400');border.addColorStop(.93,'#39170400');border.addColorStop(1,'#3917047a')
  ctx.fillStyle=border;ctx.fillRect(0,0,w,H)
  swarm=[]
- if(h.bees&&h.queen===f.id&&side===0)swarm.push({queen:1,x:835,y:344,k:rand()*6})
- for(let i=0;i<Math.min(76,h.bees/510*(brood(f)?1:.55));i++){
+ if(h.bees&&h.queen===f.id&&side===0)swarm.push({queen:1,x:835,y:H*.5,k:rand()*6})
+ for(let i=0;i<Math.min(82,h.bees/400*(brood(f)?1:.48))*work.density();i++){
  let x=rand()*(w-100)+50,y=rand()*(H-100)+50
  if(!swarm.some(b=>Math.hypot(x-b.x,y-b.y)<(b.queen?110:66)))swarm.push({queen:0,x,y,k:rand()*99})
  }
  lens=null
- const mover=e=>{let b=c.getBoundingClientRect();lens=[clamp((e.clientX-b.left)/b.width,0,1)*w,clamp((e.clientY-b.top)/b.height,0,1)*H]}
- $('bees').onpointermove=mover;$('bees').onpointerdown=mover;$('bees').onpointerleave=()=>lens=null
  crawl(0)
 }
 function crawl(t){
@@ -89,7 +89,7 @@ function crawl(t){
  }
  ctx.shadowColor='transparent'
  if(lens||zoom){
- const [x,y]=lens||[730,340],r=zoom?202:127
+ const [x,y]=lens||[730,c.height/2],r=zoom?202:127
  ctx.save();ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.clip()
  const mc=magnifier.getContext('2d');mc.clearRect(0,0,204,204);for(let a of [$('wax'),c])mc.drawImage(a,x-r*.5,y-r*.5,r,r,0,0,r,r);ctx.drawImage(magnifier,0,0,r,r,x-r,y-r,r*2,r*2)
  ctx.strokeStyle='#fff4bc';ctx.lineWidth=10;ctx.stroke();ctx.restore()
@@ -115,7 +115,7 @@ function ambience(){
  }
  setInterval(()=>{
   let t=sound.currentTime
-  buzz.gain.setTargetAtTime(active>=0?.006:.001,t,.25)
+  buzz.gain.setTargetAtTime(active>=0?.006*work.density():.001,t,.25)
   if(document.hidden||muted||active>=0||Math.random()>.26||weather(G.day).icon==='rain')return
   const f=1650+Math.random()*700
   for(let i=0;i<3;i++){

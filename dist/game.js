@@ -1,6 +1,7 @@
 const $=id=>document.getElementById(id),storeKey='honeyvale.s1',scenes=['alpine','coast','orchard'],names=['Alpine Meadow','Sunset Coast','Apple Orchard']
 let G=startGame(),active=-1,pos=4,side=0,move=false,zoom=false,toolHive=1,muted=true,sound,toastTimer
 try{G=JSON.parse(localStorage.getItem(storeKey))||G}catch{}
+G.hives.forEach(expandHive)
 const shapes={
 sun:'<circle fill="currentColor" stroke="none" cx="12" cy="12" r="6"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.8 1.8m12.4 12.4L20 20M4 20l1.8-1.8M18.2 5.8L20 4"/>',
 rain:'<path d="M5 14a4 4 0 010-8 6 6 0 0111.7.1A4 4 0 1119 14H5Zm2 3-1 3m6-3-1 4m6-4-1 3"/>',
@@ -51,7 +52,7 @@ function panel(title,html,wide=false){
  if(!dialog.open)dialog.showModal()
  dialog.scrollTop=0
 }
-function goHome(){active=-1;closePop();$('inspect').hidden=true;$('inspect').innerHTML='';$('yard').inert=false;yard()}
+function goHome(){work.stop();active=-1;closePop();$('inspect').hidden=true;$('inspect').innerHTML='';$('yard').inert=false;yard()}
 function flash(){if(!G.still)$('yard').animate([{opacity:.48},{opacity:1}],{duration:650})}
 function advance(){
  if(G.day===42)return result()
@@ -71,7 +72,7 @@ function inspect(i,j){
  pos=j??Math.max(0,h.frames.findIndex(f=>f.id===4));side=0;move=zoom=false
  if(h.visited!==G.day){note('Inspected Hive '+(i+1)+' · '+fmt(h.bees)+' bees, '+kg(total(h,'h'))+' honey.');h.visited=G.day}
  closePop();$('yard').inert=true;$('inspect').hidden=false;$('inspect').scrollTop=0
- showFrame();save()
+ work.start(j);save()
 }
 function metrics(h){
  return stats(h).map((v,i)=>{
@@ -80,42 +81,7 @@ function metrics(h){
  return '<div class="metric"><span>'+['Adult bees','Brood cells','Honey','Pollen','Nectar'][i]+'</span>'+change+'<b>'+(i<2?fmt(v):kg(v))+'</b></div>'
  }).join('')
 }
-function showFrame(anim='lift'){
- const h=G.hives[active],f=h.frames[pos],q=h.queen===f.id&&!side,full=canPick(h,f)
- let bar=h.frames.map((a,j)=>btn('frame'+j,(j+1)+'<i style="--fill:'+Math.round((1-free(a))*100)+'%;--c:'+(brood(a)?'#ad4f20':'#ffc347')+'"></i>','slot '+(j===pos?'chosen':''),false,'Frame '+(j+1)+(brood(a)?', brood':', stores'))).join('')
- let e=sum(f.b.slice(0,3)),l=sum(f.b.slice(3,9))
- let report=issue(h)||'Healthy colony'
- const desc=[['Eggs',fmt(e)],['Larvae',fmt(l)],['Capped brood',fmt(brood(f)-e-l)],['Honey',kg(f.h)],['Pollen',kg(f.p)],['Nectar',kg(f.n)]]
- $('inspect').innerHTML=`<div class="station">
- <div class="bar insphead"><div><h1>Hive ${active+1}</h1><span>Day ${G.day} · ${weather(G.day).season}</span></div>
- <div class="actions">${btn('help',icon('help'),'soft',false,'How to play')}${btn('home','Close hive '+icon('close'))}</div></div>
- <div class="bench">
- <div class="work">
- <div class="bar framebar"><h3>Frame ${pos+1} <small>Side ${side?'B':'A'}</small></h3>
- <div class="actions">${btn('zoom',icon('zoom'),'soft '+(zoom?'on':''),false,'Magnifier')}${btn('flip',icon('flip')+' Flip')}${btn('move',move?'Cancel':'Swap')}</div></div>
- <div class="wood ${G.still?'':anim}"><canvas width="1460" height="680" id="wax"></canvas><canvas width="1460" height="680" id="bees" aria-label="Comb with bees. Move over the cells to magnify."></canvas></div>
- <div class="legend">${desc.map(([label,v],j)=>'<div><i class="cell c'+j+'"></i>'+label+'<b>'+v+'</b></div>').join('')}</div>
- <div class="rack ${move?'moving':''}">${bar}</div>
- <div class="hint">${move?'Choose a second frame to swap. Brood at the edges loses warmth.':'Select a frame to lift it. Move across the comb to magnify.'}</div>
- </div>
- <aside class="glass">
- <div class="bar"><h3>Colony</h3><b class="${issue(h)?'amber':'up'}">${report}</b></div>
- <div>${metrics(h)}</div>
- <div class="status"><p><b>Queen</b> · ${h.queen===null?'Missing':q?'On this side, marked white':'Elsewhere in the hive'}</p>
- <p><b>Varroa</b> · ${miteLabel(h)}</p>${h.feed?'<p>Feed left · '+kg(h.feed)+'</p>':''}</div>
- <div class="group">${btn('sample','Varroa check','gold',!!h.treat||!h.bees)}${btn('tools','Hive tools')}${btn('pick','Harvest '+kg(f.h),'soft',!full)}</div>
- <small>${full?'Ready to extract. Watch your winter stores.':h.treat?'Extraction pauses during mite care.':'Harvest brood-free frames with 2.5 kg of honey or more. Leave 5 kg in the hive.'}</small>
- </aside></div></div>`
- drawComb(f,h)
-}
-function chooseFrame(j){
- const h=G.hives[active],frames=h.frames
- if(move&&j!==pos){
-  const old=pos;[frames[pos],frames[j]]=[frames[j],frames[pos]]
-  note('Hive '+(active+1)+' · Swapped frames '+(old+1)+' and '+(j+1)+'.');save();say('Frames '+(old+1)+' and '+(j+1)+' swapped')
- }else side=0
- pos=j;move=zoom=false;showFrame()
-}
+function showFrame(){work.refresh()}
 function miteLabel(h){return h.treat?h.treat+(' day'+(h.treat===1?'':'s')+' of care left'):h.recheck?'Recheck after care':h.check?(h.count/3).toFixed(1)+'% on day '+h.check:'Not checked'}
 function landscape(){
  panel('Choose a landscape','<div class="scenes">'+names.map((n,i)=>btn('place'+i,'<img alt="" src="'+scenes[i]+'.webp"><span>'+n+(i===G.scene?' '+icon('check'):'')+'</span>','scene '+(i===G.scene?'selected':''))).join('')+'</div><p>Change your view at any time. Your hives stay with you.</p>',true)
@@ -133,8 +99,8 @@ function settings(){
 }
 function help(){
  panel('Life in Honeyvale',`<p><b>Your goal</b> is to get all three colonies ready for winter by day 42 and harvest at least 6 kg of honey in total. Open <b>Apiary</b> to check your progress.</p>
- <h3>Inspect a hive</h3><p>Tap a hive to open it. A yellow mark means it needs attention. Lift the numbered frames and look for eggs, curled larvae, tan capped brood and pale honey caps. Find the queen by her white dot.</p>
- <p>Each box stack is represented by ten playable frames. Swap frames to make room in the centre. Brood in the two outer positions on either end has a lower survival rate.</p>
+ <h3>Inspect a hive</h3><p>Tap a hive and puff smoke to calm the bees. Lift off the metal lid and inner cover. Drag up on a numbered bar or tap to pull its frame. Flip the comb and look for eggs, curled larvae, tan capped brood and pale honey caps. Find the queen by her white dot.</p>
+ <p>Set the honey super and upper deep aside to reach the lower brood box. Hang one frame on the rest while you examine another. Retrieve it and return it before moving the box. Close hive puts everything back automatically. Drag sideways to orbit. Swap frames within a box to make room in the centre. Brood in the two outer positions on either end has a lower survival rate.</p>
  <h3>Care for the colony</h3><p>Start with a Varroa check on Hive 2. Count mites on the tray. High counts unlock mite care in Tools. Add feed if stores run low or replace a missing queen.</p>
  <h3>Follow the season</h3><p>Use Next Day to advance time. Nectar ripens into honey and workers emerge after 21 game days. The Journal tracks changes each day. Spring, summer and autumn each last 14 days.</p>
  <small>Honeyvale uses simplified game rules. Real colonies need local beekeeping guidance.</small>`+btn('close','Got it','gold'))
@@ -188,27 +154,27 @@ function reveal(){
  panel('Varroa result','<p>Hive '+(toolHive+1)+' · Day '+G.day+'</p><h2 class="amber">'+v+'% · '+sampleCount+' mites / 300 bees</h2><p>'+(found===sampleCount?'You found every mite. ':'You marked '+found+' of '+sampleCount+'. ')+(sampleCount>=9?'This colony is above the game’s mite limit. Start care and check again in three days.':'Below the game’s 3% limit. Check again as the colony grows.')+'</p>'+(sampleCount>=9?btn('treat','Start 3-day mite care','gold'):'')+btn('close','Done'))
 }
 function harvest(){
- panel('Honey harvest','<div class="row"><img src="icon3.webp" class="tiny" alt=""><div class="grow"><h3>'+kg(G.harvest)+' collected</h3><small>Season goal · 6 kg</small></div></div><p>Extract brood-free frames with at least 2.5 kg of honey. Leave at least 5 kg in each hive, and aim for 10 kg by winter.</p>'+G.hives.map((h,i)=>{
- let f=h.frames.findIndex(a=>canPick(h,a))
- return '<div class="row"><div><b>Hive '+(i+1)+' · '+kg(total(h,'h'))+'</b><br><small>'+(f<0?'No frames ready':'Frame '+(f+1)+' · '+kg(h.frames[f].h))+'</small></div>'+btn('view'+i,'View frame','soft',f<0)+'</div>'}).join(''))
+ panel('Honey harvest','<div class="row"><img src="icon3.webp" class="tiny" alt=""><div class="grow"><h3>'+kg(G.harvest)+' collected</h3><small>Season goal · 6 kg</small></div></div><p>Extract brood-free frames with 2 kg in the super or 2.5 kg in a deep. Leave at least 5 kg in each hive, and aim for 10 kg by winter.</p>'+G.hives.map((h,i)=>{
+ let f=edges.find(i=>canPick(h,h.frames[i]))??-1
+ return '<div class="row"><div><b>Hive '+(i+1)+' · '+kg(total(h,'h'))+'</b><br><small>'+(f<0?'No frames ready':work.names[Math.floor(f/10)]+' · Frame '+(f%10+1)+' · '+kg(h.frames[f].h))+'</small></div>'+btn('view'+i,'View frame','soft',f<0)+'</div>'}).join(''))
 }
 function extract(){
  const h=G.hives[active],f=h.frames[pos]
  if(!canPick(h,f))return
- panel('Extract this frame?','<p>Collect '+kg(f.h)+' of honey from frame '+(pos+1)+'. Hive '+(active+1)+' will have '+kg(total(h,'h')-f.h)+' left. The winter goal is 10 kg per colony.</p>'+btn('take','Extract honey','gold')+btn('close','Cancel'))
+ panel('Extract this frame?','<p>Collect '+kg(f.h)+' of honey from frame '+(pos%10+1)+'. Hive '+(active+1)+' will have '+kg(total(h,'h')-f.h)+' left. The winter goal is 10 kg per colony.</p>'+btn('take','Extract honey','gold')+btn('close','Cancel'))
 }
 dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closePop()}})
 document.addEventListener('keydown',e=>{
  if(dialog.open||active<0)return
- if(e.key==='Escape')goHome()
- if(e.key==='ArrowRight'||e.key==='ArrowLeft')chooseFrame((pos+(e.key==='ArrowRight'?1:9))%10)
+ if(e.key==='Escape')work.escape()
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft')work.arrow(e.key==='ArrowRight'?1:-1)
 })
 document.addEventListener('click',e=>{
  const el=e.target.closest('[data-act]');if(!el||el.disabled)return
  let a=el.dataset.act,n=Number(a.slice(-1));chime(a==='mite'?850:480)
  if(a.startsWith('inspect'))return inspect(n)
- if(a.startsWith('view')){const h=G.hives[n];return inspect(n,h.frames.findIndex(f=>canPick(h,f)))}
- if(a.startsWith('frame'))return chooseFrame(n)
+ if(a.startsWith('view')){const h=G.hives[n];return inspect(n,edges.find(i=>canPick(h,h.frames[i])))}
+ if(a.startsWith('wk'))return work.action(a.slice(2))
  if(a.startsWith('journal'))return journal(n||0)
  if(a.startsWith('tools'))return toolsFor(active>=0?active:isNaN(n)?toolHive:n)
  if(a.startsWith('place')){G.scene=n;closePop();save();yard();flash();return}
@@ -225,10 +191,7 @@ document.addEventListener('click',e=>{
  case 'reset':panel('Start over?','<p>This replaces your current colonies and journal with a new game.</p>'+btn('new','Start new game','gold')+btn('close','Keep playing'));break
  case 'new':G={...startGame(),scene:G.scene,still:G.still};toolHive=1;save();goHome();flash();break
  case 'motion':G.still=!G.still;save();settings();break
- case 'audio':sound??=new (window.AudioContext||window.webkitAudioContext)();muted=!muted;if(!muted){sound.resume();ambience();chime(725,.4)}else sound.suspend();controls();if(dialog.open)settings();break
- case 'flip':side=1-side;move=false;showFrame('turn');break
- case 'zoom':zoom=!zoom;el.classList.toggle('on',zoom);lens=null;break
- case 'move':move=!move;showFrame('');break
+ case 'audio':sound??=new (window.AudioContext||window.webkitAudioContext)();muted=!muted;if(!muted){sound.resume();ambience();chime(725,.4)}else sound.suspend();controls();if(dialog.open)settings();else if(active>=0)work.refresh();break
  case 'sample':sample();break
  case 'mite':el.classList.add('marked');el.disabled=true;found++;$('count').textContent=found+' marked';if(found===sampleCount)reveal();break
  case 'reveal':reveal();break
