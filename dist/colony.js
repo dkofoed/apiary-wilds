@@ -444,11 +444,13 @@ function carryBox(kind){
  G.supplies--;G.carriedBox=kind
  return true
 }
+function canFitBox(h){
+ return !!h.bees&&boxCount(h)<4&&(carriedFor(h)||G.supplies>0)
+}
 function installSuper(h){
- if(!h.bees||boxCount(h)>=4)return false
+ if(!canFitBox(h))return false
  if(carriedFor(h))delete G.carriedBox
- else if(G.supplies>0)G.supplies--
- else return false
+ else G.supplies--
  const base=h.frames.length
  for(let i=0;i<10;i++)h.frames.push({...emptyFrame(base+i),drawn:G.calendar?.08:1})
  h.growth=Math.max(0,h.growth-21)

@@ -483,7 +483,7 @@ const work=(()=>{
   const restore=k<lid&&!held?b('restore',k===inner?'Replace lid':k===inner-1?'Replace cover':k>=1?'Replace super':'Replace upper box',k?'soft':'gold'):''
   const rightBtn=k||held?right:''
   const restBtn=held?(rest==null?b('hang','Hang frame'):''):rest!=null?b('rest','Retrieve '+(rest%10+1),'gold'):''
-  const extra=held&&canPick(h,f)?btn('pick','Harvest '+kg(f.h),'soft harvestBtn'):!held&&rest==null&&k===inner-1&&inner<4&&h.bees?btn('expand:'+active,inner===1?'Add deep':'Add super','soft',!G.supplies):''
+  const extra=held&&canPick(h,f)?btn('pick','Harvest '+kg(f.h),'soft harvestBtn'):!held&&rest==null&&k===inner-1&&inner<4&&h.bees?btn('expand:'+active,carriedFor(h)?'Fit carried box':inner===1?'Add deep':'Add super','soft',!canFitBox(h)):''
   busy.innerHTML=`<div class="wtop"><div class="workname glass"><h2>${h.name}</h2><span>${label}</span></div>
   <div class="wmenu">${btn('audio',icon(muted?'mute':'sound'),'round audioBtn',false,muted?'Enable sound':'Mute sound')}${round('help','help','How to play')}${b('done','Close hive '+icon('close'),'soft endHive')}</div></div>
   <div class="wstatus">${b('info','<span class="signal '+(issue(h)?'warn">!':'">')+'</span>'+(issue(h)||'Colony')+' '+icon('down'),'glass infoBtn')}${btn('tools','Hive tools','glass infoBtn')}<span class="glass mood" id="mood">${mood}</span></div>

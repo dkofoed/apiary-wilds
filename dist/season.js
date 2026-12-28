@@ -152,7 +152,7 @@ function report(h){
  const {kind,frame}=h.call,[pic,name,desc]=cases[kind],slot=h.frames.findIndex(f=>f.id===frame)
  const high=h.check&&h.count>=9&&!h.recheck
  let actions=responses(h).map(([text,reason,cost],i)=>pickButton('act:'+h.id+':'+i,text,reason,'',cost>G.supplies)).join('')
- if(kind==='congestion'&&boxCount(h)<4)actions=btn('expand:'+h.id,boxCount(h)===1?'Add second deep · 1 supply':'Add a super · 1 supply','gold',!G.supplies||active>=0&&!work.canExpand())+actions
+ if(kind==='congestion'&&boxCount(h)<4)actions=btn('expand:'+h.id,(boxCount(h)===1?'Add second deep':'Add a super')+(carriedFor(h)?' · In hand':' · 1 supply'),'gold',!canFitBox(h)||active>=0&&!work.canExpand())+actions
  if(['swarm','congestion'].includes(kind)){
   const plan=division(h)
   actions=(typeof plan==='string'?'<small>Split · '+plan+'</small>':btn('divide:'+h.id,'Split into my apiary · 1 supply','gold'))+actions
@@ -231,7 +231,7 @@ function fieldAction(action){
   case 'confirmyear':nextSpring(b);break
   case 'family':profile(h);break
   case 'expand':offerSuper(h);break
-  case 'fit':fitSuper(h);break
+  case 'fit':fitSuper(h,c);break
   case 'case':report(h);break
   case 'mail':fieldPost();break
   case 'orders':showOrders();break
@@ -282,13 +282,16 @@ function yardStack(h){
 function equipment(h){
  const n=boxCount(h),possible=active<0||work.canExpand(),packed=carriedFor(h)
  const hint=n===1?occupiedFrames(h)+' / 10 frames in use · Aim for 7 before adding another deep.':n===4?'Full stack · 40 frames':!possible?'Close the hive or expose the top box first.':packed?'Box in hand. Ready to install.':!G.supplies?'Deliver honey or scout for supplies.':wantsSuper(h)?'Ready for another ten frames.':'Ten frames of foundation · 1 supply'
- return '<div class="row"><div><b>'+(n===1?'Single deep':'Two deeps · ')+(n===1?'':n===2?'No supers':n===3?'One super':'Two supers')+'</b><br><small>'+hint+'</small></div>'+(n<4?btn('expand:'+h.id,n===1?'Add deep':'Add super','soft',!possible||!packed&&!G.supplies||!h.bees):'')+'</div>'
+ return '<div class="row"><div><b>'+(n===1?'Single deep':'Two deeps · ')+(n===1?'':n===2?'No supers':n===3?'One super':'Two supers')+'</b><br><small>'+hint+'</small></div>'+(n<4?btn('expand:'+h.id,n===1?'Add deep':'Add super','soft',!possible||!canFitBox(h)):'')+'</div>'
 }
+// A confirmation applies to one stack and one source of equipment.
+function fitting(h){return boxCount(h)+(carriedFor(h)?'held':'supply')}
 function offerSuper(h){
  const n=boxCount(h)
- panel(n===1?'Add a second deep':'Add a honey super','<div class="eyeline"><span>'+title(h)+'</span><span>'+supply()+'</span></div><div class="row"><img class="tiny" src="hive'+h.id%3+'.webp" alt=""><h3>'+n+(n===1?' box to ':' boxes to ')+(n+1)+' · '+(n+1)*10+' frames</h3></div><p>'+(n===1?'Add ten frames of foundation above the brood nest. The bees need time, food and enough workers to draw new comb.':'Add ten frames for incoming nectar. More room eases crowding. A second super slows smaller colonies until they reach 24,500 workers.')+'</p><p>'+fmt(h.bees)+' workers · '+kg(total(h,'h'))+' honey</p>'+btn('fit:'+h.id,carriedFor(h)?'Install carried box':'Install · 1 supply','gold',!carriedFor(h)&&!G.supplies||n>=4||!h.bees||active>=0&&!work.canExpand())+btn('close','Cancel'))
+ panel(n===1?'Add a second deep':'Add a honey super','<div class="eyeline"><span>'+title(h)+'</span><span>'+supply()+'</span></div><div class="row"><img class="tiny" src="hive'+h.id%3+'.webp" alt=""><h3>'+n+(n===1?' box to ':' boxes to ')+(n+1)+' · '+(n+1)*10+' frames</h3></div><p>'+(n===1?'Add ten frames of foundation above the brood nest. The bees need time, food and enough workers to draw new comb.':'Add ten frames for incoming nectar. More room eases crowding. A second super slows smaller colonies until they reach 24,500 workers.')+'</p><p>'+fmt(h.bees)+' workers · '+kg(total(h,'h'))+' honey</p>'+btn('fit:'+h.id+':'+fitting(h),carriedFor(h)?'Install carried box':'Install · 1 supply','gold',!canFitBox(h)||active>=0&&!work.canExpand())+btn('close','Cancel'))
 }
-function fitSuper(h){
+function fitSuper(h,quote){
+ if(!h||quote!==fitting(h))return
  if(active>=0&&(h.id!==active||!work.canExpand()))return
  if(!installSuper(h))return
  closePop();save()
