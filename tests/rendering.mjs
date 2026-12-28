@@ -57,6 +57,7 @@ class Renderer{
   }
   const panels=o.children.find(m=>m.geometry?.attributes.tiles)
   assert.equal(panels.count,panels.geometry.attributes.tiles.count)
+  assert.equal(panels.count,panels.geometry.attributes.rearTile.count)
   assert.ok(panels.material.isMeshPhysicalMaterial)
   assert.ok(o.children.some(m=>m.material?.anisotropy>0))
   assert.ok(o.children.filter(m=>m.isMesh).length<=20)
@@ -66,7 +67,7 @@ class Renderer{
    const shader={uniforms:{},...T.ShaderLib.physical}
    m.material.onBeforeCompile(shader)
    assert.match(shader.fragmentShader,/float outer=smoothstep/)
-   if(m===panels)assert.match(shader.vertexShader,/attribute vec4 tiles/)
+   if(m===panels)assert.match(shader.vertexShader,/attribute vec4 tiles; attribute vec2 rearTile;/)
   }
  }
  dispose(){this.disposed=true}

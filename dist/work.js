@@ -8,19 +8,6 @@ const work=(()=>{
   levels=heights.map((_,i)=>13+sum(heights.slice(0,i)))
   park=heights.map((_,i)=>sum(heights.slice(i+1)))
  }
- const paints=[['#e8a84b','#f2af50','#f7b64c'],['#faf1df','#fff7e8','#f7efdf'],['#719794','#799c98','#7b9c95']]
- const fronts=paints.map((_,i)=>{const p=new Image();p.src='hive'+i+'.webp';return p})
- function enamel(index,k){
-  index%=3
-  const p=fronts[index],key='enamel'+index+k
-  if(mats.has(key))return mats.get(key)
-  if(!p.naturalWidth)return texture('wall'+index+k,1,paints[index][k],'wall',k+index*5)
-  const tile=document.createElement('canvas'),g=tile.getContext('2d')
-  tile.width=411;tile.height=[207,192,100][k]
-  g.drawImage(p,38,[463,263,156][k],tile.width,tile.height,0,0,tile.width,tile.height)
-  mats.set(key,tile)
-  return tile
- }
  const sheet=new Image();sheet.src='timber.webp'
  let canvas,c,W,H,dpr,top,held,motion,hand,focus,angle,pitch,scale,hover,targets,smoked,heat,puffs,rest,rotation,cam,camStart,camEnd
  const now=()=>performance.now(), hive=()=>G.hives[active],frame=()=>hive().frames[pos]
@@ -58,30 +45,16 @@ const work=(()=>{
  function texture(key,type,tint,kind,seed=0){
   if(mats.has(key))return mats.get(key)
   const m=document.createElement('canvas'),u=m.getContext('2d')
-  const w=m.width=820,h=m.height=kind==='bar'?51:kind==='wall'?404:kind==='band'?96:820
+  const w=m.width=820,h=m.height=kind==='bar'?51:kind==='band'?96:820
   let r=rng(seed+123)
   if(sheet.naturalWidth){
-   const a=sheet.naturalWidth/2-5,sh=kind==='bar'?42:kind==='band'?92:kind==='wall'?a*.65:a
+   const a=sheet.naturalWidth/2-5,sh=kind==='bar'?42:kind==='band'?92:a
    u.drawImage(sheet,(type%2)*(a+5)+2,Math.floor(type/2)*(a+5)+2+r()*(a-sh),a,sh,0,0,w,h)
   }else{u.fillStyle=['#db9946','#fff0d1','#aeb0ae','#8f592f'][type];u.fillRect(0,0,w,h)}
   if(tint){u.globalCompositeOperation='multiply';u.fillStyle=tint;u.fillRect(0,0,w,h);u.globalCompositeOperation='source-over'}
   function grad(x,y,dx,dy,colors){let g=u.createLinearGradient(x,y,dx,dy);colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));return g}
   function nail(x,y,size=6){
    u.beginPath();u.arc(x,y,size,0,7);u.fillStyle=grad(x,y-size,x,y+size,['#ffedc9','#786552','#382616']);u.fill();u.strokeStyle='#422309a6';u.lineWidth=1.6;u.stroke()
-  }
-  if(kind==='wall'){
-   for(let y=0;y<h;y+=50.5){
-    for(let x of [0,w-39]){
-     u.fillStyle=y%101?'#78411724':'#fff7bf21';u.fillRect(x,y,39,50.5)
-     u.strokeStyle='#431d0c77';u.lineWidth=1.4;u.strokeRect(x,y,39,50.5)
-     if(y%101)nail(x+19,y+25,4)
-    }
-   }
-   // Recessed grip and the lip casting a shadow.
-   u.beginPath();u.moveTo(278,151);u.lineTo(542,151);u.bezierCurveTo(534,233,286,233,278,151);u.fillStyle=grad(0,151,0,210,['#2e1107ef','#562805a1','#9f510929','#fff2b88a']);u.fill()
-   u.strokeStyle='#73421a70';u.lineWidth=3;u.stroke()
-   u.fillStyle=grad(0,0,0,56,['#34140063','#54210300']);u.fillRect(0,0,w,57)
-   for(let i=0;i<500;i++){u.fillStyle=r()<.6?'#5e310938':'#fff9d244';u.fillRect(r()*w,r()<.5?r()*7:h-r()*9,r()*14,r()*5)}
   }
   if(kind==='metal'||kind==='band'){
    u.fillStyle=grad(0,0,w,h,['#ffeabac7','#fffefc8a','#71879236','#6985a780','#f8f8ef77']);u.fillRect(0,0,w,h)
@@ -120,13 +93,13 @@ const work=(()=>{
   poly.closePath();targets.push({poly,act})
   if(hover===act&&!motion&&!held){c.save();c.fillStyle='#ffdb5233';c.fill(poly);c.strokeStyle='#ffdf83';c.lineWidth=2;c.stroke(poly);c.restore()}
  }
- function block(v,x,y,z,w,h,d,img,roof=img,shade=0){
+ function block(v,x,y,z,w,h,d,img,roof=img,shade=0,side=img,back=img){
   const L=x-w/2,R=x+w/2,F=z+d/2,B=z-d/2,T=y+h
   const P=(i,j,k)=>pt(v,i,j,k)
   if(v.ca>=0)plane(P(L,T,F),P(R,T,F),P(L,y,F),img,shade+.07)
-  else plane(P(R,T,B),P(L,T,B),P(R,y,B),img,shade+.11)
-  if(v.sa>=0)plane(P(R,T,F),P(R,T,B),P(R,y,F),img,shade+.36)
-  else plane(P(L,T,B),P(L,T,F),P(L,y,B),img,shade+.02)
+  else plane(P(R,T,B),P(L,T,B),P(R,y,B),back,shade+.11)
+  if(v.sa>=0)plane(P(R,T,F),P(R,T,B),P(R,y,F),side,shade+.36)
+  else plane(P(L,T,B),P(L,T,F),P(L,y,B),side,shade+.02)
   if(roof)plane(P(L,T,B),P(R,T,B),P(L,T,F),roof,shade)
  }
  function shadow(v,w,d,alpha){
@@ -180,8 +153,8 @@ const work=(()=>{
    if(lift)target(v,0,h,0,40,51,lift)
    return
   }
-  const wall=enamel(index,Math.min(k,2))
-  block(v,0,0,0,40,h,51,wall,wood())
+  const {front,paint,side}=hivePaint.panels(index)
+  block(v,0,0,0,40,h,51,k?paint:front,wood(),0,side,paint)
   if(lift&&k!==0)target(v,0,h/2,25.5,40,h,lift,true)
   if(covered)return
   block(v,0,h,0,36.4,.01,48,'#38200a')
@@ -574,8 +547,9 @@ const work=(()=>{
  function escape(){if(!motion&&!hand){if(held)lower();else if(rest!=null)pull(rest%10);else if(top<lid)layer(true);else goHome()}}
  function arrow(dir){if(!motion&&!held){angle=clamp(angle+dir*.12,-1.3,1.3)}}
  function exterior(i){
+  const {front,paint,side}=hivePaint.panels(i)
   return {wood:wood(),dark:dark(),metal:texture('zinc',2,null,'metal'),rim:texture('rim',2,null,'band'),
-   wall:[0,1,2].map(k=>enamel(i,k)),side:[0,1,2].map(k=>texture('walk'+i+k,1,paints[i%3][k],'wall',k+i*5))}
+   wall:[front,paint,paint],side:[side,side,side]}
  }
  function canExpand(){return !hand&&!motion&&!held&&rest==null&&(top===lid||top===inner-1)}
  function expanded(){

@@ -38,7 +38,7 @@ export function gpu(canvas,context,world,art,wood,Renderer=T.WebGLRenderer){
  for(const h of [...world.hives,world.shed])for(const p of h.parts){
   const ca=Math.cos(h.a),sa=Math.sin(h.a)
   const group=p.material==='metal'?metal:p.material==='rim'?rim:boards
-  if(group===boards){names.add(p.material);names.add(p.face)}
+  if(group===boards){names.add(p.material);names.add(p.face);if(p.back)names.add(p.back)}
   group.push({...p,x:h.x+p.x*ca+p.z*sa,z:h.z+p.z*ca-p.x*sa,a:h.a})
  }
  const box=keep(new T.BoxGeometry())
@@ -50,6 +50,8 @@ export function gpu(canvas,context,world,art,wood,Renderer=T.WebGLRenderer){
  const {image,tiles,rows}=boardAtlas(wood,names)
  panels.setAttribute('tiles',new T.InstancedBufferAttribute(new Float32Array(
   boards.flatMap(p=>[...tiles[p.material],...tiles[p.face]])),4))
+ panels.setAttribute('rearTile',new T.InstancedBufferAttribute(new Float32Array(
+  boards.flatMap(p=>tiles[p.back??p.material])),2))
  solid(panels,pbr.board(image,'wood',rows),boards)
  solid(box,pbr.board(wood.metal,'metal'),metal)
  solid(box,pbr.board(wood.rim,'metal'),rim)

@@ -96,9 +96,9 @@ export function materials(art,keep,tex,light){
     anisotropy:metal?.68:0,clearcoat:metal?.14:.035,clearcoatRoughness:metal?.29:.64}))
   return light.bind(mat,kind+(rows?'-atlas'+rows:''),s=>{
    if(rows){
-    s.vertexShader='attribute vec4 tiles;\n'+s.vertexShader.replace('#include <uv_vertex>',`
+    s.vertexShader='attribute vec4 tiles; attribute vec2 rearTile;\n'+s.vertexShader.replace('#include <uv_vertex>',`
      #include <uv_vertex>
-     vMapUv=((normal.z>.99?tiles.zw:tiles.xy)+clamp(uv,.006,.994))*vec2(.25,${1/rows});`)
+     vMapUv=((normal.z>.99?tiles.zw:(normal.z<-.99?rearTile:tiles.xy))+clamp(uv,.006,.994))*vec2(.25,${1/rows});`)
    }
    s.fragmentShader=s.fragmentShader.replace('#include <metalnessmap_fragment>',`
     #include <metalnessmap_fragment>

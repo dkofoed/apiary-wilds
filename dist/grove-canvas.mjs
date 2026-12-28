@@ -52,7 +52,7 @@ export function hive(c,h,cam,wood,light){
   const {x,y,z,w,d,b,material}=p,x0=x-w/2,x1=x+w/2,z0=z-b/2,z1=z+b/2,Y=y+d/2,L=y-d/2
   const side=wood[material],front=wood[p.face]
   if(Z>z1)face(c,front,at(x0,Y,z1),at(x1,Y,z1),at(x0,L,z1),at(x1,L,z1),.08,cam)
-  if(Z<z0)face(c,side,at(x1,Y,z0),at(x0,Y,z0),at(x1,L,z0),at(x0,L,z0),.21,cam)
+  if(Z<z0)face(c,wood[p.back]||side,at(x1,Y,z0),at(x0,Y,z0),at(x1,L,z0),at(x0,L,z0),.21,cam)
   if(X>x1)face(c,side,at(x1,Y,z1),at(x1,Y,z0),at(x1,L,z1),at(x1,L,z0),light.dx>0?.32:.07,cam)
   if(X<x0)face(c,side,at(x0,Y,z0),at(x0,Y,z1),at(x0,L,z0),at(x0,L,z1),light.dx>0?.07:.32,cam)
   if(bottom&&cam.eye<L)face(c,wood.rail,at(x0,L,z1),at(x1,L,z1),at(x0,L,z0),at(x1,L,z0),.53,cam)

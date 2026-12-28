@@ -9,8 +9,8 @@ export const path=globalThis.cedarLayout.path
 export const extent=26
 export function hiveParts(h){
  const parts=[]
- function box(x,y,z,w,d,b,material,face=material){
-  parts.push({x,y:y+d/2,z,w,d,b,material,face})
+ function box(x,y,z,w,d,b,material,face=material,back=material){
+  parts.push({x,y:y+d/2,z,w,d,b,material,face,back})
  }
  for(const i of [-1,1]){
   for(const j of [-1,1])box(i*.208,0,j*.232,.072,.29,.072,'post')
@@ -25,7 +25,7 @@ export function hiveParts(h){
  for(let k=0;k<h.boxes;k++){
   const d=k<2?.289:.20
   box(0,y,0,.504,.008,.626,'black')
-  box(0,y+.008,0,.514,d-.008,.635,'side'+h.id,k?'paint'+h.id:'front'+h.id)
+  box(0,y+.008,0,.514,d-.008,.635,'side'+h.id,k?'paint'+h.id:'front'+h.id,'paint'+h.id)
   y+=d
  }
  box(0,y,0,.537,.026,.659,'rail')

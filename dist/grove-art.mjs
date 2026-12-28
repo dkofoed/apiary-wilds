@@ -1,3 +1,4 @@
+import './hive-paint.js'
 import {random,extent,path,limit,bank} from './grove-world.mjs'
 export function sheet(w,h){
  if(typeof document==='undefined')return new OffscreenCanvas(w,h)
@@ -45,64 +46,7 @@ export async function assets(){
  }
  return art
 }
-function board(seed,paint,face,sign,metal=false){
- const c=sheet(512,288),g=c.getContext('2d'),r=random(seed)
- c.baseColor=paint
- g.fillStyle=paint;g.fillRect(0,0,512,288)
- for(let i=0;i<4300;i++){
-  g.fillStyle=r()>.5?'#fffbd318':'#1c0e0614'
-  g.fillRect(r()*560-48,r()*288,metal?r()*6:12+r()*120,.5+r()*1.5)
- }
- if(!metal)for(let j=0;j<85;j++){
-  const y=r()*290
-  g.strokeStyle='#70300923';g.beginPath();g.moveTo(-10,y)
-  g.bezierCurveTo(130,y-12*r(),210,y+r()*18,530,y-6*r());g.stroke()
- }
- // Tapered latewood bands wrap around pin knots in the softer grain.
- if(!metal){
-  const knotX=65+r()*380,knotY=28+r()*225
-  for(let i=0;i<112;i++){
-   const y=r()*288
-   g.beginPath()
-   for(let x=-8;x<=528;x+=8){
-    const dx=(x-knotX)/49,dy=(y-knotY)/11
-    const bend=8*Math.sign(dy)*Math.exp(-dx*dx-.3*dy*dy)
-    g.lineTo(x,y+bend+2.2*Math.sin(x*.015+y*.025)+r()*.45)
-   }
-   g.lineWidth=.25+r()*1.26;g.strokeStyle=i%4?'#36160232':'#ffe9b52b';g.stroke()
-  }
-  g.fillStyle='#44230665';g.beginPath();g.ellipse(knotX,knotY,9,2.7,0,0,7);g.fill()
- }else{
-  for(let i=0;i<740;i++){
-   g.fillStyle=r()<.5?'#12202d21':'#f7f9ff54'
-   g.fillRect(r()*560-48,r()*288,14+75*r(),.46)
-  }
- }
- const shade=g.createLinearGradient(0,0,0,288)
- for(const [stop,col] of [[0,'#29190690'],[.055,'#36140d18'],[.24,'#ffe09513'],[.97,'#5019030c'],[1,'#3513038c']])shade.addColorStop(stop,col)
- g.fillStyle=shade;g.fillRect(0,0,512,288)
- if(face){
-  for(const x of [0,480]){
-   for(let k=0;k<8;k+=2){
-    const y=k*36
-    g.fillStyle='#71380044';g.fillRect(x,y,32,36)
-    g.fillStyle='#fff3ba66';g.fillRect(x,y+35,32,1)
-    g.fillStyle='#512e1d';g.beginPath();g.arc(x+15,y+16,3.6,0,7);g.fill()
-    g.fillStyle='#cfb899';g.fillRect(x+14,y+14,3,2)
-   }
-  }
-  const grip=g.createLinearGradient(0,64,0,108)
-  grip.addColorStop(0,'#180f09eb');grip.addColorStop(.58,'#59331599');grip.addColorStop(1,'#fff8cb4d')
-  g.beginPath();g.roundRect(168,64,176,44,[4,4,22,22]);g.fillStyle=grip;g.fill()
-  g.strokeStyle='#6c351b77';g.lineWidth=2;g.stroke()
-  if(sign){
-   g.fillStyle='#182b2c';g.beginPath();g.roundRect(215,152,82,65,6);g.fill()
-   g.strokeStyle='#ecdaaa';g.lineWidth=2;g.stroke()
-   g.fillStyle='#fff1c3';g.font='bold 41px sans-serif';g.textAlign='center';g.fillText(sign,256,199)
-  }
- }
- return c
-}
+const {board}=hivePaint
 function landingBoard(){
  const c=board(87,'#daa66e'),g=c.getContext('2d'),r=random(5012)
  const shade=g.createLinearGradient(0,219,0,288)
@@ -161,12 +105,11 @@ export function finishes(hives){
  art.black.baseColor='#1c110d'
  const slot=art.black.getContext('2d')
  slot.fillStyle='#170e09de';slot.fillRect(0,0,512,288)
- const colors=['#eba031','#f7ebd4','#719791','#bf603c','#7e96a5','#d9b856']
  for(const h of hives){
-  const color=colors[h.id]
-  art['side'+h.id]=board(h.id+20,color,true)
-  art['paint'+h.id]=board(h.id+84,color,true)
-  art['front'+h.id]=board(h.id+418,color,true,'0'+(h.id+1))
+  const {front,side,paint}=hivePaint.panels(h.id)
+  art['side'+h.id]=side
+  art['paint'+h.id]=paint
+  art['front'+h.id]=front
  }
  return art
 }
