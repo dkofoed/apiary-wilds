@@ -2,6 +2,14 @@
 
 The public-facing plan is in [the roadmap](dist/roadmap.html). The static site serves dist directly. Keep test scripts and engineering notes outside dist.
 
+## Current handoff
+
+The v21 import includes the v20 Cedar Lake rendering changes (source `a196de3`) and v21 terrain occlusion and animal grounding work (source `1b2e86f`). The relevant tests are `tests/rendering.mjs` and `tests/grounding.cjs`. All 14 Node scripts passed on Node 24.24.0 during the import. This verifies the automated scenarios only. Earlier preview timings below describe older builds.
+
+1. Recheck the remaining Phase 1 movement and scenery issues in a browser. Walk from the stands across the tree line and over a ridge, turn back, vary pitch, then fly over the same terrain. Compare cold and warm runs, stationary and moving views, both renderers and a reload. Check contact, shadows, hidden objects and tap targets.
+2. Check the 1G route through an inspection, supply pickup, neighbouring apiary and return. Profile any movement stall before extending the flight system. Follow the physical-device checks below. Phase 1 remains open.
+3. Next feature, 1H, follows a forager from a specific entrance to a bloom and home. Connect wind, energy, nectar or pollen, recruitment and stores. Test against a seeded control and guard against double delivery after a reload. See the [roadmap](dist/roadmap.html) for the remaining criteria.
+
 ## Rendering and diagnostics
 
 Start in the world after the season choice or when loading a save. Keep the automated benchmark independent of colony decisions and the simulation clock.
@@ -42,7 +50,7 @@ Use `node tests/bench.mjs /path/to/previous/dist` and `node tests/bench.mjs` on 
 4. Target at least 60 median FPS and p95 below 25 ms on desktop, 30 median FPS and p95 below 45 ms on iPhone Safari. Investigate isolated pauses even if the median passes. The remote Canvas preview exhibited long stalls. Physical device results remain open.
 5. Walk and turn simultaneously during a quality change. Rotate the phone, background and return, observe entrances, open inspections, add a super and return. Check the correct stack and position after each transition. Track memory over ten entries, exits and lighting changes. Check WebGL loss and the Canvas recovery path.
 
-## Phase 1F · active
+## Phase 1F · continuous landscape
 
 The clearing and the wilderness share one walker and one simulation. The former 8 m and 9 m transfers are gone. A smooth detail weight still blends a local rendering pass with the streamed terrain between 10 and 14 metres, on steep views and at altitude. The same world frame handles both. The observation and benchmark cameras are temporary overlays.
 

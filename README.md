@@ -4,6 +4,10 @@ A browser-based beekeeping simulator. Start a colony from a package or nuc, mana
 
 [Play the game](https://honeyvale-apiary.aerialbun32.chatgpt.site/) · [Roadmap](https://honeyvale-apiary.aerialbun32.chatgpt.site/roadmap.html) · [Development notes](DEVELOPMENT.md)
 
+## Continue development
+
+Read the [current handoff](DEVELOPMENT.md#current-handoff), [rendering notes](RENDERING.md), [implementation plan](dist/roadmap.html) and [agent instructions](AGENTS.md). The v20 rendering changes and v21 terrain and animal grounding fixes are included in this checkout. No external patches are required.
+
 ## Run locally
 
 The game runs directly from `dist/`. No package installation or build step is required. From the repository root, run the following command with Python 3.
@@ -32,4 +36,4 @@ See [DEVELOPMENT.md](DEVELOPMENT.md) for the manual device checks and how to int
 - `tests/` contains the Node.js checks and benchmark.
 - `.openai/hosting.json` describes the original static hosting configuration.
 
-The first 19 game commits reproduce the original project snapshots in order. Each commit message records the corresponding source revision. The GitHub commit IDs differ from those original revisions.
+The imported game snapshots reproduce the original project versions in order. Their commit messages record the source revisions. GitHub commit IDs differ from the original revisions.
