@@ -71,13 +71,14 @@ const dialog=$('pop')
 dialog.addEventListener('close',()=>{if(!dialog.open&&walkMode.on)walkMode.retime()})
 function closePop(){dialog.close();dialog.innerHTML=''}
 function panel(title,html,wide=false){
+ fieldSession.pause()
  if(walkMode.on&&active<0&&!grove.on)walkMode.rest()
  dialog.className=wide?'wide':''
  dialog.innerHTML='<div class="bar"><h2 id="modalTitle">'+title+'</h2>'+round('close','close','Close')+'</div><div class="body">'+html+'</div>'
  if(!dialog.open)dialog.showModal()
  dialog.scrollTop=0
 }
-function goHome(){work.stop();active=-1;closePop();$('inspect').hidden=true;$('inspect').innerHTML='';if(grove.on)return grove.resume();if(walkMode.on)return walkMode.resume();$('yard').inert=false;yard()}
+function goHome(){fieldSession.close();work.stop();active=-1;closePop();$('inspect').hidden=true;$('inspect').innerHTML='';if(grove.on)return grove.resume();if(walkMode.on)return walkMode.resume();$('yard').inert=false;yard()}
 function flash(){if(!G.still)$('yard').animate([{opacity:.48},{opacity:1}],{duration:650})}
 function advance(){
  if(G.day===42)return result()
@@ -97,6 +98,7 @@ function advance(){
 
 const fmt=v=>v.toLocaleString('en-CA'),kg=v=>v.toFixed(1)+' kg'
 function inspect(i,j){
+ fieldSession.open()
  $('news').replaceChildren();if(grove.on)grove.pause();else if(walkMode.on)walkMode.pause();active=toolHive=i;const h=G.hives[i]
  pos=j??Math.max(0,h.frames.findIndex(f=>f.id===4));side=0;move=zoom=false
  if(h.visited!==G.day){note('Inspected Hive '+(i+1)+' · '+fmt(h.bees)+' bees, '+kg(total(h,'h'))+' honey.');h.visited=G.day}

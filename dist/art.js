@@ -35,6 +35,10 @@ function animate(time){
  if(time-last<(active<0&&!walkMode.on&&!grove.on&&G.still?120:14)||document.hidden||$('pop').open)return
  last=time
  const t=G.still?0:time*.001
+ if(fieldSession.running){
+  if(active<0&&walkMode.on&&(!grove.on||grove.observing))fieldSession.frame(time,innerWidth,innerHeight)
+  else fieldSession.pause()
+ }
  if(active<0&&grove.on){grove.tick(time);return}
  if(active<0&&walkMode.on){walkMode.tick(time,t);return}
  beeAudio.update(null)

@@ -123,7 +123,22 @@ const grove=(()=>{
    (p.watching?'<p>Leave Observe to run a performance test.</p>':
     '<h3>Test walk</h3><p>Take an automatic walk to the shore and back to measure smoothness. You’ll return to this spot.</p>'+
     '<div class="tabs">'+btn('lakeShort','20 seconds')+btn('lakeLong','2 minutes')+'</div>')+
+   btn('lakeSession',fieldSession.running?'Field session · Recording':'Field session')+
    '<p>Walk with the stick or WASD. Drag to look around. Tap a hive to inspect it or choose Observe to watch its entrance. Open Apiary to manage colonies and advance time.</p>'+btn('close','Resume','gold'))
+ }
+ function sessionPanel(){
+  const r=fieldSession.read(),live=fieldSession.running,p=scene.profile()
+  let body='<p>Record walking, flight and observation in this tab. Menus, inspections and test walks pause the clock. Reloading clears the report.</p>'
+  if(r){
+   const m=r.memory
+   body+='<div class="eyeline"><span>'+Math.floor(r.seconds/60)+'m '+r.seconds%60+'s in world</span><span>'+r.inspections+(r.inspections===1?' inspection closed':' inspections closed')+'</span></div>'+
+    (r.frames?'<div class="walkStats"><div><b>'+r.fps+'</b>Median FPS</div><div><b>'+r.p95+(r.p95===2000?'+':'')+' ms</b>95th percentile</div></div>'+
+     '<p>'+r.stalls+' of '+r.frames+' intervals over 100 ms · Longest '+Math.round(r.max)+' ms</p>':'')+
+    '<p>Started on '+r.renderer+' · '+qualityNames[r.quality]+' · '+r.size+'<br>Current '+p.name+' · '+qualityNames[p.quality]+' · '+p.w+' × '+p.h+'</p>'+
+    '<p>'+r.rotations+' orientation changes · '+r.backgrounds+' background events</p>'+
+    (m?'<p>Estimated JS heap in MiB · Start '+m.start+' · Peak sampled '+m.peak+' · Latest '+m.end+'. Excludes GPU memory.</p>':'<p>Heap readings unavailable. Use the browser profiler to check memory.</p>')
+  }
+  panel('Field session',body+btn(live?'lakeFinish':'lakeRecord',live?'Stop recording':r?'Start new recording':'Start recording','gold')+btn('close','Resume'))
  }
  function results(r){
   const detail=[r.cpu+' ms in game code',r.gpu?r.gpu+' ms on GPU':''].filter(Boolean).join(' · ')
@@ -141,6 +156,9 @@ const grove=(()=>{
   if(a==='grove'||a==='walk'){enter();return true}
   if(!a.startsWith('lake'))return false
   if(a==='lakeExit')exit()
+  else if(a==='lakeSession'&&scene)sessionPanel()
+  else if(a==='lakeRecord'&&scene){fieldSession.start(scene.profile());closePop();say('Recording · See Field session in World settings')}
+  else if(a==='lakeFinish'&&scene){fieldSession.stop();say('Recording stopped');sessionPanel()}
   else if(a==='lakeTime'&&scene){scene.changeLight();walkMode.invalidate();closePop()}
   else if(a==='lakeSound'){toggleSound();audio()}
   else if(scene&&(a==='lakeShort'||a==='lakeLong')){closePop();show();scene.startTest(a==='lakeShort'?20:120)}
@@ -149,7 +167,7 @@ const grove=(()=>{
   else if(scene&&a.startsWith('lakeQuality')){G.detailLevel=+a.at(-1);scene.quality(G.detailLevel);save();walkMode.invalidate();closePop()}
   return true
  }
- return {get on(){return running||loading},enter,exit,action,tick(ms){
+ return {get observing(){return running&&scene?.watching},get on(){return running||loading},enter,exit,action,tick(ms){
    if(!running)return
    scene.tick(ms)
    if(running&&!scene.busy)back()
