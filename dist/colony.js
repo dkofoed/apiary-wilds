@@ -146,8 +146,23 @@ function startGame(seed=roll(),legacy=null){
  if(legacy)game.log.push([1,title(hives[0])+' · A daughter of '+stockLabel(legacy)+' is laying this spring.'])
  return game
 }
+// id is local to a hive and links its queen and field reports to a comb.
+// A permanent mark travels with the actual frame, including between colonies.
+function stampFrames(game,frames){
+ for(const f of frames)f.mark??=game.nextMark++
+}
+function restoreMarks(game){
+ const frames=game.hives.flatMap(h=>h.frames)
+ game.nextMark=Math.max(1,game.nextMark||1,...frames.map(f=>Number.isSafeInteger(f.mark)?f.mark+1:1))
+ const used=new Set()
+ for(const f of frames){
+  if(!Number.isSafeInteger(f.mark)||f.mark<1||used.has(f.mark))f.mark=game.nextMark++
+  used.add(f.mark)
+ }
+}
+function frameMark(f){return '#'+String(f.mark).padStart(3,'0')}
 function prepareSeason(game){
- if(game.seasonVersion===5)return
+ if(game.seasonVersion===5)return restoreMarks(game)
  game.seed??=roll()
  const r=stream(game.seed,3,72),ids=shuffle(lines.map((_,i)=>i),r),names=shuffle(colonyNames,r)
  game.forecast=seasonWeather(game.seed)
@@ -159,6 +174,7 @@ function prepareSeason(game){
    if(kind&&game.day<=40){h.call={kind,since:game.day,due:Math.min(game.day+3,42)};h.lastCase=kind}
   }
  })
+ restoreMarks(game)
  Object.assign(game,{seasonVersion:5,supplies:3,completed:0,delivered:0,claims:[],dispatches:[],tallies:{},orders:shuffle(['tea','market','bakery'],r)})
 }
 function note(msg){G.log.unshift([G.day,msg])}
@@ -453,6 +469,7 @@ function installSuper(h){
  else G.supplies--
  const base=h.frames.length
  for(let i=0;i<10;i++)h.frames.push({...emptyFrame(base+i),drawn:G.calendar?.08:1})
+ stampFrames(G,h.frames)
  h.growth=Math.max(0,h.growth-21)
  const msg=base===10?'Added a second deep brood box.':'Added ten empty frames in a new honey super.'
  if(danger(h)==='congestion')resolve(h,msg)

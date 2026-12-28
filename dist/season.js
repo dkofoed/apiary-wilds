@@ -194,29 +194,30 @@ function selectQueen(h,i,local){
 }
 function swapSlot(h,f,x){
  const safe=y=>y.bees&&!y.treat&&y.mite<3&&!['chalk','sac'].includes(danger(y))
- if(h===x||!safe(h)||!safe(x)||h.queen===f.id||f.id>=20||h.call?.frame===f.id||!brood(f))return -1
+ if(!h||!x||h===x||!h.frames.includes(f)||!safe(h)||!safe(x)||h.queen===f.id||h.caged&&f.id===4||f.id>=20||h.call?.frame===f.id||!brood(f))return -1
  const list=nest.filter(j=>x.frames[j]&&x.frames[j].id!==x.queen&&!(x.caged&&x.frames[j].id===4)&&x.frames[j].id!==x.call?.frame&&brood(x.frames[j])<brood(f)*.45&&total(x,'h')+f.h-x.frames[j].h>=Math.min(5,total(x,'h')))
  return list.sort((a,b)=>brood(x.frames[a])-brood(x.frames[b])+.12*(x.frames[a].h-x.frames[b].h)*cap)[0]??-1
 }
+function exchangeKey(a,b){return a.mark+'-'+b.mark}
 function transfer(){
  const h=G.hives[active],f=h.frames[pos]
- panel('Share a brood frame','<p>Send '+fmt(brood(f))+' brood cells from '+title(h)+' and receive a lighter frame in return. Adult bees and the queen stay behind.</p>'+
+ panel('Share a brood frame','<p>Send '+frameMark(f)+' with '+fmt(brood(f))+' brood cells from '+title(h)+' and receive a lighter frame in return. Adult bees and the queen stay behind.</p>'+
  G.hives.filter(x=>x!==h).map(x=>{
   const j=swapSlot(h,f,x)
-  return pickButton('give:'+x.id,title(x)+' · '+fmt(x.bees)+' bees',j===-1?'No safe exchange available':'Receive '+fmt(brood(x.frames[j]))+' brood cells and '+kg(x.frames[j].h)+' honey','hive'+x.id%3,j===-1)
+  return pickButton('give:'+x.id+':'+(j<0?'':exchangeKey(f,x.frames[j])),title(x)+' · '+fmt(x.bees)+' bees',j===-1?'No safe exchange available':'Receive '+frameMark(x.frames[j])+' with '+fmt(brood(x.frames[j]))+' brood cells and '+kg(x.frames[j].h)+' honey','hive'+x.id%3,j===-1)
  }).join('')+'<small>Both colonies need healthy brood, mites below 3% and no active treatment. A queen or swarm cells on this frame prevent transfer. The recipient must have a lighter deep frame and enough stores.</small>'+btn('close','Keep frame'))
 }
-function trade(h,f,x){
+function trade(h,f,x,quote){
  const j=swapSlot(h,f,x)
- if(j<0)return
+ if(j<0||quote!==exchangeKey(f,x.frames[j]))return false
  const other=x.frames[j],k=h.frames.indexOf(f),n=brood(f)
  h.frames[k]={...other,id:f.id};x.frames[j]={...f,id:other.id}
  h.growth=Math.max(0,h.growth-24);x.growth=clamp(x.growth+8,0,100)
- const msg='Sent '+fmt(n)+' brood cells to '+x.name+'.'
+ const msg='Sent '+frameMark(f)+' with '+fmt(n)+' brood cells to '+x.name+' for '+frameMark(other)+'.'
  if(danger(h)==='congestion')resolve(h,msg)
  else memo(h,msg)
- note(title(x)+' received a brood frame from '+h.name+'.')
- record(h);record(x);tally('trade')
+ note(title(x)+' received '+frameMark(f)+' from '+h.name+'.')
+ record(h);record(x);tally('trade');return true
 }
 function deliver(key){
  if(!orders[key]||G.claims.includes(key)||pantry()<orders[key][2])return
@@ -240,7 +241,12 @@ function fieldAction(action){
   case 'comb':inspect(h.id,h.frames.findIndex(f=>f.id===h.call.frame));break
   case 'mate':case 'rear':selectQueen(h,+c,a==='rear');break
   case 'transfer':transfer();break
-  case 'give':{const from=G.hives[active];trade(from,from.frames[pos],h);afterAction(from);break}
+  case 'give':{
+   const from=G.hives[active]
+   if(from&&trade(from,from.frames[pos],h,c))afterAction(from)
+   else{closePop();say('Frames changed. Choose the exchange again.')}
+   break
+  }
   default:return false
  }
  $('news').replaceChildren()

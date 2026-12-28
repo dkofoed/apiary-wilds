@@ -47,12 +47,12 @@ function animate(time){
 function drawComb(f,h){
  const height=f.id>=20?447:693
  for(let el of [$('wax'),$('bees')])if(el.height!==height)el.height=height
- const c=$('wax'),ctx=c.getContext('2d'),w=c.width,H=c.height,rand=rng(h.id*200+f.id*17+side+342)
+ const c=$('wax'),ctx=c.getContext('2d'),w=c.width,H=c.height,rand=rng(f.mark*17+side+342)
  const cells=[],r=10.55,sx=Math.sqrt(3)*r
  for(let j=0;j<Math.ceil(H/(r*1.5))+1;j++)for(let i=0;i<81;i++){
-  let x=(i+(j%2)*.5)*sx,y=j*r*1.5,dx=x/w-.49-.045*Math.sin(f.id+side),dy=y/H-.58
-  let m=Math.hypot(dx,dy*.94)+.04*Math.sin(14*dx+f.id)*Math.cos(dy*7+side)+rand()*.105
-  cells.push({x,y,m,top:y/H-.98*dx*dx+.055*Math.sin(15*dx+side+f.id)+rand()*.16,t:'empty'})
+  let x=(i+(j%2)*.5)*sx,y=j*r*1.5,dx=x/w-.49-.045*Math.sin(f.mark+side),dy=y/H-.58
+  let m=Math.hypot(dx,dy*.94)+.04*Math.sin(14*dx+f.mark)*Math.cos(dy*7+side)+rand()*.105
+  cells.push({x,y,m,top:y/H-.98*dx*dx+.055*Math.sin(15*dx+side+f.mark)+rand()*.16,t:'empty'})
  }
  let rest=cells.slice(),len=rest.length
  function fill(k,p,by){rest.sort((a,b)=>a[by]-b[by]);for(let a of rest.splice(0,Math.round(p*len)))a.t=k}

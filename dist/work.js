@@ -276,6 +276,13 @@ const work=(()=>{
   const tex=texture('frame',0,null,'bar',46)
   for(const i of [-1,1])block(v,i*21.6,-fh/2,0,1.85,fh,2.85,wood())
   block(v,0,fh/2-1.75,0,48,1.8,3.18,tex,wood())
+  // Brand both faces of the top bar. Keep the slot label separate.
+  if(Math.abs(v.ca)>.12){
+   const at=pt(v,0,fh/2-.87,1.6*face)
+   c.save();c.translate(...at);c.transform(Math.abs(v.ca),face*v.sa*v.sp,0,v.cp,0,0)
+   c.fillStyle='#502b12';c.textAlign='center';c.textBaseline='middle'
+   c.font='bold '+s*1.24+'px monospace';c.fillText(frameMark(frame()),0,0);c.restore()
+  }
   const A=pt(v,-20.7*face,fh/2-1.75,1.13*face),B=pt(v,20.7*face,fh/2-1.75,1.13*face),D=pt(v,-20.7*face,-fh/2+1.4,1.13*face)
   focus={x:A[0],y:A[1],w:B[0]-A[0],h:D[1]-A[1]}
   crawl(t)
@@ -509,10 +516,10 @@ const work=(()=>{
  function swap(j){
   const h=hive(),to=top*10+j,old=pos
   closePop()
-  if(old===to||to===rest)return
+  if(!held||!Number.isInteger(j)||j<0||j>=10||old===to||to===rest)return
   const f=h.frames
   ;[f[old],f[to]]=[f[to],f[old]]
-  pos=to;cached=false;note('Hive '+(active+1)+' · '+names[top]+' · Swapped frames '+(old%10+1)+' and '+(j+1)+'.')
+  pos=to;cached=false;note('Hive '+(active+1)+' · '+names[top]+' · Swapped '+frameMark(f[to])+' and '+frameMark(f[old])+' in slots '+(old%10+1)+' and '+(j+1)+'.')
   save();ui();say('Return this frame to slot '+(j+1))
  }
  function action(a){
@@ -530,7 +537,7 @@ const work=(()=>{
    case 'done':finish();break
    case 'flip':flip();break
    case 'lens':zoom=!zoom;lens=null;ui();break
-   case 'swap':panel('Swap frame '+(pos%10+1),'<p>Choose another slot in the '+names[top].toLowerCase()+'. The other frame will take your empty spot.</p><div class="swapgrid">'+hive().frames.slice(top*10,top*10+10).map((f,i)=>btn('wkslot'+i,(i+1)+'<small>'+(brood(f)?'Brood':kg(f.h))+'</small>','soft',pos%10===i||rest===top*10+i)).join('')+'</div>'+(pos<20&&brood(frame())?btn('transfer','Share brood with another hive') :''));break
+   case 'swap':panel('Swap '+frameMark(frame())+' in slot '+(pos%10+1),'<p>Choose another slot in the '+names[top].toLowerCase()+'. The other frame will take your empty spot.</p><div class="swapgrid">'+hive().frames.slice(top*10,top*10+10).map((f,i)=>btn('wkslot'+i,(i+1)+'<small>'+frameMark(f)+'<br>'+(brood(f)?'Brood':kg(f.h))+'</small>','soft',pos%10===i||rest===top*10+i)).join('')+'</div>'+(pos<20&&brood(frame())?btn('transfer','Share brood with another hive') :''));break
    case 'near':scale=Math.min(1.38,scale+.15);break
    case 'far':scale=Math.max(.58,scale-.15);break
    case 'reset':angle=camera(top).a;pitch=camera(top).p;scale=1;break
