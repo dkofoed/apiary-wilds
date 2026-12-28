@@ -63,3 +63,71 @@ function placeWorkers(count,w,H,rand,queen,cage,cells){
  }
  return workers
 }
+
+// Cache the spatial order, never the food or brood totals. The same marked
+// frame keeps its wax outline when the beekeeper moves it or flips it back.
+const combFace=(()=>{
+ const cache=new Map()
+ function pattern(f,side){
+  const r=10.55,sx=Math.sqrt(3)*r,w=1460,H=f.id>=20?447:693
+  const rand=stream(f.mark,side,51),cells=[]
+  const phase=rand()*Math.PI*2,cx=.5+(rand()-.5)*.08
+  for(let j=0;j<=Math.ceil(H/(r*1.5));j++)for(let i=0;i<81;i++){
+   const x=(i+(j%2)*.5)*sx,y=j*r*1.5,dx=x/w-cx,dy=y/H-.46
+   const d=Math.hypot(dx,dy)
+   const edge=d+.035*Math.sin(dx*21+phase)*Math.cos(dy*16)+rand()*.055
+   const nest=Math.hypot(dx,dy-.12)+.049*Math.sin(14*dx+phase)*Math.cos(dy*7)+rand()*.09
+   const top=dy-.98*dx*dx+.055*Math.sin(15*dx+phase)+rand()*.16
+   const patch=Math.sin(dx*32+phase)+Math.cos(dy*30-phase)+.7*Math.sin((dx+dy)*24)+rand()*.56
+   cells.push({x,y,d,edge,nest,top,patch,t:'empty'})
+  }
+  // Values are bounded and neighbouring ranks differ by less than a
+  // cell. A stable bucket pass avoids four comparison sorts per face.
+  const offsets=new Uint16Array(1024),ranks=new Uint16Array(cells.length)
+  function order(key,low,scale){
+   const sorted=new Array(cells.length)
+   offsets.fill(0)
+   for(let i=0;i<cells.length;i++){
+    const rank=clamp(Math.floor((cells[i][key]-low)*scale),0,1023)
+    ranks[i]=rank;offsets[rank]++
+   }
+   let start=0
+   for(let i=0;i<offsets.length;i++){
+    const count=offsets[i];offsets[i]=start;start+=count
+   }
+   for(let i=0;i<cells.length;i++)sorted[offsets[ranks[i]]++]=cells[i]
+   return sorted
+  }
+  return {cells,wax:order('edge',-.1,900),nest:order('nest',-.1,900),arc:order('top',-1,510),patch:order('patch',-3,156)}
+ }
+ return function combFace(f,side){
+  const key=f.mark+':'+side+':'+(f.id>=20)
+  let layout=cache.get(key)
+  if(!layout){
+   layout=pattern(f,side)
+   if(cache.size>=4)cache.delete(cache.keys().next().value)
+   cache.set(key,layout)
+  }
+  const {cells,wax,nest,arc,patch}=layout,n=cells.length
+  const drawn=Math.round((f.drawn??1)*n)
+  for(let i=0;i<n;i++)wax[i].t=i<drawn?'empty':'foundation'
+  function fill(order,kind,count,from='empty'){
+   if(count<=0)return
+   for(const q of order)if(q.t===from){
+    q.t=kind
+    if(!--count)break
+   }
+  }
+  // Count cell equivalents cumulatively to avoid rounding away a cell
+  // for every stage. Brood occupies patches within the central nest.
+  const eggs=sum(f.b.slice(0,3)),open=eggs+sum(f.b.slice(3,9))
+  const eggCells=Math.round(eggs*n/cap)
+  fill(nest,'brood',Math.round(brood(f)*n/cap))
+  fill(patch,'egg',eggCells,'brood')
+  fill(patch,'larva',Math.round(open*n/cap)-eggCells,'brood')
+  fill(nest,'pollen',Math.round(f.p*n/2))
+  fill(arc,'honey',Math.round(f.h*n/capacity(f)))
+  fill(arc,'nectar',Math.round(f.n*n/capacity(f)))
+  return cells
+ }
+})()
