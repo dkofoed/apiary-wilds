@@ -211,7 +211,6 @@ const walkMode=(()=>{
   if(animal){
    if(p[1]<-20||p[1]-p[2]*r*1.2>h||alt>40)return
    const height=max(14,p[2]*r),width=height*(a.pic==='fox'?2.5:1.1)
-   shadow(p,r*.66,.67)
    objects.push({a,p,ground,base:p[1],width,height,animal:true})
    return
   }
@@ -224,7 +223,7 @@ const walkMode=(()=>{
     if(cap){
      const span=cap[2]*r*(a.pic==='fir'?.78:1.04)
      shadow(project(x+r*.28,ground,z+r*.14),r*.81,.88)
-     objects.push({a,p:cap,tex:aerial.crown(a.pic),base:cap[1]+span*.49,height:span,width:span,alpha:top,dir:false})
+     objects.push({a,crown:true,p:cap,tex:aerial.crown(a.pic),base:cap[1]+span*.49,height:span,width:span,alpha:top,dir:false})
     }
     if(top>.99)return
     phase=top
@@ -242,15 +241,19 @@ const walkMode=(()=>{
    if(big&&alt>high)width*=1-st*.14
   }
   if(base-height>h+4||height<2.8||p[0]+width*.54<0||p[0]-width*.54>w)return
-  if(previewing&&plant&&height<7) return
+  const detail=plant?clamp((height-2.8)/4.2,0,1):1
   const far=clamp((limit-nearby)/(alt>11?14:limit*.33),0,1)*(1-phase)
   // Close foliage is much wider than the physical trunk. Thin out
   // branches near the lens without changing the collision radius.
   const clearance=big&&high>3&&alt<3?clamp((nearby-.55)/min(2.6,high*.26),0,1):1
-  const alpha=clearance*far*(big&&high>2?1:clamp((nearby+max(0,alt-2)-.17)/.41,0,1))
+  const alpha=detail*clearance*far*(big&&high>2?1:clamp((nearby+max(0,alt-2)-.17)/.41,0,1))
   if(alpha<.03)return
-  if(!plant||height>35)shadow(p,Math.min(4,r*.58),(.36+(big?.38:.15))*alpha)
-  objects.push({a,p,tex:height<(previewing?211:121)&&tex.thumb?tex.thumb:tex,base,height,width,alpha,dir,animal,phase})
+  // Anchor the visible stem, trunk or stone, accounting for transparent
+  // margins and the soft fade along the bottom of the wildflower artwork.
+  const inset=pic.startsWith('tuft')||pic.startsWith('wild')?.09:
+   pic==='rocks'?.05:pic==='oak'?.045:pic.startsWith('bloom')?.045:.029
+  base+=height*inset
+  objects.push({a,p,tex:height<(previewing?211:121)&&tex.thumb?tex.thumb:tex,base,height,width,alpha,dir,plant})
  }
  // Camera-space clipping and tap bounds come from the entire volume,
  // independently of whether the feet, centre or name tag are on screen.
@@ -403,28 +406,48 @@ const walkMode=(()=>{
  }
  function paintObjects(t){
   objects.sort((a,b)=>b.p[3]-a.p[3])
-  for(let o of objects){
-   const {a,p,tex,height,width,base,dir,alpha,animal}=o
-   if(animal){
-    if(a.pic==='duck')for(let j=0;j<3;j++){
-     const wave=(t*.48+j*.333)%1
-     lc.beginPath();lc.ellipse(p[0],p[1],p[2]*(.18+wave*.6),p[2]*(.18+wave*.6)*clamp((eye-o.ground)/p[3],.06,.96),0,0,tau)
-     lc.lineWidth=max(1,p[2]*.008);lc.strokeStyle='rgba(238,255,250,'+(.7*(1-wave))+')';lc.stroke()
-    }
-    fauna.draw(lc,a,p,project,o.ground,layer.width/w)
-    taps.push({x:p[0],y:base-height,w:width,h:height,item:a})
-    continue
-   }
+  for(const o of objects){
    if(o.q){drawStructure(o);continue}
-   const x=p[0],y=base-height+(animal?0:height*.012)
+   const {a,p,height,width,base,animal}=o
+   let row
+   if(nearWeight<1&&usingTerrain&&!o.crown){
+    // Test the near edge of the footprint. A goat can extend well beyond
+    // its tap box, especially when its head is down.
+    const half=animal?max(width,height):width*.5
+    const front=p[3]-ct*(animal?a.size*.48:min(.32,width/p[2]*.16))
+    row=terrain.cover(p[0]-half,p[0]+half,base-height*(animal?1.45:1),base+(animal?height*.35:0),front,w,h)
+    if(row===false)continue
+    if(row){
+     lc.save()
+     terrain.clip(lc,row,p[0]-half,p[0]+half,w,h)
+    }
+   }
+   paintObject(o,t,row)
+   if(row)lc.restore()
+  }
+ }
+ function paintObject(o,t,row){
+  const {a,p,tex,height,width,base,dir,alpha,animal}=o
+  const x=p[0],y=base-height
+  // Keep contact shadows in the same depth order and clip as their owner.
+  if(animal){
+   shadow(p,a.size*.66,.67)
+   if(a.pic==='duck')for(let j=0;j<3;j++){
+    const wave=(t*.48+j*.333)%1
+    lc.beginPath();lc.ellipse(x,p[1],p[2]*(.18+wave*.6),p[2]*(.18+wave*.6)*clamp((eye-o.ground)/p[3],.06,.96),0,0,tau)
+    lc.lineWidth=max(1,p[2]*.008);lc.strokeStyle='rgba(238,255,250,'+(.7*(1-wave))+')';lc.stroke()
+   }
+   fauna.draw(lc,a,p,project,o.ground,layer.width/w)
+  }else{
+   if(!o.crown&&(!o.plant||height>35))shadow(p,min(4,a.size*.58,width/p[2]*.67),(o.plant?.51:.74)*alpha)
    if(alpha<1)lc.globalAlpha=alpha
    if(dir){
     lc.save();lc.translate(x,0);lc.scale(-1,1)
     lc.drawImage(tex,-width*.5,y,width,height);lc.restore()
    }else lc.drawImage(tex,x-width*.5,y,width,height)
    if(alpha<1)lc.globalAlpha=1
-   if(animal||a.bed||a.yard)taps.push({x,y,w:width,h:height,item:a.bed||a.yard||a})
   }
+  if(animal||a.bed||a.yard)taps.push({x,y,w:width,h:height,item:a.bed||a.yard||a,row})
  }
  function finishLandscape(){
   const g=lc.createLinearGradient(0,0,0,h)
@@ -1169,7 +1192,8 @@ const walkMode=(()=>{
     }
     const b=bounds.slice().sort((a,b)=>a.dist-b.dist).find(v=>Math.abs(v.x-x)<v.width&&v.top<y&&v.bottom>y)
     if(b)return b.owner?navigate(b.owner):approach(b.i)
-    const a=taps.slice().reverse().find(v=>v.h>8&&Math.abs(v.x-x)<v.w*.48+7&&v.y-6<y&&v.y+v.h+6>y)
+    const a=taps.slice().reverse().find(v=>v.h>8&&Math.abs(v.x-x)<v.w*.48+7&&v.y-6<y&&v.y+v.h+6>y&&
+     (!v.row||y<=(v.row.line[Math.floor(x*v.row.line.length/w)]+1)*h/v.row.H))
     if(a&&['truck','shed'].includes(a.item.kind)&&flying>=0)return
     if(a)navigate(a.item)
     else if(goal&&readyHere(goal)&&Math.abs(x-w/2)<w*.17&&Math.abs(y-h/2)<h*.16)interact(goal)

@@ -2,31 +2,42 @@
 // keeping only the visible part of each screen column. No per-pixel objects.
 const terrain=(()=>{
  const {min,max,abs,floor}=Math
- // Snapshot the terrain silhouette as each slice is painted. Distant
- // foundations are masked by all the ridges in front of their near edge.
+ // Each depth keeps the nearest ridges seen so far. Query in screen
+ // coordinates, including when the moving view uses a smaller terrain buffer.
  let rows=[],used=0
- function mask(c,rect,d,w,h){
-  if(!used||d<3)return true
+ function cover(left,right,top,bottom,d,w,h){
+  if(!used||d<=2)return null
   let l=0,r=used
   while(l<r){
    const m=(l+r)>>1
    if(rows[m].d<d)l=m+1
    else r=m
   }
-  if(!l)return true
-  const {line,H}=rows[l-1],sx=w/line.length,sy=h/H
-  const a=Math.max(0,Math.floor(rect.left/sx)-2),b=Math.min(line.length-1,Math.ceil(rect.right/sx)+2)
-  let hi=0,lo=h
+  if(!l)return null
+  const row=rows[l-1],{line,H}=row
+  const a=max(0,floor(left*line.length/w)),b=min(line.length-1,Math.ceil(right*line.length/w))
+  let hi=0,lo=H
   for(let i=a;i<=b;i++){
-   hi=Math.max(hi,line[i]*sy);lo=Math.min(lo,line[i]*sy)
+   hi=max(hi,line[i]);lo=min(lo,line[i])
   }
-  if(hi+sy<rect.top)return false
-  if(lo<rect.bottom){
-   c.beginPath();c.moveTo(a*sx,0)
-   for(let i=a;i<=b;i++)c.lineTo((i+.5)*sx,(line[i]+1)*sy)
-   c.lineTo((b+1)*sx,0);c.closePath();c.clip()
+  // Skip hidden objects entirely. Only partial silhouettes need a canvas path.
+  if((hi+1)*h/H<top)return false
+  return (lo+1)*h/H>=bottom?null:row
+ }
+ function clip(c,{line,H},left,right,w,h){
+  const sx=w/line.length,sy=h/H
+  const a=max(0,floor(left/sx)-2),b=min(line.length-1,Math.ceil(right/sx)+2)
+  c.beginPath();c.moveTo(a*sx,0)
+  for(let i=a;i<=b;i++){
+   if(i>a&&i<b&&line[i]===line[i-1]&&line[i]===line[i+1])continue
+   c.lineTo((i+.5)*sx,(line[i]+1)*sy)
   }
-  return true
+  c.lineTo((b+1)*sx,0);c.closePath();c.clip()
+ }
+ function mask(c,rect,d,w,h){
+  const row=cover(rect.left,rect.right,rect.top,rect.bottom,d,w,h)
+  if(row)clip(c,row,rect.left,rect.right,w,h)
+  return row!==false
  }
  let ceiling=new Int32Array(1),pixels
  function terrainMap(field,source,x,z,y,sy,cy,st,ct,focal,w,h){
@@ -53,7 +64,7 @@ const terrain=(()=>{
    for(let j=0;j<W+factor;j+=factor){
     const a=min(W,j)
     let px=ox+a*du,pz=oz+a*dv
-    const angle=(elev[((floor(pz*2)&511)<<9)+(floor(px*2)&511)]+bias-y)*st/ct
+    const angle=(wilds.ground(px,pz)+bias-y)*st/ct
     px=(px+sy*angle)*2;pz=(pz-cy*angle)*2
     const ix=floor(px),iz=floor(pz),u=px-ix,v=pz-iz,left=ix&511,right=(ix+1)&511,top=(iz&511)<<9,bot=((iz+1)&511)<<9
     const level=(elev[top+left]*(1-u)+elev[top+right]*u)*(1-v)+(elev[bot+left]*(1-u)+elev[bot+right]*u)*v
@@ -104,6 +115,6 @@ const terrain=(()=>{
    previous=d
   }
  }
- return {paint:terrainMap,mask}
+ return {paint:terrainMap,mask,cover,clip}
 })()
 

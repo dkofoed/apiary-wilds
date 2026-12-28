@@ -8,7 +8,7 @@ const fauna=(()=>{
  const pool=new Map(),depth=new Float32Array(N*N),v=new Float32Array(2*20*6)
  const black=0x241d1a,nose=0x191515,ivory=0xffefd0,white=0xfff8e9,bone=0xd8b47d
  const height=new Float32Array(2*20*6)
- let wet,pixels,W,left,top,zoom,lod,n,project,X,Y,Z,scale,sn,cs,slope,head
+ let wet,pixels,W,left,top,zoom,lod,n,project,X,Y,Z,scale,sn,cs,slope,crossSlope,head
  function tri(i,j,k){
   const a=v[i],b=v[i+1],d=v[j],e=v[j+1],f=v[k],g=v[k+1]
   if(wet&&height[i]<0&&height[j]<0&&height[k]<0)return
@@ -42,7 +42,7 @@ const fauna=(()=>{
    ny=ny*h.cp+nx*h.sp;nx=xx*h.cy-nz*h.sy;nz=nz*h.cy+xx*h.sy
   }
   if(wet)height[i]=y
-  const p=project(X+(sn*x+cs*z)*scale,Y+(y+slope*x)*scale,Z+(sn*z-cs*x)*scale)
+  const p=project(X+(sn*x+cs*z)*scale,Y+(y+slope*x+crossSlope*z)*scale,Z+(sn*z-cs*x)*scale)
   if(!p){v[i]=NaN;return}
   v[i]=(p[0]-left)*zoom;v[i+1]=(p[1]-top)*zoom;v[i+2]=p[3]
   const sun=ny*.79-(sn*nx+cs*nz)*.53+(cs*nx-sn*nz)*.29
@@ -88,6 +88,12 @@ const fauna=(()=>{
   }
  }
  const lift=(p,m)=>max(0,sin(p))*m
+ // The body follows the local tangent plane. Correct each planted foot
+ // for the remaining curvature before adding the animated stride.
+ function footOffset(x,z){
+  const ground=wilds.ground(X+(sn*x+cs*z)*scale,Z+(sn*z-cs*x)*scale)
+  return clamp((ground-Y)/scale-slope*x-crossSlope*z,-.18,.18)
+ }
  function fox(a){
   const w=a.walk,p=a.phase,f=a.nod,t=a.breath
   const coat=[0xcd5924,0xf3d4a4,0xbf481d],red=0xd46527
@@ -97,7 +103,7 @@ const fauna=(()=>{
   loft([[-.216,y+.04,0,.033],[-.32,y+.025,h*.18,.071],[-.454,y-.069+w*.05,h*.6,.099,.084],[-.587,y-.144+w*.084,h,.092,.084],[-.69,y-.162+w*.10,h*1.13,.063,.061,ivory],[-.788,y-.143+w*.10,h*1.32,.001,.001,white]],0xb55023)
   for(const s of [-1,1])for(const front of [false,true]){
    const j=p+(s<0?PI:0)+(front?PI:0),x=front?.215:-.231,z=s*.061
-   const step=cos(j)*w*.151,dy=lift(j,w)*.081
+   const step=cos(j)*w*.151,dy=lift(j,w)*.081+footOffset(x+step+.013,z)
    loft([[x,y+.075,z,.01],[x,y-.017,z,.071,.041],[x+(front?-.045:.035)+step*.24,.211+dy*.51,z,.042,.03],[x+(front?-.009:-.047)+step*.63,.127+dy,z,.024,.024,black],[x+step,.027+dy,z,.017,.018,black]],red,7)
    oval(x+step+.013,.019+dy,z,.041,.022,.026,black,6)
   }
@@ -133,9 +139,9 @@ const fauna=(()=>{
   loft([[-.422,y+.096,0,.038],[-.525,y+.028+up,0,.054,.041],[-.584,y-.076+up*1.75,0,.006]],goat?white:[0xa16c4b,ivory,0x8d603c],8)
   for(const s of [-1,1])for(const front of [true,false]){
    const phase=p+(s<0?PI:0)+(front?PI*.84:0)
-   const step=.235*w*cos(phase),bend=lift(phase,w),k=bend*.14
+   const step=.235*w*cos(phase),bend=lift(phase,w)
    const x=front?.323:-.357,z=s*.108
-   const ankle=x+step,heel=ankle-.036
+   const ankle=x+step,heel=ankle-.036,k=bend*.14+footOffset(ankle+.014,z)
    loft([[x,y+.119,z,.026],[x,y-.036,z,.115,.073],[x+(front?-.051:.078)+step*.24,y-.18,z,.081,.057],[x+(front?.017:-.095)+step*.49+.049*bend,.341-drop*.48+k*.76,z,.037,.029],[x+(front?.023:-.089)+step*.61+.04*bend,.304-drop*.48+k*.8,z,.042,.035],[heel,.112+k,z,.023],[heel+.013,.087+k,z,.027],[ankle,.047+k,z,.017]],leg,lod>0?9:6)
    loft([[ankle-.017,.078+k,z,.022],[ankle+.001,.039+k,z,.033,.029],[ankle+.014,.004+k,z,.043,.036]],black,6)
   }
@@ -162,9 +168,9 @@ const fauna=(()=>{
   for(const s of [-1,1]){
    const z=s*.061
    oval(-.079,y-.037,z,.078,.091,.045,fur)
-   const foot=y-.115,x=-.094-h*.118
+   const x=-.094-h*.118,foot=y-.115+footOffset(x+.108,z),paw=y-.115+footOffset(.147+.077*h,z)
    loft([[-.063,y-.045,z,.037],[x,foot+.023,z,.024],[x+.108,foot-.009,z,.014]],0xb79a79,7)
-   loft([[.084,y+.023,z,.034],[.068,y-.071,z,.019],[.103+.071*h,foot,z,.017],[.147+.077*h,foot-.012,z,.012]],0xb69773,7)
+   loft([[.084,y+.023,z,.034],[.068,y-.071,z,.019],[.103+.071*h,paw,z,.017],[.147+.077*h,paw-.012,z,.012]],0xb69773,7)
   }
   pivot(.128,y+.066-.108*a.nod+.037*a.alert,0,-.02-.62*a.nod,a.gaze)
   loft([[-.061,0,0,.013],[.001,.023,0,.075,.072],[.053,.012,0,.072,.06],[.113,-.012,0,.026,.033],[.12,-.013,0,.003]],fur)
@@ -211,7 +217,8 @@ const fauna=(()=>{
   const buffer=pool.get(W)
   pixels=buffer.rgba;pixels.fill(0);depth.fill(1e6,0,W*W)
   project=camera;X=a.x;Y=ground;Z=a.z;sn=sin(a.yaw);cs=cos(a.yaw)
-  slope=kind==='duck'?0:clamp(wilds.ground(X+sn*.5,Z-cs*.5)-wilds.ground(X-sn*.5,Z+cs*.5),-.28,.28)
+  slope=wet?0:clamp(wilds.ground(X+sn*.5,Z-cs*.5)-wilds.ground(X-sn*.5,Z+cs*.5),-.5,.5)
+  crossSlope=wet?0:clamp(wilds.ground(X+cs*.5,Z+sn*.5)-wilds.ground(X-cs*.5,Z-sn*.5),-.5,.5)
   head=null;lod=W>220?2:W>89?1:0;n=lod===2?16:lod?10:6
   if(kind==='fox')fox(a)
   else if(kind==='rabbit')rabbit(a)
