@@ -47,10 +47,10 @@ const view=root.querySelector('#lakeView'),stick=root.querySelector('#lakeStick'
 const send=(node,type,props)=>node.dispatchEvent(Object.assign(new Event(type),props))
 const pointer=(node,type,id,x,y)=>send(node,'pointer'+type,{pointerId:id,clientX:x,clientY:y})
 let frames=0,steps=0,first,latest,report
-let trip
+let trip,traffic=75
 const game=await createGrove(root,{
  depart:id=>trip=id,
- results:r=>report=r,read:()=>Array.from({length:4},(_,id)=>({id,name:'Colony '+id,boxes:3,flights:75})),
+ results:r=>report=r,read:()=>Array.from({length:4},(_,id)=>({id,name:'Colony '+id,boxes:3,flights:traffic})),
  light:0,rain:false,still:false,busy:()=>false,open:noop,exit:noop,step(){steps++},
  listen(points){
   frames++;first??=points;latest=points
@@ -80,7 +80,10 @@ detail.sample(Array(50).fill(41))
 detail.drawNear(world,pose,844,390,.61,.03)
 const p=game.profile()
 assert.equal(p.p95,41);assert.ok(p.w>p.h)
+surfaces=0
+traffic=112
 game.resume()
+assert.equal(surfaces,0,'recruitment must not rebuild static surfaces')
 frame(20)
 const stopped=latest
 const click=id=>send(root.querySelector('#'+id),'click',{})

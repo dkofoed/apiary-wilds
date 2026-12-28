@@ -27,7 +27,8 @@ function parts(items,coarse){
 }
 
 export function workers(scene,world,keep,light){
- const count=world.hives.reduce((sum,h)=>sum+h.flights,0)
+ // Reserve the display cap once. Recruitment can increase traffic in place.
+ const count=world.hives.reduce((sum,h)=>sum+Math.max(175,h.flights),0)
  if(!count)return ()=>{}
  const dark=0x38210d,gold=0xf9af37
  const body=[[dark,0,.4,6.5,2.78,2.48,2.45],[0xba7525,0,.6,2.2,3.28,3.08,3.61],

@@ -76,8 +76,14 @@ export async function createGrove(container,api){
  }
  function refresh(){
   const hives=api.read()
-  const signature=JSON.stringify(hives)
-  if(signature===trafficKey)return false
+  // Traffic, sound cues and advertised routes change without moving a
+  // single board. Preserve the render targets and ground bake on a dance.
+  const signature=JSON.stringify(hives.map(h=>[h.id,h.name,h.boxes,h.shade,h.screen]))
+  if(signature===trafficKey){
+   for(const h of hives)Object.assign(world.hives[h.id],h)
+   watchInfo()
+   return false
+  }
   trafficKey=signature
   const stands=layout(hives.length)
   for(const h of hives)Object.assign(h,stands[h.id],hiveParts(h))
