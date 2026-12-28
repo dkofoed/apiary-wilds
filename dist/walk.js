@@ -36,6 +36,17 @@ const walkMode=(()=>{
  const nearestSet=list=>list.slice().sort(wilds.byDistance(X,Z))
  const toward=a=>delta(angleTo(a)-yaw)
  const comp=a=>['N','NE','E','SE','S','SW','W','NW'][Math.round(a*4/PI+8)%8]
+ // Local +Z faces the landing board, even for the rotated outer stands.
+ function doorstep(a){
+  return {x:a.x+.86*sin(a.a),z:a.z+.86*cos(a.a)}
+ }
+ function atEntrance(a){
+  return a===home[flying]&&dist(doorstep(a))<.32&&alt<.71
+ }
+ function dock(a){
+  const door=doorstep(a)
+  cameraAt(door.x,door.z,-a.a,.46,.56)
+ }
  const homeBase=()=>flying<0?wilds.home:home[flying]
  let lastPaint=0,savedSeed,savedScene
  const assets=['panorama','pilot','grass','oak','fir','cherry','lodge','rocks','shrub','wild0','wild1','wild2','bloom0','bloom1','bloom2','doe','fox','elk','goat','rabbit','duck']
@@ -577,6 +588,12 @@ const walkMode=(()=>{
   }
   const fast=boost||joy?.sprint
   let topSpeed=bee?(fast?12:autoWalk?8.6:6.9)+min(22,alt*.17):(fast?3.9:autoWalk?3.8:cruise?2.65:2.18)
+  if(bee&&(right||forward||autoWalk)){
+   const breeze=forageRun.wind(),loads=forageRun.cargo(flying).loads.length
+   const direction=autoWalk&&target?angleTo(target):yaw+atan2(right,forward)
+   const along=sin(direction)*breeze.x-cos(direction)*breeze.z
+   topSpeed=topSpeed*(1-.075*loads)+along
+  }
   if(watch){
    wantedYaw=yaw+toward(watch)
    wantedPitch=atan2(eye-wilds.ground(watch.x,watch.z)-watch.size*.52,max(.2,dist(watch)))
@@ -589,14 +606,28 @@ const walkMode=(()=>{
   if(autoWalk&&target){
    const d=dist(target),v=tail(target)
    if(bee){
-    const targetAlt=target.kind==='animal'?1.85:target.kind==='yard'?2.4:1.27
-    soar=targetAlt+clamp((d-4)*.63,0,11.5)
-    const turnBy=toward(target)
-    wantedYaw=yaw+turnBy
-    wantedPitch=clamp(atan2(eye-wilds.land(target.x,target.z)-.68,max(1,d)),.07,1.47)
-    if(d<v+.22&&abs(turnBy)<.095&&alt<2.68){
-     cancelCourse();forward=0;vx=vz=0
-    }else forward=max(0,cos(turnBy)*1.7-.7)*clamp((d-v)*2.7/topSpeed,0,1)
+    if(target.kind==='hive'){
+     // Clear the neighbouring lids before descending into the front lane.
+     const door=doorstep(target),gap=dist(door),turnBy=toward(door)
+     soar=.56+clamp((gap-.12)*3,0,12)
+     wantedYaw=gap>.43?yaw+turnBy:-target.a
+     wantedPitch=gap>.43?.44:clamp(atan2(alt-.34,.46),.42,1.05)
+     const approach=clamp(gap*3/topSpeed,0,1)
+     forward=cos(turnBy)*approach;right=sin(turnBy)*approach
+     if(atEntrance(target)&&gap<.06&&alt<.59){
+      wantedPitch=.46;vertical=0
+      cancelCourse();forward=right=vx=vz=0
+     }
+    }else{
+     const targetAlt=target.kind==='animal'?1.85:target.kind==='yard'?2.4:1.27
+     soar=targetAlt+clamp((d-4)*.63,0,11.5)
+     const turnBy=toward(target)
+     wantedYaw=yaw+turnBy
+     wantedPitch=clamp(atan2(eye-wilds.land(target.x,target.z)-.68,max(1,d)),.07,1.47)
+     if(d<v+.22&&abs(turnBy)<.095&&alt<2.68){
+      cancelCourse();forward=0;vx=vz=0
+     }else forward=max(0,cos(turnBy)*1.7-.7)*clamp((d-v)*2.7/topSpeed,0,1)
+    }
    }else{
     if(route.length&&dist(route[0])<(route.length===1?.14:.27))route.shift()
     if(!route.length&&!readyHere(target)&&!planWalk())return
@@ -692,6 +723,7 @@ const walkMode=(()=>{
   return a.kind==='truck'?4.7:a.kind==='shed'?3.35:a.kind==='yard'?Math.max(5.25,1.3*a.count):a.kind==='animal'?ecology.range(a):a.kind==='ground'?.5:a.kind==='patch'?1.9:a.kind==='home'?2.5:1.74
  }
  function readyHere(a){
+  if(flying>=0&&a.kind==='hive')return atEntrance(a)
   const d=dist(a)
   if(a.kind==='shed'&&(X-a.x)*sin(a.a)+(Z-a.z)*cos(a.a)<d*.58)return false
   return d<tail(a)+.85&&(flying<0||alt<(a.kind==='yard'?4:2.9))
@@ -720,12 +752,11 @@ const walkMode=(()=>{
   if(dialog.open)closePop()
   onTrail=false
   if(flying>=0&&!forageRun.cargo(flying).loads.length){
-   delete G.keeper;save()
    return enter()
   }
   if(flying>=0){
    const a=home[flying]
-   cameraAt(a.x,a.z+1.85,0,.29,1.03)
+   dock(a)
    goal=forageRun.cargo(flying).loads.length?a:chooseGoal()
   }else{wilds.park();delete forageRun.data().parked;reset();remember();save()}
   $('walk').animate([{opacity:.23},{opacity:1}],{duration:G.still?0:300})
@@ -882,6 +913,8 @@ const walkMode=(()=>{
    if(bee){
     textAt('soar',soar>=45||alt>=32?'Descend':'Soar')
     textAt('downMode',lookDown?'Horizon':'Look down')
+    const wind=forageRun.wind(),reserve=forageRun.reserve(G.hives[flying],base)
+    textAt('flightWeather','Wind '+comp(wind.angle)+' '+wind.speed.toFixed(1)+' m/s · Reserve '+max(0,reserve)+'%')
    }
    $('obstacle').hidden=ms>noticeUntil
    if(ms<=noticeUntil)textAt('obstacle',notice)
@@ -990,7 +1023,7 @@ const walkMode=(()=>{
   c.clearRect(0,0,w,h);flight(t);if(cloud)drawSmoke(ms)
   beeAudio.update(home.map(listener))
   if(flying>=0&&firstPerson)scent(t)
-  if(flying>=0&&!watch)forageRun.pilot(c,img('pilot'),t,w,h,bank,speedNow,vertical,firstPerson)
+  if(flying>=0&&!watch)forageRun.pilot(c,img('pilot'),t,w,h,bank,speedNow,vertical,firstPerson,forageRun.cargo(flying).loads.some(p=>p.type==='p'))
   updateHud(ms,t)
  }
 
@@ -1000,7 +1033,7 @@ const walkMode=(()=>{
    G.hives.map(h=>{
     const pack=forageRun.cargo(h.id),found=pack.loads.map(material)
     const active=Object.values(h.scouted||{}).filter(a=>a.until>=G.day)
-    const line=found.length?'Ready to report · '+found.join(' + '):active.length?'Working '+active.map(a=>a.name+' to '+calendarDay(a.until+1)).join(' · '):h.bees.toLocaleString()+' bees · Scout a new route'
+    const line=found.length?'Resume at flower · '+found.join(' + '):active.length?'Working '+active.map(a=>a.name+' to '+calendarDay(a.until+1)).join(' · '):h.bees.toLocaleString()+' bees · Scout a new route'
     return pickButton('exp-launch-'+h.id,title(h),h.bees?line:'Colony lost','hive'+h.id%3,!h.bees)
    }).join(''))
  }
@@ -1010,14 +1043,16 @@ const walkMode=(()=>{
  function source(p){
   visited=p
   let can=flying>=0&&forageRun.canSample(G.hives[flying],p)
+  const left=can?forageRun.reserve(G.hives[flying],home[flying],p):0
   const info=material(p)+' · Up to '+Math.round(p.amount*1000)+' g each day'
   panel('In bloom',specimen(p,info)+(flying<0?'<p>Come back as a forager to give your colony the location.</p>'+btn('exp-track','Fly here as a bee','gold'):
-   can?'<p>Carry this location back to '+home[flying].name+'. Recruited workers can visit for three turns, depending on the weather and available comb.</p>'+btn('exp-sample','Sample '+material(p).toLowerCase(),'gold'):
+   left<0?'<p>This trip would use the energy you need to get back. Try a closer patch.</p>'+btn('walkHome','Return home','gold'):
+   can?'<p>'+left+'% reserve after the round trip. Carry this location back to '+home[flying].name+'. Recruited workers can visit for three turns, depending on the weather and available comb.</p>'+btn('exp-sample','Sample '+material(p).toLowerCase(),'gold'):
    '<p>Your colony already has a '+material(p).toLowerCase()+' location for today.</p>')+btn('exp-blooms','Other flowers'))
  }
  function sample(){
   const h=G.hives[flying]
-  if(!visited||!forageRun.sample(h,visited,home[flying]))return closePop()
+  if(!h||!visited||!readyHere(visited)||!forageRun.sample(h,visited,home[flying]))return closePop()
   const p=visited
   goal=home[flying];chime(740,.25)
   const other=nearestSet(wilds.patches).find(a=>forageRun.canSample(h,a))
@@ -1027,17 +1062,20 @@ const walkMode=(()=>{
    (other?btn('exp-next','Also find '+material(other).toLowerCase()+' · '+rangeText(dist(other))):'')+btn('walkHome','Fast travel home'))
  }
  function deliverPanel(){
+  if(!atEntrance(home[flying]))return navigate(home[flying])
   const h=G.hives[flying],bag=forageRun.cargo(flying)
   panel('Back at '+h.name,bag.loads.map(a=>specimen(a,material(a)+' · '+a.metres+' m · Bearing '+a.bearing+'°')).join('')+
-   '<p>Waggle to share direction and distance. Your colony will send workers out on the next three daily flights.</p>'+btn('exp-report','Waggle dance','gold')+btn('exp-blooms','Keep scouting'))
+   '<p>Waggle to share direction and distance. Your colony will send workers out on the next three visits.</p>'+btn('exp-report','Waggle dance','gold')+btn('exp-blooms','Keep scouting'))
  }
  function report(){
+  if(flying<0||!atEntrance(home[flying]))return closePop()
   const h=G.hives[flying],found=forageRun.report(h)
   if(!found.length)return closePop()
+  bridge?.refresh();invalidate()
   chime(830,.4)
   goal=chooseGoal()
   const next=goal?.kind==='patch'
-  panel('Dance complete','<div class="waggle"><img src="bee0.webp" alt=""></div><p><b>'+h.name+'</b> has learned the way to '+found.map(s=>s.name.toLowerCase()).join(' and ')+'. Choose +5 days to see the effect in your colony. The routes are recorded in the journal.</p>'+
+  panel('Dance complete','<div class="waggle"><img src="bee0.webp" alt=""></div><p><b>'+h.name+'</b> is recruiting for '+found.map(s=>s.name.toLowerCase()).join(' and ')+'. Watch the entrance now. Advance a visit and check Forage flights in the journal for the grams actually stored.</p>'+
    btn('exp-overview','Return to beekeeper','gold')+(next?btn('exp-return','Scout '+material(goal).toLowerCase()):btn('fly','Fly for another colony'))+btn('close','Explore'))
  }
  function neighbour(a){
@@ -1072,6 +1110,10 @@ const walkMode=(()=>{
    btn('exp-animals','Look for more','gold')+btn('close','Keep exploring'))
   goal=chooseGoal()
  }
+ function reserveLabel(p){
+  const left=forageRun.reserve(G.hives[flying],home[flying],p)
+  return left<0?'Out of range':left+'% left'
+ }
  function mapPanel(tab){
   clear();tip=0
   const d=forageRun.data(),bee=flying>=0
@@ -1083,9 +1125,10 @@ const walkMode=(()=>{
   options=list.filter(a=>!seen.has(a.name)&&seen.add(a.name)).slice(0,6)
   panel('Field map','<div class="eyeline"><span>'+place()+'</span><span>'+rangeText(dist(homeBase()))+' from home</span></div><canvas aria-label="Local map facing north" width="720" height="284" id="chart"></canvas>'+
    '<div class="mapTabs">'+[['yards','Apiaries'],['blooms','Flowers'],['animals','Wildlife']].map(([k,s])=>btn('exp-'+k,s,k===mapTab?'gold':'soft')).join('')+'</div>'+
+   (bee?'<p>Wind toward '+comp(forageRun.wind().angle)+' · Reserve includes the flight home from each flower.</p>':'')+
    (ago?.loads.length?btn('exp-deliver','Return with '+ago.loads.map(material).join(' + '),'gold'):'')+
    '<div class="expList">'+options.map((a,i)=>{
-    const detail=a.kind==='yard'?hardware.label(a)+' · '+a.count+' colonies'+(scored(a)?' · Visited':''):a.kind==='animal'?scored(a)?'Seen on '+calendarDay(d.animals[a.pic]):'New sighting':material(a)+(scored(a)?' · Already scouted today':' · '+Math.round(a.amount*1000)+' g/day')
+    const detail=a.kind==='yard'?hardware.label(a)+' · '+a.count+' colonies'+(scored(a)?' · Visited':''):a.kind==='animal'?scored(a)?'Seen on '+calendarDay(d.animals[a.pic]):'New sighting':material(a)+(scored(a)?' · Already scouted today':' · '+Math.round(a.amount*1000)+' g/day'+(bee?' · '+reserveLabel(a):''))
     return pickButton('exp-dest-'+i,(i+1)+'. '+a.name+' · '+rangeText(dist(a))+' '+comp(angleTo(a)),detail,a.kind==='yard'?hardware.portrait(a):a.pic)
    }).join('')+'</div>'+
    (bee?'':btn('run-truck','Pickup truck · '+rangeText(dist(wilds.pickup)))+btn('kit-shed','Equipment shed · '+rangeText(dist(cedarLayout.shed)))+btn('exp-trail',(onTrail?'Leave':'Start')+' forage trail · '+marks().length+' / 3'))+btn('walkHome','Fast travel home')+
@@ -1360,6 +1403,7 @@ const walkMode=(()=>{
   wilds.stage(p?.x||0,p?.z||0)
  }
  function enter(id=-1,link=null){
+  if(id>=0&&!G.hives[id]?.bees)return
   if(!on)bridge=link
   else remember()
   prepareRegion()
@@ -1374,7 +1418,7 @@ const walkMode=(()=>{
   view.setAttribute('aria-label',bee?'Fly as a forager':'Explore Apiary Wilds')
   view.innerHTML='<div id="obstacle" hidden></div><div id="watchBar" hidden><div><strong id="watchTitle"></strong><small id="watchNote"></small></div>'+btn('exp-record','Log sighting','gold')+round('exp-unwatch','close','Stop watching')+'</div><canvas id="walkCanvas" aria-label="Drag to turn and look around"></canvas>'+
    '<div class="skyHud"><button class="glass returnHome" data-act="walkHome" aria-label="Fast travel home" title="Fast travel home (H)"><i id="headingHome">'+pointer+'</i><span><b id="distanceHome"></b><small>Fast travel</small></span></button>'+
-   '<div class="expLocation"><b id="region"></b><small id="telemetry"></small></div>'+
+   '<div class="expLocation"><b id="region"></b><small id="telemetry"></small>'+(bee?'<small id="flightWeather"></small>':'')+'</div>'+
    '<div class="skyActions">'+(bee?btn('exp-walk','Keeper','glass switchMode'):btn('fly',icon('fly')+'Fly','glass switchMode'))+
     '<span id="walkSound"></span>'+(bridge?round('lakeOptions','settings','World settings'):round('walkHelp','help','Exploring Apiary Wilds'))+
     btn(bee?'walkExit':'kit-home',icon('apiary')+'<span>Apiary</span>','glass switchMode',false,'Apiary management')+'</div></div>'+
@@ -1413,11 +1457,16 @@ const walkMode=(()=>{
   trail=wildTrail().map(p=>({...p,name:patchNames[p.id],kind:'trail'}));onTrail=false
   bind();resume()
   if(bee){
-   const a=home[id];forageRun.data().sorties++
-   cameraAt(a.x,a.z+.4,0,.104,1.75)
+   const a=home[id],lastBloom=forageRun.cargo(id).loads.at(-1)
+   forageRun.data().sorties++
+   if(lastBloom&&[lastBloom.x,lastBloom.z].every(v=>Number.isFinite(v)&&abs(v)<1e7)){
+    cameraAt(lastBloom.x,lastBloom.z,0,.19,1.62)
+    wantedYaw=yaw=angleTo(a)
+   }else{
+    dock(a)
+    wantedYaw=yaw=delta(PI-a.a);wantedPitch=tilt=.06
+   }
    goal=chooseGoal()
-   if(goal===a)cameraAt(a.x,a.z+2.12,0,.26,1.25)
-   else wantedYaw=yaw=angleTo(goal)
   }else restore(keeper())
   tick(last,0)
  }
@@ -1429,7 +1478,7 @@ const walkMode=(()=>{
  function help(){
   clear()
   panel('Exploring Apiary Wilds','<p>Drag to look around. Tap open ground to hike there. Push the stick past its rim to run. Use the map for a guided route around water, rocks and trees. Tap an animal to approach it and choose Watch to use binoculars.</p>'+
-   '<p>Choose Soar to climb above the canopy. Look down points the camera straight below you. Hold the arrows to adjust altitude. Switch to Bee eyes to see turquoise sparks for nectar and gold for pollen. Sample flowers near the ground and return home to perform a waggle dance.</p>'+
+   '<p>Choose Soar to climb above the canopy. Look down points the camera straight below you. Hold the arrows to adjust altitude. Switch to Bee eyes to see turquoise sparks for nectar and gold for pollen. Wind shows the direction the air is moving. Reserve estimates remaining energy after a direct flight home from the last sampled bloom. Sample flowers near the ground and return home to perform a waggle dance.</p>'+
    '<p>On foot, finish the forage trail for extra forage and a supply. Choose Pickup truck in Apiary to walk to the vehicle. Use it for fast travel and choose Visit at the destination. Jobs change every seven visits. Complete two for one keeper to unlock a queen line for the season. Fast travel home also returns the truck.</p>'+
    (bridge?'<p>Walk back toward the hives at Cedar Lake or use Fast travel home. If you have flowers to report, share their location before returning.</p>':'')+
    '<p>At home, use Tools for the selected hive or Smoke to calm its entrance before inspection. Use Apiary to open your journal, advance five days or walk to the equipment shed.</p>'+

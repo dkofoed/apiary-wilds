@@ -55,7 +55,7 @@ export async function createGrove(container,api){
   if(!h)return
   launch.disabled=!h.flights
   status.firstElementChild.textContent=h.name
-  status.lastElementChild.textContent=!h.flights?'No flights':h.flights<24?'Light traffic':h.flights<65?'Steady traffic':'Busy entrance'
+  status.lastElementChild.textContent=!h.flights?'No flights':h.routes?.length?'Recruiting · '+h.routes.map(r=>r.type==='p'?'pollen':'nectar').join(' + '):h.flights<24?'Light traffic':h.flights<65?'Steady traffic':'Busy entrance'
   for(const b of pick.children)b.setAttribute('aria-pressed',Number(b.dataset.id)===watch?'true':'false')
  }
  function observe(i){

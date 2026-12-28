@@ -110,3 +110,14 @@ for(const h of layout(6).map((p,id)=>({...p,id,boxes:2,screen:id%2,flights:94}))
  }
 }
 console.log('Entrances passed • worker landings, pollen returns, screens, rotated cameras and nearest-hit selection')
+
+for(const type of ['n','p']){
+ const h={...layout(3)[0],id:0,flights:40,routes:[{type,bearing:90}]}
+ let cargo=0
+ for(let t=0;t<12;t+=.1)bees(h,t,(x,y,z,j,heading,flying,loaded)=>{
+  if(!(j%2)||flying)return
+  if(Math.cos(heading-h.a)<0){assert.equal(loaded,type==='p');cargo++}
+  else assert(!loaded)
+ })
+ assert(cargo>0)
+}

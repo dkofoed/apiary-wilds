@@ -8,6 +8,7 @@ const grove=(()=>{
  const root=()=>$('lake')
  function read(){
   return G.hives.map(h=>({id:h.id,name:h.name,boxes:boxCount(h),screen:h.screen>=G.day,shade:h.shade>=G.day,
+   routes:['p','n'].filter(k=>h.scouted?.[k]?.until>=G.day).map(k=>({type:k,bearing:h.scouted[k].bearing})),
    alert:!!issue(h),flights:h.bees?Math.round(clamp(traffic(h)*95,8,175)):0}))
  }
  function audio(){

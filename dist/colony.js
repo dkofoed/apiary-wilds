@@ -190,10 +190,20 @@ function tone(h){
  if(!h.bees)return 0
  return clamp((92-h.workers[3])*.012+(h.queen===null&&!h.caged?.72:0)+h.alarm*.27+(weather(G.day).icon==='rain'?.4:0)+(['raid','wasps','skunk','bear'].includes(danger(h))?1.55:0),0,2.9)
 }
+function recruitment(h){
+ if(!h.bees||!h.scouted)return 0
+ let strength=0
+ for(const key of ['n','p']){
+  const route=h.scouted[key]
+  if(route&&route.from<=G.day&&G.day<=route.until)
+   strength+=route.amount/(key==='n'?.26:.095)
+ }
+ return Math.min(.58,strength*.21)
+}
 function traffic(h){
  if(!h.bees)return 0
  const w=weather(G.day)
- return clamp((h.bees/26000)*(.52+h.workers[1]/118)*(.32+.64*w.flow)*(w.icon==='rain'?.31:1)*(G.light==='dusk'?.28:1)+(danger(h)==='raid'?.7:0),.06,2.2)
+ return clamp((h.bees/26000)*(.52+h.workers[1]/118)*(.32+.64*w.flow)*(w.icon==='rain'?.31:1)*(G.light==='dusk'?.28:1)*(1+recruitment(h))+(danger(h)==='raid'?.7:0),.06,2.2)
 }
 function raise(h,kind,days){
  if(h.call||!h.bees||G.day>40)return

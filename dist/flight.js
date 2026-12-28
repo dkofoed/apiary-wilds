@@ -9,6 +9,40 @@ const forageRun=(()=>{
   if(h.trip?.day!==G.day)h.trip={day:G.day,loads:[],used:[]}
   return h.trip
  }
+ // Charge the route between confirmed flowers, never the number of rendered
+ // frames. Reserve the loaded return before accepting another sample.
+ const budget=480
+ let breeze
+ function wind(){
+  const icon=weather(G.day).icon
+  if(breeze?.seed!==G.seed||breeze.day!==G.day||breeze.icon!==icon){
+   const r=stream(G.seed,G.day,541),angle=r()*Math.PI*2
+   const speed=(icon==='rain'?2.4:icon==='cloud'?1.6:.8)+r()*1.5
+   breeze={seed:G.seed,day:G.day,icon,speed,x:Math.sin(angle)*speed,z:-Math.cos(angle)*speed,angle}
+  }
+  return breeze
+ }
+ function cost(a,b,loads){
+  const dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz)
+  if(!d)return 0
+  const v=wind(),along=(dx*v.x+dz*v.z)/d
+  return d*(1+.19*loads)/(1+along/7)
+ }
+ function plan(h,origin,p){
+  const bag=cargo(h.id),n=bag.loads.length,last=bag.loads[n-1]||origin
+  let spent=bag.spent
+  if(!Number.isFinite(spent)){
+   // Reconstruct pre-energy trips from the saved bloom coordinates.
+   spent=0
+   for(let i=0;i<n;i++)spent+=cost(bag.loads[i-1]||origin,bag.loads[i],i)
+  }
+  if(p)spent+=cost(last,p,n)
+  const total=spent+cost(p||last,origin,n+(p?1:0))
+  return {spent,total}
+ }
+ function reserve(h,origin,p){
+  return Math.floor(100*(1-plan(h,origin,p).total/budget))
+ }
  function summary(h){
   const latest=h.scoutReturn
   const routes=Object.entries(h.scouted||{}).filter(([,a])=>a.until>=G.day)
@@ -20,11 +54,14 @@ const forageRun=(()=>{
  }
  function canSample(h,p){
   const pack=cargo(h.id)
-  return !pack.used.includes(p.id)&&!pack.loads.some(a=>a.type===p.type)&&!pack.used.includes(p.type)
+  return !!h.bees&&!pack.used.includes(p.id)&&!pack.loads.some(a=>a.type===p.type)&&!pack.used.includes(p.type)
  }
  function sample(h,p,origin){
   if(!canSample(h,p))return false
   const pack=cargo(h.id)
+  const route=plan(h,origin,p)
+  if(route.total>budget)return false
+  pack.spent=route.spent
   const x=p.x-origin.x,z=p.z-origin.z
   const from=Math.atan2(x,-z)*180/Math.PI
   pack.loads.push({...p,bearing:Math.round((from+360)%360)%360,metres:Math.round(Math.hypot(x,z))})
@@ -33,11 +70,15 @@ const forageRun=(()=>{
  function report(h){
   const bag=cargo(h.id)
   if(!bag.loads.length||!h.bees)return []
+  const origin=cedarLayout.stands(G.hives.length)[h.id]
+  const effort=clamp(1-plan(h,origin).total/budget*.55,.45,1)
   const found=bag.loads.splice(0)
+  // Only recruited workers fill the comb, once per simulated day.
+  bag.spent=0
   for(const p of found){
    bag.used.push(p.id,p.type)
    h.scouted??={}
-   h.scouted[p.type]={from:G.day,until:G.day+2,name:p.name,amount:p.amount,bearing:p.bearing,metres:p.metres}
+   h.scouted[p.type]={from:G.day,until:G.day+2,name:p.name,amount:p.amount*effort,bearing:p.bearing,metres:p.metres}
    memo(h,'Waggle dance · '+p.name+' · '+p.metres+' m at '+p.bearing+'° · '+(p.type==='n'?'Nectar':'Pollen')+' route for three turns.')
   }
   data().reports+=found.length
@@ -72,7 +113,7 @@ const forageRun=(()=>{
   vein([[349,51],[373,81],[422,63]])
   u.restore()
  }
- function pilot(c,pic,t,w,h,bank,speed,rise,first){
+ function pilot(c,pic,t,w,h,bank,speed,rise,first,pollen){
   if(first){
    c.save()
    for(let k of [-1,1]){
@@ -94,6 +135,13 @@ const forageRun=(()=>{
   c.shadowColor='#33190c38';c.shadowBlur=4
   c.drawImage(pic,-s*.298,-s*.31,s*.596,s)
   c.shadowBlur=0
+  if(pollen)for(const side of [-1,1]){
+   const x=side*s*.23,y=s*.27,r=s*.064
+   const g=c.createRadialGradient(x-r*.36,y-r*.41,0,x,y,r)
+   g.addColorStop(0,'#fff096');g.addColorStop(.6,'#ffb11e');g.addColorStop(1,'#a44a0b')
+   c.fillStyle=g;c.strokeStyle='#6e350b';c.lineWidth=s*.009
+   c.beginPath();c.ellipse(x,y,r*.87,r*1.18,side*.33,0,Math.PI*2);c.fill();c.stroke()
+  }
   for(let sign of [-1,1]){
    for(let j=2;j>=0;j--){
     c.save();c.scale(sign,1);c.translate(.114*s,-.027*s)
@@ -106,6 +154,6 @@ const forageRun=(()=>{
   }
   c.restore()
  }
- return {data,cargo,report,sample,canSample,pilot,summary}
+ return {wind,cost,reserve,data,cargo,report,sample,canSample,pilot,summary}
 })()
 

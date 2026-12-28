@@ -125,7 +125,14 @@ export function bees(h,t,emit){
   const returning=k>.5,phase=Math.min(k,1-k)
   const walk=Math.min(1,phase/.135),air=Math.max(0,(phase-.135)/.365)
   const arc=air*Math.PI*.5,u=sin(arc),speed=u*u*(2-u)
-  const lane=.83*sin(seed*1.3)
+  // Recruits turn toward the advertised bearing only after leaving the
+  // board. Limit the turn here so they clear the boxes before heading back.
+  const route=j%2&&h.routes?.length?h.routes[(j>>1)%h.routes.length]:null
+  let lane=.83*sin(seed*1.3)
+  if(route){
+   const bearing=Math.PI-route.bearing*Math.PI/180-h.a
+   lane=limit(atan2(sin(bearing),cos(bearing)),-1.08,1.08)+lane*.16
+  }
   const offset=width*sin(seed*2.51)
   const distance=2.3+1.14*cos(seed*.31)
   const bend=sin(2*arc)*u*(returning?-.44:.44)
@@ -134,7 +141,7 @@ export function bees(h,t,emit){
   const dz=.298+walk*(.116+.026*sin(seed*4))+speed*(cos(lane)*distance+.103*cos(5*t+seed))
   const y=.344+u*(.97+.63*sin(seed*3.1)+.109*sin(5*t+seed))
   const angle=h.a+(returning?Math.PI:0)+lane*u+.24*sin(12*walk+seed)*(1-u)
-  emit(h.x+dx*ca+dz*sa,y,h.z+dz*ca-dx*sa,j,angle,air>0,returning&&j%3===0)
+  emit(h.x+dx*ca+dz*sa,y,h.z+dz*ca-dx*sa,j,angle,air>0,returning&&(route?route.type==='p':j%3===0))
  }
 }
 export function entranceCamera(h,aspect,azimuth=.27,elevation=.49){
