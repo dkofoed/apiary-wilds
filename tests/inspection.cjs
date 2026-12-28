@@ -36,9 +36,21 @@ function check(){
  colors.length=0
  doAction('pull4')
  const face=colors.slice()
+ const checkSide=s=>{
+  const f=G.hives[0].frames[pos],v=faceContents(f,s),html=$('workHud').innerHTML
+  assert(html.includes(mark+' · Slot '+(pos%10+1)+' · Side '+(s?'B':'A')))
+  assert(html.includes('Larvae<b>'+v.larvae+'</b>'))
+  assert(html.includes('Capped brood<b>'+v.capped+'</b>'))
+ }
+ checkSide(0)
+ doAction('lens')
+ assert($('workHud').innerHTML.includes('id="cellReading"'))
+ assert($('cellReading').textContent)
+ doAction('lens')
  assert(face.length>1000)
  assert.equal(brands.at(-1),mark)
  doAction('flip')
+ checkSide(1)
  assert.equal(brands.at(-1),mark)
  doAction('hang')
  work.tick(performance.now()+2500,1) // turn back to side A before hanging
@@ -61,6 +73,7 @@ function check(){
  doAction('pull5')
  assert.equal(brands.at(-1),mark)
  assert.deepEqual(colors,face)
+ checkSide(0)
  doAction('done')
  for(let i=0;i<8;i++)work.tick(performance.now()+3000,2)
  assert.deepEqual(G.hives[0].frames.map(f=>f.mark),expected)

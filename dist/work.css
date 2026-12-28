@@ -80,3 +80,8 @@
 .holding .wbottom{width:97vw}
 .holding .workhint{display:none}
 }
+
+.workname span.rackName{padding:0;border:0}
+@media(max-width:820px),(max-height:520px){.workname .rackName{display:none}}
+#workHud #cellReading{display:block;font-variant-numeric:tabular-nums;pointer-events:none}
+@media(max-height:520px){#cellReading{position:fixed;bottom:100%;padding:3px 10px;font-size:12px}}

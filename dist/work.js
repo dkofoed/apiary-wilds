@@ -480,7 +480,7 @@ const work=(()=>{
   let b=(a,t,cls='soft',disabled=false,title='')=>btn('wk'+a,t,cls,disabled,title)
   const hname=names[k],busy=$('workHud')
   busy.classList.toggle('busy',!!motion)
-  const label=held?hname+' · Frame '+(pos%10+1)+' · Side '+(side?'B':'A'):hname
+  const label=held?'<span class="rackName">'+hname+' · </span>'+frameMark(f)+' · Slot '+(pos%10+1)+' · Side '+(side?'B':'A'):hname
   const mood=smoked?'Calm':heat>=3?'Defensive':heat>=1?'Alert':'Quiet'
   const brief=held?frameInfo(f,h):''
   const hint=!held&&h.call?.frame!=null?('Swarm cells reported · '+names[Math.floor(h.frames.findIndex(f=>f.id===h.call.frame)/10)]+' · Frame '+(h.frames.findIndex(f=>f.id===h.call.frame)%10+1)):rest!=null&&!held?'Frame '+(rest%10+1)+' is hanging. Inspect another frame or retrieve it.':held?(zoom?'Move over the cells to magnify.':'Drag sideways to flip or down to return.'):opened?'Lift a numbered frame or drag sideways to orbit.':'Drag up to lift the cover. Drag sideways to orbit.'
@@ -495,16 +495,17 @@ const work=(()=>{
   <div class="wmenu">${btn('audio',icon(muted?'mute':'sound'),'round audioBtn',false,muted?'Enable sound':'Mute sound')}${round('help','help','How to play')}${b('done','Close hive '+icon('close'),'soft endHive')}</div></div>
   <div class="wstatus">${b('info','<span class="signal '+(issue(h)?'warn">!':'">')+'</span>'+(issue(h)||'Colony')+' '+icon('down'),'glass infoBtn')}${btn('tools','Hive tools','glass infoBtn')}<span class="glass mood" id="mood">${mood}</span></div>
   ${held?'':`<div class="camera">${b('reset','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/><circle cx="12" cy="12" r="3"/></svg>','round',false,'Reset view')}${b('far','−','round',false,'Zoom out')}${b('near','+','round',false,'Zoom in')}</div>`}
-  <div class="wbottom">${brief}<div class="workhint">${hint}</div>
+  <div class="wbottom">${brief}<div class="workhint"${held&&zoom?' id="cellReading"':''}>${hint}</div>
    <div class="toolbar glass">${left}${restBtn}${rest!=null&&!held?'':rightBtn+restore}${extra}</div>
    ${opened&&!held?'<div class="framekeys">'+h.frames.slice(k*10,k*10+10).map((a,j)=>b('pull'+j,j+1,rest===k*10+j?'key onHook':'key',false,'Pull frame '+(j+1))).join('')+'</div>':''}
   </div>`
  }
  function frameInfo(f,h){
-  const e=sum(f.b.slice(0,3)),l=sum(f.b.slice(3,9))
-  const data=[['Eggs',fmt(e)],['Larvae',fmt(l)],['Capped brood',fmt(brood(f)-l-e)],['Honey',kg(f.h)],['Pollen',kg(f.p)],['Nectar',kg(f.n)]]
-  const state=h.caged&&f.id===4?'Caged queen':brood(f)&&['chalk','sac'].includes(danger(h))?concern[danger(h)]+' · Check field report':f.drawn<.99?Math.round(f.drawn*100)+'% drawn comb':''
-  return (h.call?.frame===f.id&&!side?'<strong class="queen">Swarm cells · See field report</strong>':h.queen===f.id&&!side?'<strong class="queen">'+(h.sighted?'Queen sighted':'Tap the queen · white mark')+'</strong>':state?'<strong class="queen">'+state+'</strong>':'')+'<div class="legend glass">'+data.map(([label,val],i)=>'<div><i class="cell c'+i+'"></i>'+label+'<b>'+val+'</b></div>').join('')+'</div>'
+  const face=faceContents(f,side)
+  const weight=v=>v>0?'≈'+(v<.1?Math.max(1,Math.round(v*1000))+' g':kg(v)):'0 g'
+  const data=[['Eggs',fmt(face.eggs)],['Larvae',fmt(face.larvae)],['Capped brood',fmt(face.capped)],['Honey',weight(face.h)],['Pollen',weight(face.p)],['Nectar',weight(face.n)]]
+  const state=h.caged&&f.id===4&&!side?'Caged queen':face.larvae&&['chalk','sac'].includes(danger(h))?concern[danger(h)]+' · Check field report':face.drawn<cap/2?Math.round(face.drawn*200/cap)+'% drawn on this side':''
+  return (h.call?.frame===f.id&&!side?'<strong class="queen">Swarm cells · See field report</strong>':h.queen===f.id&&!side?'<strong class="queen">'+(h.sighted?'Queen sighted':'Tap the queen · white mark')+'</strong>':state?'<strong class="queen">'+state+'</strong>':'')+'<div class="legend glass" aria-label="This side · stores estimated">'+data.map(([label,val],i)=>'<div><i class="cell c'+i+'"></i>'+label+'<b>'+val+'</b></div>').join('')+'</div>'
  }
  function info(){
   let h=hive()

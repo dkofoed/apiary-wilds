@@ -4,9 +4,18 @@ The public-facing plan is in [the roadmap](dist/roadmap.html). The static site s
 
 ## Current handoff
 
-The v23 clearing update builds on v22 at `5b233e7`. The tested Git tree for `dist/` is `ca678c7a659488f4673b25108f727772de7921d3`. All 25 Node scripts and game syntax checks passed on Node 24.24.0. The game keeps the original save key. Use a separate local origin for experiments. Test migrations with a copy of a save before rollout. GitHub and the hosted game have separate release histories. After each tested milestone, verify main, deploy its matching `dist/` tree to the existing game and check the live version. Preserve the current audience and save key.
+The v24 living comb update builds on v23 at `1539982`. The tested Git tree for `dist/` is `ed6a23035c81045a1134a98685e726cd75359436`. All 26 test scripts and game syntax checks passed on Node 24.24.0. The game keeps the original save key. Use a separate local origin for experiments. Test migrations with a copy of a save before rollout. GitHub and the hosted game have separate release histories. After each tested milestone, verify main, deploy its matching `dist/` tree to the existing game and check the live version. Preserve the current audience and save key.
 
-### Clearing to forest
+### Living comb
+
+Lift a deep frame and note the mark, slot and side. Use Zoom on a larva, swap the frame, reload while holding it and find the mark in its new slot. Advance five days and inspect the same cell. A surviving day-six larva should now be under a capping on day 11. The legend counts brood on the exposed face. Each store estimate is a share of the frame total based on available drawn cells.
+
+- In local Canvas at 1363 × 936, Poppy's lower deep #035 moved from slot 5 to 6. Side A showed 428 larvae and 608 capped workers, side B showed 400 and 700, both unchanged after an interrupted inspection and reload. Zoom at (448, 402) on side A showed a day-six larva on Apr 11 and a day-11 capped worker on Apr 16. That visit also reported Poppy's 579 g recruited pollen separately from Violet's 1,508 g nectar and 594 g pollen. No game console errors seen.
+- `node tests/areas.cjs` follows 517 eggs through emergence, then checks 252 visits across six seeds with established colonies, a package and a nuc. It checks every surviving age count, drawn capacity, food allocation, save round trips and read-only rendering. The existing mark transfer test also compares the saved areas across trades and splits.
+- Paired v23/v24 runs used seeds 1–12 with three established colonies plus a nuc, package and nuc, 30 supplies before purchases and no later interventions. Loaded each v23 starting save in v24. All 504 visit states matched after omitting only the new areas. Peak extra serialized length was 13,259 characters. Across 492 five-day advances per build, median / p95 CPU was 0.25 / 2.61 ms in v23 and 0.32 / 2.84 ms in v24 on this host. These exclude rendering.
+- `node tests/comb.cjs --bench` measured new face layout at 1.12 / 3.94 ms median / p95 and cached flips at 0.016 / 0.043 ms. This excludes painting and does not predict device FPS.
+
+### Clearing to forest in v23
 
 Walk backwards along the path facing the stands on High. Cross 10 m, reload partway through the 10–14 m blend and return. Grass, flowers and ground resolution should keep the selected quality. Beyond the clearing, follow individual clumps as they fade. Check a crest at walking speed and again at rest. Verify that the shadow and tap region disappear with the hidden stand.
 
@@ -40,11 +49,12 @@ The paired Node benchmark used the route and settings below. Both versions made 
 
 ### Verification boundary and next task
 
-Phase 1 remains open. The Canvas preview covered Poppy's pollen flight and reload, Violet's angled return, recruitment, a 96 m climb, Bluebell Wood, the shed reservation and refund across reload, and closing Aster with the cover off at the same 1.5 m position. The browser session stopped before the final frame swap and visit report checks. The final changes to equipment, frame handling and flight feedback rely on automated checks. The Mesa llvmpipe GLES 3 test sampled the atlas selection expression for all six normals. A full browser WebGL2 run and subjective audio comparison remain outstanding.
+Phase 1 remains open. The Canvas preview covered Poppy's pollen flight and reload, Violet's angled return, recruitment, a 96 m climb, Bluebell Wood, the shed reservation and refund across reload, and closing Aster with the cover off at the same 1.5 m position. The v24 desktop preview also covered the interrupted frame swap and visit report. The final supply installation still needs a visual check. The Mesa llvmpipe GLES 3 test sampled the atlas selection expression for all six normals. A full browser WebGL2 run and subjective audio comparison remain outstanding.
 
-1. Investigate the slow High frames with a browser trace separating main-thread work, raster, compositing and scheduling. Compare the hand-walked transition in both directions on both renderers. Continue with a visual check of marked comb on both sides at phone width, a swap and reload, then a last-supply installation and the visit report after recruitment. Recheck the same saved ridge and forest route in Canvas and WebGL2, including turns, pitch, cold and warm entry, and a return from altitude.
+1. Investigate the slow High frames with a browser trace separating main-thread work, raster, compositing and scheduling. Compare the hand-walked transition in both directions on both renderers. Check legibility of both faces, the magnifier and interrupted swaps on a physical phone, then install a box using the last supply. Recheck the same saved ridge and forest route in Canvas and WebGL2, including turns, pitch, cold and warm entry, and a return from altitude.
 2. Run the desktop GPU and physical iPhone protocol below, including 30 minutes of world time and 50 inspections on each device. Capture a trace of every reproducible interval above 100 ms. Retain the phase gate until the results pass.
-3. Keep frame identity separate from local IDs. The persistent `mark` travels with contents. The local `id` is still used for box depth, queen and swarm-cell references. Older saves acquire marks once. The current model stores 21 age cohorts, food and drawn fraction per frame. Area patterns and worker coverage are derived. Persistent per-area cohorts, full physical inventory and the longer calendar remain open.
+3. Keep frame identity separate from local IDs. The persistent `mark` travels with contents. The local `id` is still used for box depth, queen and swarm-cell references. Older saves acquire marks once. Keep `f.b` as the 21-day census and `f.areas` as its compact location index. Change both through the brood helpers. Older saves receive deterministic locations once. Confirm a loaded index is sorted, disjoint and agrees with the census before keeping it.
+4. Next playable task for 2B is making room before lifting a tight brood frame. Use the existing hanging frame and reserved slot, keep the same touch and tap paths, and test interrupted removal and reassembly. Food still has no saved cell locations. Physical inventory and the longer calendar remain open.
 
 ## Rendering and diagnostics
 

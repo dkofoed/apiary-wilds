@@ -12,17 +12,24 @@ function check(){
   assert(cells().some(q=>q.t==='empty'))
   assert(cells().filter(q=>q.d<.2).every(q=>q.t==='empty'))
   assert(cells().filter(q=>q.d>.6).every(q=>q.t==='foundation'))
-  f.b.fill(75);f.h=.37;f.n=.13;f.p=.05
+  if(id<20){f.b.fill(75);restoreBrood(f)}
+  f.h=.37;f.n=.13;f.p=.05
   const painted=cells()
   assert(painted.every((q,i)=>(q.t==='foundation')===(bare[i]==='foundation')))
   const face=painted.map(q=>q.t)
-  const counts={egg:225/cap,larva:450/cap,brood:900/cap,honey:.37/capacity(f),
-   nectar:.13/capacity(f),pollen:.05/2,foundation:.42}
-  for(const [key,fraction] of Object.entries(counts)){
-   assert(Math.abs(face.filter(t=>t===key).length-fraction*face.length)<=1,key)
+  const shown=faceContents(f,side)
+  const counts={egg:shown.eggs,larva:shown.larvae,brood:shown.capped,honey:shown.h*2*face.length/capacity(f),
+   nectar:shown.n*2*face.length/capacity(f),pollen:shown.p*face.length,foundation:(1-shown.drawn*2/cap)*face.length}
+  for(const [key,n] of Object.entries(counts)){
+   assert(Math.abs(face.filter(t=>t===key).length-n)<=1,key)
   }
+  const both=face.concat(combFace(f,1-side).map(q=>q.t))
+  const number=t=>both.filter(k=>k===t).length
+  assert.deepEqual(['egg','larva','brood'].map(number),id<20?[225,450,900]:[0,0,0])
+  for(const [k,fraction] of Object.entries({honey:.37/capacity(f),nectar:.13/capacity(f),pollen:.05/2,foundation:.42}))
+   assert(Math.abs(number(k)-fraction*both.length)<=2,k)
   const mean=kind=>{const a=painted.filter(q=>q.t===kind);return sum(a.map(q=>q.y))/a.length}
-  assert(mean('honey')<mean('brood'))
+  assert(mean('honey')<mean(id<20?'brood':'empty'))
   f.drawn=.92
   assert(cells().every((q,i)=>q.t!=='foundation'||bare[i]==='foundation'))
   for(let j=1;j<=7;j++)combFace({...f,mark:mark+j},side)
@@ -31,6 +38,7 @@ function check(){
  console.log('32 comb faces passed centre growth, cohort counts, honey arc and cache eviction.')
  if(process.argv.includes('--bench')){
   const f={...emptyFrame(4),mark:17,b:Array(21).fill(75),h:.37,n:.13,p:.05,drawn:.58}
+  restoreBrood(f)
   for(const cold of [true,false]){
    const times=[]
    for(let i=0;i<115;i++){

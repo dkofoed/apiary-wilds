@@ -77,3 +77,9 @@ These counts measure submissions only. High increases fragment work. Verify actu
 Use the graphics tier to select foliage density, water detail and the Canvas ground budget. Blend weight controls opacity only. On the trail, the yard and streamed tiles group their final plant coordinates in 4 m squares. A cell centre can be nearly 3 m farther away than a visible stem. Keep this margin when changing the 18 m fade limit.
 
 Terrain depth rows retain their widest allocation. Use the current row width `W` for projection, clipping and hit tests. Storage past that width is outside the current view. Once every column reaches the top of the screen, the last mask also covers greater depths. Run `node tests/terrain-resize.cjs` and `node tests/grounding.cjs` together when modifying this path.
+
+### Marked brood in v24
+
+A deep draws 3,400 cells on each side. The mark and side seed a permanent order within ten bands of wax. Consecutive runs of 100 worker addresses alternate between faces. Each saved triple in `f.areas` gives the first address, length and age in days. When wax expands or an adjacent worker emerges, surviving occupants retain their addresses. Changing the grid, ordering or seed needs a migration to preserve the visible pattern.
+
+The four-face cache stores geometry and sorted references. Each draw applies current ages, fills stores into spare drawn cells and favours open brood for nurse placement. The magnifier samples those same painted cells and snaps its ring to the closest centre. The age is a simulation aid. Store weights per face are estimates. Test with `node tests/areas.cjs`, `node tests/comb.cjs --bench` and `node tests/inspection.cjs`.

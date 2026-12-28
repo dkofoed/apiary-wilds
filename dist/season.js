@@ -135,12 +135,12 @@ function responses(h){
   return [
   ['Make a split for a neighbour','1 supply · Send 3,500 bees, young brood and 1 kg of honey. Keep the queen.',1,()=>{
    h.bees=Math.max(3000,h.bees-3500);take(h,'h',1,center);h.growth=8
-   for(const f of h.frames)for(let j=0;j<9;j++)f.b[j]=Math.floor(f.b[j]*.8)
+   for(const f of h.frames)for(let j=0;j<9;j++)thinBrood(f,j,Math.floor(f.b[j]*.8))
    tally('split')
   }],
   ['Trade a nucleus for equipment','Send 5,500 bees, 2 kg of honey and a quarter of the brood. Earn one supply.',0,()=>{
    h.bees=Math.max(3000,h.bees-5500);take(h,'h',2,center);h.growth=13;G.supplies++
-   for(const f of h.frames)f.b=f.b.map(v=>Math.floor(v*.75))
+   for(const f of h.frames)for(let j=0;j<21;j++)thinBrood(f,j,Math.floor(f.b[j]*.75))
    tally('split')
   }]]
  default:return []

@@ -1,7 +1,7 @@
 function rng(seed){return ()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}}
 const magnifier=document.createElement('canvas');magnifier.width=magnifier.height=204;const bugs=[new Image(),new Image()]
 bugs.forEach((b,i)=>b.src='bee'+i+'.webp')
-let anchors=[],last=0,swarm=[],lens=null
+let anchors=[],last=0,swarm=[],lens=null,exposedCells=[],sampled=null
 function resize(){
  const c=$('air'),d=Math.min(2,devicePixelRatio||1);c.width=innerWidth*d;c.height=innerHeight*d;c.getContext('2d').scale(d,d)
  const lights=$('lights');lights.width=c.width;lights.height=c.height;lights.getContext('2d').scale(d,d)
@@ -48,27 +48,30 @@ function drawComb(f,h){
  const height=f.id>=20?447:693
  for(let el of [$('wax'),$('bees')])if(el.height!==height)el.height=height
  const c=$('wax'),ctx=c.getContext('2d'),w=c.width,H=c.height,rand=rng(f.mark*17+side+342)
- const cells=combFace(f,side),r=10.55
+ const cells=combFace(f,side),r=10.72
+ exposedCells=cells;sampled=null
  ctx.fillStyle='#b26721';ctx.fillRect(0,0,w,H)
  const path=new Path2D()
  for(let i=0;i<6;i++){let a=Math.PI/3*i;path.lineTo(Math.sin(a)*r,Math.cos(a)*r)}path.closePath()
  ctx.lineJoin='round'
- for(const {x,y,t} of cells){
+ for(const {x,y,t,age} of cells){
  ctx.save();ctx.translate(x,y)
  let l=rand()*14-7
  let [hue,sat,light]={foundation:[42,60,69],brood:[29,63,51],egg:[24,76,18],larva:[25,79,25],pollen:[rand()<.5?17:43,90,48],honey:[42,75,79],empty:[23,83,17],nectar:[34,96,44]}[t]
  if(t==='foundation'){
   ctx.fillStyle='hsl(40 63% '+(68+l*.38)+'%)';ctx.fill(path);ctx.lineWidth=1;ctx.strokeStyle='#d19742';ctx.stroke(path);ctx.restore();continue
  }
+ // The larva fills its cell over six days. Older cappings darken gently.
+ if(t==='brood')light-=.55*(age-9)
  let sealed=t==='brood'||t==='honey',g=ctx.createRadialGradient(-2,-3,1,0,0,r),shade=v=>'hsl('+hue+' '+sat+'% '+(light+l+v)+'%)'
  g.addColorStop(0,shade(sealed?9:-7));g.addColorStop(.71,shade(0));g.addColorStop(1,shade(sealed?-17:15))
  ctx.fillStyle=g;ctx.fill(path);ctx.lineWidth=sealed?1.25:2.1;ctx.strokeStyle=t==='honey'?'#e5b873':t==='brood'?'#93501e':'#dc9436';ctx.stroke(path)
  ctx.beginPath();ctx.arc(0,0,7.65,sealed?3.45:.45,sealed?5.45:2.42);ctx.strokeStyle=sealed?'#fff5bc61':'#ffce686e';ctx.lineWidth=1.35;ctx.stroke()
- if(t==='larva'){ctx.rotate(rand()*6);ctx.beginPath();ctx.arc(0,0,4.4,.25,5.25);ctx.lineWidth=4;ctx.strokeStyle='#fff3ca';ctx.stroke()}
+ if(t==='larva'){ctx.rotate(rand()*6);ctx.beginPath();ctx.arc(0,0,2.3+.45*(age-3),.25,4.6+.18*(age-3));ctx.lineWidth=2.6+.5*(age-3);ctx.strokeStyle='#fff3ca';ctx.stroke()}
  if(t==='larva'&&['sac','chalk'].includes(danger(h))&&rand()<.48){
   ctx.fillStyle=danger(h)==='chalk'?'#d8d6c9':'#744029';ctx.beginPath();ctx.ellipse(0,0,4.1,6.9,rand()*3,0,7);ctx.fill()
  }
- if(t==='egg'){ctx.fillStyle='#fffbd4';ctx.beginPath();ctx.ellipse(0,0,1.6,4.6,rand()*1.4-.7,0,7);ctx.fill()}
+ if(t==='egg'){ctx.fillStyle='#fffbd4';ctx.beginPath();ctx.ellipse(0,0,1.6,2.5+age*1.05,rand()*1.4-.7,0,7);ctx.fill()}
  if(t==='nectar'){ctx.fillStyle='#fff6b6';ctx.beginPath();ctx.ellipse(3,3,2.8,1.6,-.6,0,7);ctx.fill()}
  if(sealed)for(let q=0;q<6;q++){ctx.fillStyle=q%2?'#5b350c30':'#ffeea633';ctx.fillRect(rand()*12-6,rand()*12-6,1.7,1.8)}
  ctx.restore()
@@ -86,7 +89,8 @@ function drawComb(f,h){
  const queen=h.bees&&h.queen===f.id&&!side?{queen:1,x:835,y:H*.5,k:rand()*6}:null
  const count=visibleWorkers(frameCoverage(h)[h.frames.indexOf(f)],H,work.density())
  const layout=rng(G.seed^((h.id*100+f.id)*2+side)*16777619)
- swarm=placeWorkers(count,w,H,layout,queen,h.caged&&f.id===4&&!side,h.call?.frame===f.id&&!side)
+ const nursery=cells.filter(q=>q.t==='larva'||q.t==='egg')
+ swarm=placeWorkers(count,w,H,layout,queen,h.caged&&f.id===4&&!side,h.call?.frame===f.id&&!side,nursery)
  if(queen)swarm.push(queen)
  lens=null
  crawl(0)
@@ -107,9 +111,22 @@ function crawl(t){
  }
  if(lens||zoom){
  const [x,y]=lens||[730,c.height/2],r=zoom?202:127
+ // Keep the lens smooth while the ring snaps to the selected cell.
+ if(!sampled||sampled.x!==x||sampled.y!==y){
+  const cell=combCellAt(exposedCells,x,y)
+  sampled={x,y,cell,label:cellReading(cell)}
+ }
+ const reading=$('cellReading')
+ if(reading&&reading.textContent!==sampled.label)reading.textContent=sampled.label
  ctx.save();ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.clip()
  const mc=magnifier.getContext('2d');mc.clearRect(0,0,204,204);for(let a of [$('wax'),c])mc.drawImage(a,x-r*.5,y-r*.5,r,r,0,0,r,r);ctx.drawImage(magnifier,0,0,r,r,x-r,y-r,r*2,r*2)
  ctx.strokeStyle='#fff4bc';ctx.lineWidth=10;ctx.stroke();ctx.restore()
+ const q=sampled.cell
+ if(q){
+  ctx.beginPath();ctx.arc(2*q.x-x,2*q.y-y,20,0,Math.PI*2)
+  ctx.lineWidth=6;ctx.strokeStyle='#402210ad';ctx.stroke()
+  ctx.lineWidth=3;ctx.strokeStyle='#fff4bc';ctx.stroke()
+ }
  }
 }
 

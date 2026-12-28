@@ -77,6 +77,78 @@ function seasonWeather(seed){
  })
 }
 const weather=d=>G.forecast[clamp(d-1,0,41)]
+// The 6,800 worker cells in a deep have a fixed address in the order wax
+// is drawn. Alternate small patches between faces. A prefix of that order
+// always describes the same cells, even as the comb grows around them.
+function faceExtent(f,end,side){
+ const first=(f.mark&1)===side,part=end%200
+ return (end-part)/2+(first?Math.min(part,100):Math.max(0,part-100))
+}
+// Compact [first cell, count, age] runs in address order. The census f.b
+// remains authoritative. Migration uses the oldest cohorts first and never
+// consumes a random number from the simulation.
+function restoreBrood(f){
+ if(!brood(f)){delete f.areas;return}
+ const a=f.areas
+ if(Array.isArray(a)&&a.length%3===0){
+  const left=f.b.slice()
+  let end=0,valid=true
+  for(let i=0;i<a.length;i+=3){
+   const start=a[i],count=a[i+1],age=a[i+2]
+   if(!Number.isInteger(start)||start<end||!Number.isInteger(count)||count<1||
+      !Number.isInteger(age)||age<0||age>=21||(left[age]-=count)<0){valid=false;break}
+   end=start+count
+  }
+  if(valid&&end<=Math.round((f.drawn??1)*cap)&&!left.some(Boolean))return
+ }
+ f.areas=[]
+ let start=0
+ for(let d=20;d>=0;d--)if(f.b[d]){
+  f.areas.push(start,f.b[d],d);start+=f.b[d]
+ }
+}
+function thinBrood(f,age,count){
+ let remove=f.b[age]-count
+ if(!remove)return
+ f.b[age]=count
+ const a=f.areas
+ if(!a)return
+ for(let i=a.length-3;i>=0&&remove;i-=3)if(a[i+2]===age){
+  const cut=Math.min(remove,a[i+1])
+  remove-=cut;a[i+1]-=cut
+  if(!a[i+1])a.splice(i,3)
+ }
+ if(!a.length)delete f.areas
+}
+function ageBrood(f){
+ const emerged=f.b.pop()
+ f.b.unshift(0)
+ const a=f.areas
+ if(a){
+  let k=0
+  for(let i=0;i<a.length;i+=3)if(a[i+2]<20){
+   a[k++]=a[i];a[k++]=a[i+1];a[k++]=a[i+2]+1
+  }
+  a.length=k
+  if(!k)delete f.areas
+ }
+ return emerged
+}
+function layBrood(f,count){
+ if(!count)return
+ // The caller has already reserved free drawn cells, excluding stores.
+ // Refill gaps left by emergence and losses before expanding the nest.
+ const a=f.areas??=[]
+ f.b[0]+=count
+ let start=0
+ for(let i=0;i<a.length&&count;i+=3){
+  const n=Math.min(count,a[i]-start)
+  if(n){a.splice(i,0,start,n,0);i+=3;count-=n}
+  start=a[i]+a[i+1]
+ }
+ if(count)a.push(start,count,0)
+}
+
 function emptyFrame(id){return {id,h:0,p:0,n:0,b:Array(21).fill(0)}}
 function take(h,key,amount,order){
  for(const j of order){let f=h.frames[j];if(!f)continue;let q=Math.min(amount,f[key]);f[key]-=q;amount-=q;if(amount<.00001)break}
@@ -136,7 +208,7 @@ function startGame(seed=roll(),legacy=null){
  if(opening==='congestion')h.growth=81
  if(opening==='loss'){
   h.queen=null;h.loss=1
-  for(const f of h.frames)f.b[0]=0
+  for(const f of h.frames)thinBrood(f,0,0)
  }
  if(opening==='dearth')take(h,'p',total(h,'p')-.26,nest)
  h.call={kind:opening,since:1,due:opening==='mites'?5:4}
@@ -149,7 +221,7 @@ function startGame(seed=roll(),legacy=null){
 // id is local to a hive and links its queen and field reports to a comb.
 // A permanent mark travels with the actual frame, including between colonies.
 function stampFrames(game,frames){
- for(const f of frames)f.mark??=game.nextMark++
+ for(const f of frames){f.mark??=game.nextMark++;restoreBrood(f)}
 }
 function restoreMarks(game){
  const frames=game.hives.flatMap(h=>h.frames)
@@ -157,7 +229,7 @@ function restoreMarks(game){
  const used=new Set()
  for(const f of frames){
   if(!Number.isSafeInteger(f.mark)||f.mark<1||used.has(f.mark))f.mark=game.nextMark++
-  used.add(f.mark)
+  used.add(f.mark);restoreBrood(f)
  }
 }
 function frameMark(f){return '#'+String(f.mark).padStart(3,'0')}
@@ -253,7 +325,7 @@ const rounds=days=>G.calendar?Math.ceil(days/5):days
 const severe=kind=>['bear','skunk','sac','chalk','wasps','raid','mites','loss','stores','dearth'].includes(kind)
 function deadout(h,why){
  h.bees=0;loseQueen(h);h.call=null;h.treat=0;h.caged=false;h.reason=why
- h.frames.forEach(f=>f.b.fill(0))
+ for(const f of h.frames){f.b.fill(0);delete f.areas}
  memo(h,'Colony lost · '+why+'.');record(h)
 }
 function overdue(h){
@@ -283,7 +355,7 @@ function overdue(h){
   case 'mites':h.mite=Math.min(12,h.mite*1.16);text='Mite pressure climbed. Sample and start care in Tools.';break
   case 'heat':h.bees=Math.round(h.bees*.95);h.breakUntil=G.day+1;text='Comb overheated. Brood rearing paused for two turns.';break
   case 'raid':case 'wasps':take(h,'h',kind==='raid'?3.1:1.6,edges);h.bees=Math.round(h.bees*.945);h.mite=Math.min(12,h.mite+.41);text='Fighting at the entrance cost workers and stores.';break
-  case 'storm':case 'cold':for(let f of h.frames)for(let i=0;i<9;i++)f.b[i]=Math.floor(f.b[i]*.7);text='Chilled brood left gaps in the young larvae.';break
+  case 'storm':case 'cold':for(let f of h.frames)for(let i=0;i<9;i++)thinBrood(f,i,Math.floor(f.b[i]*.7));text='Chilled brood left gaps in the young larvae.';break
   case 'dearth':case 'stores':h.breakUntil=G.day+2;text='The colony cut back on brood for three turns.';break
   case 'congestion':h.growth=Math.min(100,h.growth+17);text='The brood nest tightened. Swarm pressure increased.';break
   default:text='The short bloom ended without extra forage.'
@@ -365,10 +437,9 @@ function evolve(h,w,step=0){
  let emerge=0
  for(const [i,f] of h.frames.entries()){
   const ripe=f.n*(w.icon==='rain'?.32:.55+s[1]*.0016);f.n-=ripe;f.h+=ripe
-  if(sick)f.b[condition==='sac'?7:10]=Math.round(f.b[condition==='sac'?7:10]*.38)
-  emerge+=Math.round(f.b.pop()*(Math.abs(i%10-4.5)>3?.68:.97))
-  f.b.unshift(0)
-  if(hungry||lowP)for(let d=1;d<8;d++)f.b[d]=Math.floor(f.b[d]*(hungry?.79:.92))
+  if(sick){const d=condition==='sac'?7:10;thinBrood(f,d,Math.round(f.b[d]*.38))}
+  emerge+=Math.round(ageBrood(f)*(Math.abs(i%10-4.5)>3?.68:.97))
+  if(hungry||lowP)for(let d=1;d<8;d++)thinBrood(f,d,Math.floor(f.b[d]*(hungry?.79:.92)))
  }
  const dead=(G.calendar?(G.day>31?.016:.023)+(attack?.022:0):.0255)+.001*r()+Math.max(0,h.mite-1.9)*.009+(hungry?.12:0)
  h.bees=Math.round(a*(1-dead)+emerge*clamp(1-h.mite*.033,.32,1))
@@ -386,7 +457,7 @@ function evolve(h,w,step=0){
   for(let {j} of rank){
    const f=h.frames[j],n=Math.min(eggs,Math.floor(free(f)*cap),range(r,159,362))
    if(n&&!laid)h.queen=f.id
-   f.b[0]=n;laid+=n;eggs-=n;if(!eggs)break
+   layBrood(f,n);laid+=n;eggs-=n;if(!eggs)break
   }
  }
  // Each day's collection resolves when the calendar advances.
