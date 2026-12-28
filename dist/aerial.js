@@ -3,8 +3,8 @@ const aerial=(()=>{
  const {min,max,sin,cos,floor,hypot,PI,abs}=Math
  const heights=new Float32Array(256*256),colours=new Uint32Array(256*256)
  const tiles=new Map(),crowns={}
- let centerX,centerZ,frame,woods=[]
- function reset(){tiles.clear();centerX=centerZ=null;woods=[]}
+ let centerX,centerZ,frame,woods=[],pending=false,jobs=[]
+ function reset(){tiles.clear();centerX=centerZ=null;woods=[];jobs=[]}
  function tile(i,j){
   const x=i*32,z=j*32
   for(let a=x;a<x+32;a+=4)for(let b=z;b<z+32;b+=4){
@@ -22,19 +22,47 @@ const aerial=(()=>{
   }
   return list
  }
- function streamView(x,z){
+ function plan(x,z){
   const X=floor(x/32),Z=floor(z/32)
   if(X===centerX&&Z===centerZ)return
-  centerX=X;centerZ=Z;woods=[]
+  centerX=X;centerZ=Z;woods=[];jobs=[]
   for(const [k,q] of tiles)if(abs(q.i-X)>14||abs(q.j-Z)>14)tiles.delete(k)
   for(let i=X-14;i<=X+14;i++)for(let j=Z-14;j<=Z+14;j++){
-   const key=i+','+j
-   let q=tiles.get(key)
-   if(!q){q=tile(i,j);tiles.set(key,q)}
-   if(abs(i-X)>8||abs(j-Z)>8)continue
-   if(!q.objects)q.objects=far(q)
-   woods.push(q)
+   const key=i+','+j,q=tiles.get(key),trees=abs(i-X)<=8&&abs(j-Z)<=8
+   if(!q||trees&&!q.objects)jobs.push({key,i,j,trees})
+   else if(trees)woods.push(q)
   }
+ }
+ function prepare(){
+  const {key,i,j,trees}=jobs.pop()
+  let q=tiles.get(key)
+  if(!q){q=tile(i,j);tiles.set(key,q)}
+  if(trees){q.objects=far(q);woods.push(q)}
+ }
+ // Build the same ring in small idle slices before take-off. Moving or
+ // resetting invalidates the pending jobs, never the current world's seed.
+ function fill(deadline){
+  pending=false
+  const until=performance.now()+2
+  while(jobs.length){
+   prepare()
+   if(performance.now()>=until||deadline&&deadline.timeRemaining()<1)break
+  }
+  schedule()
+ }
+ function schedule(){
+  if(!jobs.length||pending)return
+  pending=true
+  if(window.requestIdleCallback)window.requestIdleCallback(fill,{timeout:120})
+  else setTimeout(fill,24)
+ }
+ function stage(x,z){
+  if(typeof window==='undefined')return
+  plan(x,z);schedule()
+ }
+ function streamView(x,z){
+  plan(x,z)
+  while(jobs.length)prepare()
  }
  function paint(field,grass,x,z,y,sy,cy,st,ct,focal,w,h){
   streamView(x,z)
@@ -124,7 +152,7 @@ const aerial=(()=>{
   return c
  }
  function distant(g,x,z,alt,project,img,shadeTile,w,h){
-  const a=clamp((alt-9)/14,0,1)
+  const a=clamp((alt-13)/10,0,1)
   if(!a)return
   const layer=[]
   for(let q of woods){
@@ -150,5 +178,5 @@ const aerial=(()=>{
   }
   g.globalAlpha=1
  }
- return {paint,reset,crown,distant}
+ return {paint,reset,crown,distant,stage,get resident(){return tiles.size}}
 })()

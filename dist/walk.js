@@ -210,7 +210,8 @@ const walkMode=(()=>{
   const plant=tag===0,big=tag===1,animal=tag===2
   const r=a.size
   let x=a.x,z=a.z,dist2=(x-X)**2+(z-Z)**2
-  const limit=plant?18:big&&a.bed?31:animal?42:alt>11?88:76
+  const climbWeight=clamp((alt-9)/4,0,1)
+  const limit=plant?18:big&&a.bed?31:animal?42:76+12*climbWeight
   if(dist2>limit*limit)return
   if(animal||a.bed||a.patch){
    if(nearWeight&&behindStand(a,X,Z,alt,home,bridge.height))return
@@ -232,14 +233,17 @@ const walkMode=(()=>{
   }
   if(plant&&(p[3]<.25||p[1]>h+p[2]*r*1.3||p[1]<-3))return
   if(p[1]<-10)return
+  const nearby=Math.sqrt(dist2)
+  const band=limit*.33+(14-limit*.33)*climbWeight
+  const fade=clamp((limit-nearby)/band,0,1)
   if(big&&r>=3&&alt>r*.78){
-   const top=clamp(((eye-ground)/max(1,Math.sqrt(dist2))-.46)*1.33,0,1)
+   const top=clamp(((eye-ground)/max(1,nearby)-.46)*1.33,0,1)*clamp((alt/r-.78)/.22,0,1)
    if(top>0){
     const cap=project(x,ground+r*.64,z)
     if(cap){
      const span=cap[2]*r*(a.pic==='fir'?.78:1.04)
-     shadow(project(x+r*.28,ground,z+r*.14),r*.81,.88)
-     objects.push({a,crown:true,p:cap,tex:aerial.crown(a.pic),base:cap[1]+span*.49,height:span,width:span,alpha:top,dir:false})
+     shadow(project(x+r*.28,ground,z+r*.14),r*.81,.88*fade*top)
+     objects.push({a,crown:true,p:cap,tex:aerial.crown(a.pic),base:cap[1]+span*.49,height:span,width:span,alpha:top*fade,dir:false})
     }
     if(top>.99)return
     phase=top
@@ -249,7 +253,6 @@ const walkMode=(()=>{
   const tex=a.texture||(pic==='shrub'&&bridge?.shrub?.())||(pic.startsWith('tuft')?tufts[+pic[4]]:img(pic))
   if(!tex?.width)return
   const high=animal||big||a.texture?r:pic.startsWith('tuft')&&a.id!=null?r*.38:r*.91
-  const nearby=Math.sqrt(dist2)
   let base=p[1],height=high*p[2],width=a.width?a.width*p[2]:height*(tex.width/tex.height)
   if(big||animal){
    const head=project(x,ground+high,z)
@@ -258,7 +261,7 @@ const walkMode=(()=>{
   }
   if(base-height>h+4||height<2.8||p[0]+width*.54<0||p[0]-width*.54>w)return
   const detail=plant?clamp((height-2.8)/4.2,0,1):1
-  const far=clamp((limit-nearby)/(alt>11?14:limit*.33),0,1)*(1-phase)
+  const far=fade*(1-phase)
   // Close foliage is much wider than the physical trunk. Thin out
   // branches near the lens without changing the collision radius.
   const clearance=big&&high>3&&alt<3?clamp((nearby-.55)/min(2.6,high*.26),0,1):1
@@ -412,6 +415,7 @@ const walkMode=(()=>{
     }
    }
    for(const a of wilds.trees)if(!a.yard&&!a.bed)sortInto(a,1,t)
+   for(const a of wilds.fringe)sortInto(a,1,t)
    structures()
   }
   // Draw the interactive flowers and fauna once, over the shared clearing.
@@ -1000,6 +1004,7 @@ const walkMode=(()=>{
   last=ms
   for(let i=0;i<steps;i++)movePlayer(elapsed/steps)
   wilds.stage(X,Z)
+  if(flying>=0&&alt<=13&&typeof aerial!=='undefined')aerial.stage(X,Z)
   if(ms-lastSave>10000){lastSave=ms;remember()}
   if(elapsed>0&&bridge){
    intervals.push(gap)

@@ -62,6 +62,7 @@ const wilds=(()=>{
  }
  let seed=0,startScene=3,phase=0,centerX=Infinity,centerZ=Infinity
  let yards=[],patches=[],critters=[],trees=[],near=[],plots=[]
+ let fringe=[]
  const landmarks=[]
  let state=50893
  const fixed=()=>((state=Math.imul(1664525,state)+1013904223)>>>0)/4294967296
@@ -297,7 +298,7 @@ const wilds=(()=>{
   yards=nearby.slice()
   patches=[spot(-4.8,-5.9,1,'lavender',1.18),spot(6.7,-7.1,0,'sunflowers',1.25),spot(12,4,2,'cosmos',1.46),spot(-14,8.6,5,'poppies',1.26)]
   critters=[visitor(-5.7,-4.8,'fox','home-fox'),visitor(5.6,-5.7,'doe','home-doe',-1),visitor(-3.7,5.2,'rabbit','home-rabbit',-1),visitor(-9,-19,'duck','lake-duck'),visitor(-11.1,-20,'duck','lake-drake',-1)]
-  trees=landmarks.slice()
+  trees=landmarks.slice();fringe=[]
   near=[];plots=[]
   for(let dz=-6;dz<=6;dz++)for(let dx=-6;dx<=6;dx++){
    const k=(i+dx)+','+(j+dz)
@@ -306,6 +307,12 @@ const wilds=(()=>{
    yards.push(...q.sites);patches.push(...q.beds)
    if(abs(dx)<=4&&abs(dz)<=4){for(const plant of q.plants)if(abs(plant.x)>12||plant.z>14||plant.z< -13)trees.push(plant)
     critters.push(...q.fauna)}
+   else{
+    // The inner 9×9 tiles guarantee just 64 m at a cell edge. Keep the
+    // remaining visible trees without enlarging the collision grid.
+    const distance=Math.hypot(Math.max(0,abs(dx)-1)*16,Math.max(0,abs(dz)-1)*16)
+    if(distance<88)fringe.push(...q.plants)
+   }
    if(abs(dx)<3&&abs(dz)<3)near.push(q)
   }
   foliage=near.filter(t=>!t.groups).sort((a,b)=>
@@ -324,7 +331,7 @@ const wilds=(()=>{
   return true
  }
  return {initialize,park,get pickup(){return pickup},stage,get preparing(){return work.length>0},get atHome(){return Math.abs(centerX)<=1&&Math.abs(centerZ)<=1},get staged(){return prepared.size},streamAround,buildings,land,ground,shade,farTile:(i,j)=>makeTile(i,j,true),path,idx,region,places,species,wildlife,height,pigment,home,byDistance,detail,detailGroups,
-  get tiles(){return cells.size},get yards(){return yards},get trees(){return trees},get animals(){return critters},
+  get tiles(){return cells.size},get yards(){return yards},get trees(){return trees},get fringe(){return fringe},get animals(){return critters},
   get patches(){return patches},get plots(){return plots},get near(){return near}}
 })()
 
