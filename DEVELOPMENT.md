@@ -4,7 +4,7 @@ The public-facing plan is in [the roadmap](dist/roadmap.html). The static site s
 
 ## Current handoff
 
-This work builds on the v21 handoff `49725ff`. The tested game revision is `ced1141`. The baseline passed 14 Node scripts. All 24 scripts and syntax checks passed on Node 24.24.0 at the tested revision. The game keeps the original save key. Use a separate local origin for experiments. Test migrations with a copy of a save before rollout. GitHub main and the hosted game have separate releases.
+This work builds on the v21 handoff `49725ff`. The tested game revision is `ced1141`. The baseline passed 14 Node scripts. All 24 scripts and syntax checks passed on Node 24.24.0 at the tested revision. The game keeps the original save key. Use a separate local origin for experiments. Test migrations with a copy of a save before rollout. GitHub and the hosted game have separate release histories. After each tested milestone, verify main, deploy its matching `dist/` tree to the existing game and check the live version. Preserve the current audience and save key.
 
 ### What to play
 
