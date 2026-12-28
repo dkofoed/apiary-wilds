@@ -4,11 +4,37 @@ The public-facing plan is in [the roadmap](dist/roadmap.html). The static site s
 
 ## Current handoff
 
-The v21 import includes the v20 Cedar Lake rendering changes (source `a196de3`) and v21 terrain occlusion and animal grounding work (source `1b2e86f`). The relevant tests are `tests/rendering.mjs` and `tests/grounding.cjs`. All 14 Node scripts passed on Node 24.24.0 during the import. This verifies the automated scenarios only. Earlier preview timings below describe older builds.
+Branch `development/fieldwork` starts at the v21 handoff `49725ff`. The tested game revision is `da04d2f`. The baseline passed 14 Node scripts. All 24 scripts and syntax checks passed on Node 24.24.0 at the tested revision. The branches share the original save key. Use a separate local origin for experiments. Test migrations with a copy of a save before rollout. No production deployment is part of this branch.
 
-1. Recheck the remaining Phase 1 movement and scenery issues in a browser. Walk from the stands across the tree line and over a ridge, turn back, vary pitch, then fly over the same terrain. Compare cold and warm runs, stationary and moving views, both renderers and a reload. Check contact, shadows, hidden objects and tap targets.
-2. Check the 1G route through an inspection, supply pickup, neighbouring apiary and return. Profile any movement stall before extending the flight system. Follow the physical-device checks below. Phase 1 remains open.
-3. Next feature, 1H, follows a forager from a specific entrance to a bloom and home. Connect wind, energy, nectar or pollen, recruitment and stores. Test against a seeded control and guard against double delivery after a reload. See the [roadmap](dist/roadmap.html) for the remaining criteria.
+### What to play
+
+- Walk toward an angled stand. Watch the shadow, tap area and crest as the ground occludes it. Stand 04 stays red and numbered through inspection. Open a hive, pull a frame, check its mark, flip, hang, retrieve and swap. Reload and look in the new slot.
+- Use Observe → Fly at a living colony. Sample a bloom, return to the correct landing board and dance. Check entrance traffic, then advance five days and look for the recruited stores in that colony's visit report and Journal. The reserve is a game budget of 480 equivalent metres between confirmed sources including wind and the loaded return. It does not meter free flight. Reload resumes at the last sampled flower. A route lasts up to three visits within the season.
+- Buy a matched deep or super with the final supply. Fit it in an inspection or through Tools. A stale confirmation cannot consume another box. Check the stack after reloading.
+- World settings → Field session starts a bounded recorder. Its clock excludes inspections, menus, hidden time and scripted walks. The report counts completed inspections and samples JS heap when available. Record it before reloading. Heap estimates omit GPU memory.
+
+### Measurements
+
+The paired Node benchmark used the route and settings below. Both versions made 342,401 image draws and allocated zero image buffers during the measured interval. This comparison does not establish a frame rate improvement.
+
+| Node CPU time in ms, median / p95 | v21 baseline | da04d2f |
+| --- | ---: | ---: |
+| Total | 4.17 / 6.22 | 3.99 / 6.53 |
+| Scene | 3.29 / 4.86 | 3.15 / 5.31 |
+| Water | 1.04 / 1.72 | 1.07 / 1.91 |
+
+- At `c6b4ab2`, 11 paired aerial launches at 600 × 410 with seed 7123 took a median 46.61 ms cold and 12.15 ms after staging. Idle preparation cost 28.10 ms in aggregate. Warm paint was 12.59 ms. Run `node tests/canopy.cjs --bench`. Immediate and staged terrain buffers matched.
+- At `45a10e7`, `node tests/comb.cjs --bench` measured new deep faces at 1.22 / 2.07 ms and repeated flips at 0.03 / 0.07 ms. This only measures cell layout. The cache retains at most four face patterns and recalculates contents using live values.
+- Cloud Chromium, Canvas, 1363 × 936 viewport, morning, four colonies, Apr 11, 17 °C. The v21 Auto 20-second walk at 650 × 446 had median 1 FPS, p95 1,017 ms and 20 of 25 intervals over 100 ms. The two-minute Low walk with the `035e4a5` diagnostics at 640 × 440 had median 1 FPS, p95 1,017 ms and 122 of 156 intervals over 100 ms. None of those 122 followed more than 100 ms of measured game work. Median game work was 6.5 ms and p95 was 25.3 ms. Rasterization, compositing and scheduling remain unresolved. Different settings and durations preclude a before/after comparison.
+- In the cloud preview, 50 open/close cycles at Poppy showed estimated JS heap of 35 MiB initially and 34 MiB after 10, 30 and 50 cycles. Only 14 seconds of world time elapsed outside inspections. The 30-minute recorder test uses synthetic timestamps. Neither result certifies long-session stability.
+
+### Verification boundary and next task
+
+Phase 1 remains open. The Canvas preview covered Poppy's pollen flight and reload, Violet's angled return, recruitment, a 96 m climb, Bluebell Wood, the shed reservation and refund across reload, and closing Aster with the cover off at the same 1.5 m position. The browser session stopped before the final frame swap and visit report checks. The final changes to equipment, frame handling and flight feedback rely on automated checks. The Mesa llvmpipe GLES 3 test sampled the atlas selection expression for all six normals. A full browser WebGL2 run and subjective audio comparison remain outstanding.
+
+1. Resume with a visual check of marked comb on both sides at phone width, a swap and reload, then a last-supply installation and the visit report after recruitment. Recheck the same saved ridge and forest route in Canvas and WebGL2, including turns, pitch, cold and warm entry, and a return from altitude.
+2. Run the desktop GPU and physical iPhone protocol below, including 30 minutes of world time and 50 inspections on each device. Capture a trace of every reproducible interval above 100 ms. Retain the phase gate until the results pass.
+3. Keep frame identity separate from local IDs. The persistent `mark` travels with contents. The local `id` is still used for box depth, queen and swarm-cell references. Older saves acquire marks once. The current model stores 21 age cohorts, food and drawn fraction per frame. Area patterns and worker coverage are derived. Persistent per-area cohorts, full physical inventory and the longer calendar remain open.
 
 ## Rendering and diagnostics
 
@@ -19,7 +45,7 @@ Start in the world after the season choice or when loading a save. Keep the auto
 - grove.mjs supplies the close landscape, entrance camera, graphics recovery and quality adaptation. Keep dimensions valid across orientation changes and bound all sky loops.
 - grove-world.mjs owns physical positions, obstacles and flight paths. The test route in grove-perf.mjs samples that world on a fixed clock. Its clearance is checked in all six layouts.
 - grove-art.mjs prepares shared artwork. A disposable module worker bakes the base ground once where supported. Rebuild shadows when lighting changes. Keep the synchronous fallback for browsers without workers or transferable images.
-- grove-gl.mjs draws instanced WebGL2 batches. Five wood faces share a draw and the decorated front uses a second draw. The timer extension is optional. Keep one query pending and discard disjoint samples.
+- grove-gl.mjs draws instanced WebGL2 batches. One wood batch selects the front, rear and side atlas entries per instance. The timer extension is optional. Keep one query pending and discard disjoint samples.
 - grove-canvas.mjs is the fallback. It reuses projection records, fades distant flower and grass clusters and reuses the ground pixel buffer. Collision geometry stays unchanged.
 
 ## Repeatable checks
@@ -72,7 +98,3 @@ A four-hive preview followed the equipment path, installed a second deep, reload
 The pickup is a parked vehicle for fast travel. The yard layout defines the direction of the approach and the vehicle footprint for collisions. The walker and pickup positions survive reloads. Each neighbour offers one job per seven-visit period, keyed to the world seed and yard. A second completion at that yard unlocks its queen line for the season. Regular queen choices remain available. The keeper test checks 48 jobs across eight seeds.
 
 Foliage groups are prepared alongside terrain during idle time. The view skips distant and off-screen groups before projecting individual plants. The continuity test verifies each tile retains all its plants after grouping.
-
-## Remaining work
-
-Check the ground and foliage blend and frame pacing on desktop GPU and iPhone hardware. Repeat the long route and measure memory over a 30-minute session. Phase 1H deepens flight, 1I covers environmental immersion and 1J verifies performance and reliability. See the public roadmap for later phases.

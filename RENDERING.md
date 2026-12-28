@@ -11,7 +11,10 @@ The main changes are independent material maps, a single sun direction for the s
 | File under dist | Responsibility |
 | --- | --- |
 | grove-materials.mjs | board() builds physical cedar and brushed metal. terrain() uses a physical soil material. flora() and rock() use standard materials. surface() generates reusable linear maps. |
-| grove-art.mjs | Painted boards, wood fibres, pin knots, brushed finish, grass tufts, sun projection and horizon haze. floorMap() keeps contact shading and omits duplicate cast shadows in WebGL. |
+| hive-paint.js | Shared board textures, alternating finger joints, paint wear and numbered front plates for six stands. |
+| coverage.js | Frame coverage, worker spacing and the four-face cache for comb layout. Only spatial order is cached. Contents come from the live frame. |
+| aerial.js and atlas.js | Idle staging for high flights and outer trees that cover the final 24 metres at tile edges. |
+| grove-art.mjs | Landing board, seasonal palettes, grass tufts, sun projection and horizon haze. floorMap() keeps contact shading and omits duplicate cast shadows in WebGL. |
 | grove-gl.mjs | Instanced atlas offsets, vegetation movement and lighting, batch density, scenery cache and render dispatch. |
 | grove-light.mjs | Time presets, diffuse probe, two fixed shadow cascades, fog and ACES exposure. |
 | grove-post.mjs | Depth reconstruction, ambient occlusion, volumetric integration, highlight bloom, wet reflections, edge filtering, observation focus and display conversion. |
@@ -20,6 +23,12 @@ The main changes are independent material maps, a single sun direction for the s
 | grove-entry.js | World settings and forecast inputs. Saved Battery and Detail choices map to Low and High. |
 | grove-perf.mjs | Separate desktop and mobile thresholds for Auto resolution. |
 | walk.js | A light wash fades into the distant Canvas terrain outside the clearing. |
+
+## Cross-view checks
+
+Approach stand 04 diagonally, open it and lift the lid. Its red box should still carry the 04 plate and appear only on the bottom front. The long faces show complementary joints. WebGL selects front, rear and side atlas offsets in one instanced batch. Canvas and the inspection use the same source boards.
+
+At a terrain crest check the shadow and hit region along with the stand. The outer tree fringe extends the visual range to 88 metres without entering the collision set. The aerial ring uses the same jobs on demand or in idle slices with a 2 ms budget checked between jobs. Run `node tests/canopy.cjs --bench` to compare launch paths. The pixel comparison covers the terrain buffer only. Crowns, shadows and intersections need visual review in motion.
 
 ## Material response
 

@@ -39,20 +39,21 @@ footer{background:#122c2e;padding:36px 0;color:#f5f3ec}footer p{color:#d6e2dd}fo
 <article><span class="num">1C</span><div><h3>Langstroth hives and live colony activity</h3>
 <p><b>First build.</b> Build each stand, entrance, landing board, stack and lid from parts. Read colony names, box counts and flight activity from the save. Position sound at the hives and connect each colony to its existing inspection.</p>
 <p><b>Refinement.</b> Choose Observe to follow workers onto the board and through the entrance. Switch between colonies, compare traffic, then inspect or return to your spot in the yard. Tests cover six hive positions, landing paths and selecting angled stacks.</p>
-<p><b>Next.</b> Refine joinery, wear and the camera move into inspection. Check a new package, a three-hive yard and a full yard after a split.</p>
+<p><b>In this build.</b> Each stand keeps its numbered front and paint when opened. Finger joints, worn handholds and nail heads follow the timber around the corners. Check the move into inspection after a split and when fitting the last box from the shed.</p>
+<p>Recruited workers carry pollen and follow the advertised direction. Dead colonies have no entrance traffic.</p>
 <p class="gate"><b>Pass when</b> every stand stays grounded, a deadout has no flights, and adding a super changes the correct stack after closing the hive and reloading the game.</p></div></article>
 <article><span class="num">1D</span><div><h3>Frame pacing and performance</h3>
 <p><b>Available now.</b> Open World settings and choose a 20-second or two-minute test walk. The route passes the hives, turns at the shoreline and returns you to your spot. Results include slow frames, average and median FPS, rendering resolution and GPU timing when supported.</p>
-<p><b>Measured.</b> The six-hive Canvas test made 580,395 image draws over 600 frames, down from 790,845. The test counts drawing commands without painting them. The browser preview still showed long pauses.</p>
+<p><b>Measured.</b> The six-hive Canvas test counted 342,401 image draws in 600 frames on both v21 and this build. It skips rasterization. The in-game walk now separates sky, scenery and slow frames in game code. The cloud preview still pauses.</p>
 <p class="gate"><b>Still open.</b> Verify the Phase 1A targets on a physical phone and desktop. Check sustained walking, background recovery and memory after repeated inspections.</p></div></article>
 <article><span class="num">1E</span><div><h3>One continuous landscape</h3>
 <p><b>Explore Cedar Lake.</b> Walk out through either side of the clearing or follow the path into the forest. Keep moving as you cross the tree line. Walk back toward the hives or choose Fast travel home.</p>
 <p>From Observe, fly from a specific colony and look down over the same shoreline, stands and forage patches. Nearby terrain loads in the background while you work in the yard.</p>
-<p><b>Still in progress.</b> Soften the change in foliage beyond the clearing and measure frame times and memory on longer trips, including on iPhone.</p>
+<p><b>In progress.</b> Trees remain visible across tile boundaries and the game prepares distant terrain during idle time before a climb. Long trips and changes in foliage detail still need checks on both devices.</p>
 <p class="gate"><b>Pass when</b> walking to another apiary, flying above it and returning home preserve the same terrain and colonies without a visible seam or a growing memory footprint.</p></div></article>
 <article><span class="num">1F</span><div><h3>Unified world engine</h3>
 <p><b>In progress.</b> The same camera and controls follow the beekeeper from the hives onto the trail. Hive inspections, the map and fast travel are available from this world. Trees, rocks and flowers share coordinates across detail levels.</p>
-<p><b>Tested.</b> A simulated keeper walked over a kilometre to Fernwood Point and back. Another test held two touch controls through the clearing and rotated the viewport. The latest 20-second test with four hives in the cloud browser averaged 27 FPS on Canvas. Nine frames took longer than 100 ms. This test uses a scripted camera path.</p>
+<p><b>Tested.</b> A simulated keeper walked over a kilometre to Fernwood Point and back. Another test held two touch controls through the clearing and rotated the viewport. The two-minute scripted walk in cloud Chromium with four hives on Low averaged 1 FPS on Canvas. Its 95th percentile frame interval was 1,017 ms.</p>
 <p class="gate"><b>Still open.</b> Check the same long trip on real hardware and remove remaining changes in ground detail and distant foliage.</p></div></article>
 <article><span class="num">1G</span><div><h3>Navigation and interaction</h3>
 <p><b>Playable now.</b> Face a hive to watch the entrance, use the smoker, inspect or open its tools. Smoke lasts 30 seconds across the transition. Choose Apiary to check reports, read the journal or advance five days.</p>
@@ -62,16 +63,18 @@ footer{background:#122c2e;padding:36px 0;color:#f5f3ec}footer p{color:#d6e2dd}fo
 <p><b>Still open.</b> Measure long walks and frame pacing on phones.</p>
 <p class="gate"><b>Pass when</b> the first inspection, a visit to a neighbour and a trip for supplies can all happen without leaving the world.</p></div></article>
 <article><span class="num">1H</span><div><h3>A forager’s journey</h3>
-<p>Follow a worker from its landing board into flight. Add wind and energy costs to scouting, show pollen loads and follow recruitment after a waggle dance.</p>
+<p><b>Playable.</b> Choose Observe, then Fly. Scout a flower, budget for wind and the loaded return, and dance at your own entrance. Watch recruits leave, then advance five days to see how much extra nectar and pollen they stored.</p>
+<p>Automated flights covered all six layouts, a climb to 96 metres, wrong entrances and repeated reports. The flight and return were played in the Canvas preview. The final visit report still needs a visual check.</p>
 <p class="gate"><b>Pass when</b> a flight above the canopy, a bloom visit and a return to the correct hive visibly change traffic and food stores.</p></div></article>
 <article><span class="num">1I</span><div><h3>Light, motion and sound</h3>
-<p>Connect weather, seasonal vegetation, wildlife behaviour and the buzz at each entrance to the time of year and colony condition.</p>
+<p><b>In progress.</b> Season and weather affect the light, vegetation and wildlife. Compare a defensive entrance with a quiet colony using sound and the Observe label. Check the forecast on the trail and compare both renderers through the seasons.</p>
 <p class="gate"><b>Pass when</b> a player can hear the difference between two colonies and follow the same weather from the shore into the forest.</p></div></article>
 <article><span class="num">1J</span><div><h3>Performance and reliability</h3>
-<p>Measure 30 minutes of exploration and 50 inspections on a desktop GPU and iPhone Safari. Verify that memory settles, equipment stays accounted for and no visible transitions interrupt travel.</p>
+<p><b>Available.</b> Start a Field session in World settings. It counts time in the world, closed inspections, long frames and changes of orientation. Some browsers also provide a JavaScript heap estimate.</p>
+<p><b>Still open.</b> Measure 30 minutes of exploration and 50 inspections on a desktop GPU and iPhone Safari. Verify that memory settles, equipment stays accounted for and no visible transitions interrupt travel.</p>
 <p class="gate"><b>Pass when</b> the frame targets in 1A hold throughout these checks, including after rotation and background recovery.</p></div></article></section>
 <section><div class="label">Phase 2 &nbsp; / &nbsp; Planned</div><h2>The working hive</h2>
-<article><span class="num">2A</span><div><h3>Living colonies</h3><p>Give frames stable identities and store brood age, food, drawn comb and worker coverage by area. Advance age cohorts on the simulation clock. Use the same state for flight activity and visible frame density.</p><p class="gate"><b>Pass when</b> a new package, a nuc and a peak summer colony look and develop differently. Swapping a frame moves its contents exactly once, even across a reload.</p></div></article>
+<article><span class="num">2A</span><div><h3>Living colonies</h3><p><b>Early work.</b> Marked frames keep their brood ages, comb and stores through swaps and splits. The mark on the top bar identifies the frame even when its slot changes. Wax grows from the centre and worker coverage follows the cluster. Check the detail on both faces through a full season and refine the model of occupied areas.</p><p class="gate"><b>Pass when</b> a new package, a nuc and a peak summer colony look and develop differently. Swapping a frame moves its contents exactly once, even across a reload.</p></div></article>
 <article><span class="num">2B</span><div><h3>Hands-on inspections</h3><p>Use the saved stack to animate prying the lid, setting down supers, making space, lifting and turning a frame, smoking and reassembling the hive. Provide tap controls alongside drag gestures.</p><p class="gate"><b>Pass when</b> you can reach the bottom box, find eggs, move a frame and replace every box using either touch or a mouse. Interrupting an action leaves the equipment accounted for.</p></div></article>
 <article><span class="num">2C</span><div><h3>Physical inventory</h3><p>Store boxes, tools and spare frames in the shed and carry them to the stands.</p><p class="gate"><b>Pass when</b> every item has a single location after a save or interrupted inspection.</p></div></article></section>
 <section><div class="label">Phase 3 &nbsp; / &nbsp; Planned</div><h2>The beekeeping year</h2>
