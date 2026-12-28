@@ -4,7 +4,7 @@ The public-facing plan is in [the roadmap](dist/roadmap.html). The static site s
 
 ## Current handoff
 
-Branch `development/fieldwork` starts at the v21 handoff `49725ff`. The tested game revision is `da04d2f`. The baseline passed 14 Node scripts. All 24 scripts and syntax checks passed on Node 24.24.0 at the tested revision. The branches share the original save key. Use a separate local origin for experiments. Test migrations with a copy of a save before rollout. No production deployment is part of this branch.
+This work builds on the v21 handoff `49725ff`. The tested game revision is `ced1141`. The baseline passed 14 Node scripts. All 24 scripts and syntax checks passed on Node 24.24.0 at the tested revision. The game keeps the original save key. Use a separate local origin for experiments. Test migrations with a copy of a save before rollout. GitHub main and the hosted game have separate releases.
 
 ### What to play
 
@@ -17,15 +17,15 @@ Branch `development/fieldwork` starts at the v21 handoff `49725ff`. The tested g
 
 The paired Node benchmark used the route and settings below. Both versions made 342,401 image draws and allocated zero image buffers during the measured interval. This comparison does not establish a frame rate improvement.
 
-| Node CPU time in ms, median / p95 | v21 baseline | da04d2f |
+| Node CPU time in ms, median / p95 | v21 baseline | ced1141 |
 | --- | ---: | ---: |
 | Total | 4.17 / 6.22 | 3.99 / 6.53 |
 | Scene | 3.29 / 4.86 | 3.15 / 5.31 |
 | Water | 1.04 / 1.72 | 1.07 / 1.91 |
 
-- At `c6b4ab2`, 11 paired aerial launches at 600 × 410 with seed 7123 took a median 46.61 ms cold and 12.15 ms after staging. Idle preparation cost 28.10 ms in aggregate. Warm paint was 12.59 ms. Run `node tests/canopy.cjs --bench`. Immediate and staged terrain buffers matched.
-- At `45a10e7`, `node tests/comb.cjs --bench` measured new deep faces at 1.22 / 2.07 ms and repeated flips at 0.03 / 0.07 ms. This only measures cell layout. The cache retains at most four face patterns and recalculates contents using live values.
-- Cloud Chromium, Canvas, 1363 × 936 viewport, morning, four colonies, Apr 11, 17 °C. The v21 Auto 20-second walk at 650 × 446 had median 1 FPS, p95 1,017 ms and 20 of 25 intervals over 100 ms. The two-minute Low walk with the `035e4a5` diagnostics at 640 × 440 had median 1 FPS, p95 1,017 ms and 122 of 156 intervals over 100 ms. None of those 122 followed more than 100 ms of measured game work. Median game work was 6.5 ms and p95 was 25.3 ms. Rasterization, compositing and scheduling remain unresolved. Different settings and durations preclude a before/after comparison.
+- At `ad9b986`, 11 paired aerial launches at 600 × 410 with seed 7123 took a median 46.61 ms cold and 12.15 ms after staging. Idle preparation cost 28.10 ms in aggregate. Warm paint was 12.59 ms. Run `node tests/canopy.cjs --bench`. Immediate and staged terrain buffers matched.
+- At `c049147`, `node tests/comb.cjs --bench` measured new deep faces at 1.22 / 2.07 ms and repeated flips at 0.03 / 0.07 ms. This only measures cell layout. The cache retains at most four face patterns and recalculates contents using live values.
+- Cloud Chromium, Canvas, 1363 × 936 viewport, morning, four colonies, Apr 11, 17 °C. The v21 Auto 20-second walk at 650 × 446 had median 1 FPS, p95 1,017 ms and 20 of 25 intervals over 100 ms. The two-minute Low walk with the `c503eb3` diagnostics at 640 × 440 had median 1 FPS, p95 1,017 ms and 122 of 156 intervals over 100 ms. None of those 122 followed more than 100 ms of measured game work. Median game work was 6.5 ms and p95 was 25.3 ms. Rasterization, compositing and scheduling remain unresolved. Different settings and durations preclude a before/after comparison.
 - In the cloud preview, 50 open/close cycles at Poppy showed estimated JS heap of 35 MiB initially and 34 MiB after 10, 30 and 50 cycles. Only 14 seconds of world time elapsed outside inspections. The 30-minute recorder test uses synthetic timestamps. Neither result certifies long-session stability.
 
 ### Verification boundary and next task

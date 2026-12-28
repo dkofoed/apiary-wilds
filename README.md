@@ -18,7 +18,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 Open [http://127.0.0.1:8000](http://127.0.0.1:8000) in a modern browser. On Windows, use `py -3` in place of `python3`. Use HTTP so that the browser can load modules and workers. A local game has its own browser saves, separate from the hosted game.
 
-## Try the fieldwork branch
+## Try a forage flight and inspection
 
 In the local build, choose **Observe → Fly** at a living hive. Sample a flower, return to that hive and waggle. Watch the entrance and check the colony's extra stores on the next visit. During an inspection, the mark on a lifted top bar travels with the frame when you swap it. Use **World settings → Field session** to measure longer trips. The hosted game has a separate release history.
 
