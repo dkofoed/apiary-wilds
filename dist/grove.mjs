@@ -183,7 +183,7 @@ export async function createGrove(container,api){
   if(report||test||watch>=0||paused||disposed||!ready)return
   stopInput()
   const {x,z,eye,yaw,pitch}=cam
-  test={origin:{x,z,eye,yaw,pitch},duration:seconds*1000,intervals:[],cpu:[],gpu:[],token:{}}
+  test={origin:{x,z,eye,yaw,pitch},duration:seconds*1000,intervals:[],cpu:[],sky:[],field:[],gpu:[],token:{}}
   healthy=0
   find('lakeProgress').max=seconds*1000
   find('lakeProgress').value=0
@@ -201,11 +201,15 @@ export async function createGrove(container,api){
   container.classList.toggle('testing',false)
   find('lakeTest').hidden=true
   if(complete){
-   const samples=summarize(run.intervals)
+   const samples=summarize(run.intervals),cpu=summarize(run.cpu)
    report={average:Math.round(1000*run.intervals.length/(run.previous-run.start)),name:renderer.name,quality,count:world.hives.length,seconds:run.duration/1000,
     start:run.startSize,end:cam.w+' × '+cam.h,frames:run.intervals.length,
     fps:Math.round(1000/samples.median),p95:Math.round(samples.p95),stalls:samples.stalls,
-    cpu:summarize(run.cpu).median.toFixed(1),gpu:run.gpu.length?summarize(run.gpu).median.toFixed(1):null}
+    cpu:cpu.median.toFixed(1),cpu95:cpu.p95.toFixed(1),
+    // An interval follows the preceding draw. The final draw has no interval.
+    longWork:run.intervals.filter((ms,i)=>ms>100&&run.cpu[i]>100).length,
+    sky:summarize(run.sky).median.toFixed(1),field:summarize(run.field).median.toFixed(1),
+    gpu:run.gpu.length?summarize(run.gpu).median.toFixed(1):null}
   }
  }
  // The browser composites the three native layers inside the clearing.
@@ -283,12 +287,14 @@ export async function createGrove(container,api){
   }
   cam.test=test?.token
   const t=api.still?0:elapsed
+  const skyStart=test?performance.now():0
   const sk=[cam.pitch,cam.yaw].join()
   const changed=sk!==skyID
   if(changed){sky(skyCtx,art,cam,sun[light],api.rain);skyID=sk}
   cam.watch=watch
   cam.economy=quality===1||(!quality&&ratio<.8)
   if(watch<0)water(skyCtx,cam,sun[light],t,changed,api.rain)
+  const fieldStart=test?performance.now():0
   markerID=[cam.x,cam.z,cam.yaw,cam.pitch,cam.eye].join()
   if(!api.still||markerID!==lastRender){
    airCtx.clearRect(0,0,cam.w,cam.h)
@@ -297,6 +303,7 @@ export async function createGrove(container,api){
 
    lastRender=markerID;atmosphere(t)
   }
+  if(test){test.sky.push(fieldStart-skyStart);test.field.push(performance.now()-fieldStart)}
   api.listen(world.hives.map(h=>{
    const x=h.x+.33*sin(h.a)-cam.x,z=h.z+.33*cos(h.a)-cam.z,d=hypot(x,z,.68)
    return {distance:d,right:(x*cam.cy+z*cam.sy)/d,forward:(x*cam.sy-z*cam.cy)/d}

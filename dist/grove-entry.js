@@ -130,6 +130,8 @@ const grove=(()=>{
    '<div class="walkStats"><div><b>'+r.fps+'</b>Median FPS</div><div><b>'+r.p95+' ms</b>95th percentile</div></div>'+
    '<p>Average '+r.average+' FPS over the full walk. '+r.stalls+' of '+r.frames+' frames took longer than 100 ms.</p>'+
    '<p>Median work per frame<br>'+detail+'<br>Resolution '+r.start+(r.start===r.end?'':' → '+r.end)+'</p>'+
+   '<p>Sky and water '+r.sky+' ms · Scene '+r.field+' ms (medians). Game code p95 '+r.cpu95+' ms.</p>'+
+   (r.stalls?'<p>'+r.longWork+' of the '+r.stalls+' slow intervals followed more than 100 ms in game code.</p>':'')+
    (r.p95>45&&r.quality!==1?'<p>Try Low quality for a lighter rendering load.</p>':'')+
    '<div class="tabs">'+btn('lakeOptions','Settings')+btn('close','Resume','gold')+'</div>')
  }
