@@ -8,6 +8,7 @@ const grove=(()=>{
  const root=()=>$('lake')
  function read(){
   return G.hives.map(h=>({id:h.id,name:h.name,boxes:boxCount(h),screen:h.screen>=G.day,shade:h.shade>=G.day,
+   cue:entranceSound(h).cue,
    routes:['p','n'].filter(k=>h.scouted?.[k]?.until>=G.day).map(k=>({type:k,bearing:h.scouted[k].bearing})),
    alert:!!issue(h),flights:h.bees?Math.round(clamp(traffic(h)*95,8,175)):0}))
  }
@@ -76,7 +77,7 @@ const grove=(()=>{
   try{
    const {createGrove}=await import('./grove.mjs')
    if(id!==session)return
-   const instance=await createGrove(el,{read,results,depart,returnToWorld:back,cancelled:()=>id!==session,light:G.light==='dusk'?3:G.light==='sunset'?2:0,rain:weather(G.day).icon==='rain',damp:dampGround(),still:G.still,
+   const instance=await createGrove(el,{read,results,depart,returnToWorld:back,cancelled:()=>id!==session,light:G.light==='dusk'?3:G.light==='sunset'?2:0,rain:weather(G.day).icon==='rain',weather:weather(G.day),damp:dampGround(),still:G.still,
     busy:()=>dialog.open,open:i=>{if(scene)inspect(i)},listen:points=>beeAudio.update(points)})
    if(id!==session){instance.destroy();return}
    scene=instance;scene.pause()
@@ -107,7 +108,7 @@ const grove=(()=>{
     const status=calendarDay(G.day)+' · '+w.temp+'°C · '+count+(count===1?' colony':' colonies')
     const info=root().querySelector('.lakeTitle small')
     if(info.textContent!==status)info.textContent=status
-    scene.resume(w.icon==='rain',dampGround());scene.pause()
+    scene.resume(w.icon==='rain',dampGround(),w);scene.pause()
    }
   })
   return detail

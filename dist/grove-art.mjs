@@ -176,6 +176,27 @@ export const sun=[
  {name:'Sunset',az:.395,alt:.225,glow:'#ffae45',sky:'#847592',cast:'#ffb275',dx:-1.32,dz:.57,shade:.47,filter:'sepia(.32) saturate(1.32) brightness(.94)'},
  {name:'Dusk',az:.37,alt:.32,glow:'#bcd5ff',sky:'#24395d',cast:'#a0c0ff',dx:-.61,dz:.42,shade:.21,filter:'brightness(.58) saturate(.73)'}
 ]
+// Derive the seasonal palette once per change. Both graphics paths use
+// the same full-size and thumbnail textures. Keep the evergreen canopy.
+export function seasonArt(base,weather={}){
+ const autumn=weather.season==='Autumn',dry=weather.dry
+ if(!autumn&&!dry)return base
+ const art={...base,small:{...base.small}}
+ for(const type of ['rush','tuft','shrub'])for(const set of [art,art.small]){
+  const src=set[type],tile=sheet(src.width,src.height),g=tile.getContext('2d')
+  g.drawImage(src,0,0)
+  g.globalCompositeOperation='source-atop'
+  g.fillStyle=type==='shrub'&&autumn?'#c6692699':dry?'#c99f5070':'#c39a484f'
+  g.fillRect(0,0,tile.width,tile.height)
+  set[type]=tile
+ }
+ return art
+}
+export function seasonLight(base,weather={}){
+ const height=base.name==='Dusk'?1:weather.season==='Autumn'?.74:weather.season==='Summer'?1.17:1
+ const cloud=weather.icon==='cloud',diffuse=cloud?.54:weather.icon==='rain'?.29:1
+ return {...base,cloud,alt:base.alt*height,dx:base.dx/height,dz:base.dz/height,shade:base.shade*diffuse}
+}
 export function groundTexture(grass){
  const N=1536,c=sheet(N,N),g=c.getContext('2d'),r=random(53542),unit=N/(2*extent)
  g.fillStyle='#79883c';g.fillRect(0,0,N,N)
@@ -219,6 +240,10 @@ export async function bakeGround(grass){
 export function floorMap(world,art,light,shadowMaps=false){
  const N=1536,c=sheet(N,N),g=c.getContext('2d'),unit=N/(2*extent)
  g.drawImage(art.base,0,0)
+ if(world.dry||world.autumn){
+  g.fillStyle=world.dry?'#dcb56840':'#c785392a'
+  g.fillRect(0,0,N,N)
+ }
  g.translate(N/2,N/2);g.scale(unit,unit)
  function stain(x,z,w,d,opacity){
   g.save();g.translate(x,z);g.scale(w,d)
@@ -312,8 +337,12 @@ export function sky(c,art,cam,light,rain=false){
  veil.addColorStop(.76,night?'#192949a8':evening?'#ffb7675a':'#ffdfab23')
  veil.addColorStop(1,night?'#162a4a7a':evening?'#ffb37a28':'#e0faff0b')
  c.fillStyle=veil;c.fillRect(0,0,w,h)
- if(rain){
-  c.fillStyle='#6b8297a3';c.fillRect(0,0,w,h)
+ if(rain||light.cloud){
+  const cover=c.createLinearGradient(0,horizon-.62*scale,0,horizon+.1*scale)
+  cover.addColorStop(0,night?'#1a2b45ee':rain?'#485e72f2':'#899eafda')
+  cover.addColorStop(.7,night?'#455675a0':rain?'#738596c2':'#d5e0e9a6')
+  cover.addColorStop(1,rain?'#6b829780':'#d7e2ea38')
+  c.fillStyle=cover;c.fillRect(0,0,w,h)
   return
  }
  const {x,y}=orb(cam,light)
@@ -402,7 +431,7 @@ export function lakeSurface(art){
     const row=Math.min(519,Math.max(0,(v+wave*gain*6)|0))
     const k=4*(row*w+sx),out=4*(j*pitchPixels+i)
     const delta=(i-shineX)*invSpread
-    const glitter=(rain?.06:1)*gain*(Math.max(0,wave-.87)*590+15)/(1+delta*delta)
+    const glitter=(rain?.06:light.cloud?.17:1)*gain*(Math.max(0,wave-.87)*590+15)/(1+delta*delta)
     const flash=glitter*(night?.56:evening?1.31:1),lit=gain*wave*11
     data[out]=reflection[k]*reflect+tintR+lit+flash
     data[out+1]=reflection[k+1]*reflect+tintG+lit+flash*(evening?.68:.94)

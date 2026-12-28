@@ -130,4 +130,11 @@ assert.equal(report.seconds,120)
 frame(30)
 assert.deepEqual(latest,origin)
 console.log('Both walk durations, cancellation, frame statistics and return to original pose passed')
+// Visit changes can reuse the same world without keeping stale weather.
+for(const w of [{season:'Summer',icon:'sun',dry:true},{season:'Autumn',icon:'cloud'},{season:'Autumn',icon:'rain'},{season:'Spring',icon:'sun'}]){
+ game.pause()
+ game.resume(w.icon==='rain',false,w)
+ frame(20)
+ assert.equal(view.style.filter.includes('brightness'),w.icon!=='sun')
+}
 game.destroy()

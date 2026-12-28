@@ -193,6 +193,11 @@ const walkMode=(()=>{
     fc.putImageData(field,0,0)
    }
    lc.drawImage(floor,0,0,w,h)
+   const conditions=weather(G.day)
+   if(conditions.dry||conditions.season==='Autumn'){
+    lc.fillStyle=conditions.dry?'#dca3501c':'#bf762516'
+    lc.fillRect(0,0,w,h)
+   }
    if(alt>13)aerial.distant(lc,X,Z,alt,project,img,shadeTile,w,h)
   }
  }
@@ -241,7 +246,7 @@ const walkMode=(()=>{
    }
   }
   const pic=a.pic||((a.id>2)?'tuft'+(a.id-3):'wild'+a.id)
-  const tex=a.texture||(pic.startsWith('tuft')?tufts[+pic[4]]:img(pic))
+  const tex=a.texture||(pic==='shrub'&&bridge?.shrub?.())||(pic.startsWith('tuft')?tufts[+pic[4]]:img(pic))
   if(!tex?.width)return
   const high=animal||big||a.texture?r:pic.startsWith('tuft')&&a.id!=null?r*.38:r*.91
   const nearby=Math.sqrt(dist2)
@@ -526,7 +531,11 @@ const walkMode=(()=>{
    }
    c.restore()
   }
-  if(wet)for(let i=0;i<164;i++){c.fillStyle='#f4fbff75';c.fillRect((i*718+t*135)%w,(i*86+t*712)%h,1,13)}
+  if(wet){
+   const wind=forageRun.wind(),drift=(wind.x*cy+wind.z*sy)*54
+   c.fillStyle='#f4fbff75'
+   for(let i=0;i<164;i++)c.fillRect(((i*718+t*drift)%w+w)%w,(i*86+t*712)%h,1,13)
+  }
  }
 
  const ceiling=150

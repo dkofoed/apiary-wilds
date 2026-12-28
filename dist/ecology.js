@@ -34,6 +34,9 @@ const ecology=(()=>{
  function choose(a,mode,duration,heading){
   a.mode=mode;a.time=duration;a.to=heading??a.yaw
  }
+ function restChance(w){
+  return .25+(w.icon==='rain'?.31:0)+(w.season==='Autumn'?.1:0)+(w.temp>=30?.22:0)
+ }
  function update(dt,x,z,alt,speed,bee){
   sync();clock+=dt
   if(clock<.023)return
@@ -71,7 +74,7 @@ const ecology=(()=>{
     const angle=area>9?home+r()-.5:a.yaw+(r()-.5)*2.3
     if(duck)choose(a,r()<.23?'dabble':'swim',1+r()*4,angle)
     else if(prey)choose(a,'stalk',1.2,atan2(prey.x-a.x,a.z-prey.z))
-    else if(a.mode==='walk'||a.mode==='stalk')choose(a,r()<.25?'rest':'feed',1.4+r()*4)
+    else if(a.mode==='walk'||a.mode==='stalk')choose(a,r()<restChance(weather(G.day))?'rest':'feed',1.4+r()*4)
     else choose(a,'walk',rabbit?.76+r():1.6+r()*2.6,angle)
    }
    if(a.avoid<=0&&k==='goat'&&a.mode==='walk'&&area<8){
@@ -114,5 +117,5 @@ const ecology=(()=>{
   return {dabble:'Dabbling',swim:'Paddling',listen:'Watching you',rest:'At rest',stalk:'Stalking',flee:'Moving away',
    feed:a.pic==='fox'?'Scenting':'Grazing',walk:a.pic==='rabbit'?'Hopping':a.pic==='fox'?'Trotting':'Walking'}[a.mode]
  }
- return {update,sync,reset,state,range:a=>traits[a.pic][0]}
+ return {restChance,update,sync,reset,state,range:a=>traits[a.pic][0]}
 })()

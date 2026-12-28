@@ -1,3 +1,16 @@
+// Entrance cues describe the audible behaviour, leaving diagnosis to inspection.
+function entranceSound(h){
+ if(!h.bees)return {cue:'Silent',pitch:1,brightness:1}
+ const w=weather(G.day),agitation=tone(h)
+ const cool=clamp((18-w.temp)/10,0,1)
+ const shelter=(w.icon==='rain'?.18:0)+cool*.11+(w.season==='Autumn'?.045:0)
+ const unrest=clamp(agitation-(w.icon==='rain'?.4:0),0,2.5)
+ const population=clamp(h.bees/26000,0,1)
+ const pitch=.925+.035*population+.067*unrest-.32*shelter+.043*recruitment(h)
+ const brightness=1+unrest*.22-shelter
+ const cue=unrest>=1.45?'Sharp buzz':unrest>=.69?'Restless buzz':shelter>.12?'Muted hum':population<.45?'Faint hum':population>.92?'Full hum':'Even hum'
+ return {pitch,brightness,cue}
+}
 // Loop several independently drifting wings per colony. Crossfade the loop seams.
 const beeAudio=(()=>{
  let voices=[],solo,last=-1,steps
@@ -55,7 +68,7 @@ const beeAudio=(()=>{
   last=t;let near=Infinity
   voices.forEach((set,i)=>{
    if(!G.hives[i]||points&&!points[i])return set(0,0,680,1,t)
-   const hive=G.hives[i],agitation=hive.alarm*.022+(100-hive.workers[3])*.0008+(hive.queen===null?.053:0)
+   const hive=G.hives[i],voice=entranceSound(hive)
    const strength=clamp(hive.bees/28000,0,1.33)*(active===i?1:.57+.44*traffic(hive))
    let level=.056,dir=.5*(i%3-1),tone=680
    if(points){
@@ -66,7 +79,7 @@ const beeAudio=(()=>{
    }else if(active>=0){
     level=active===i?.41*work.density():.016;dir=0;tone=1560
    }
-   set(level*strength,dir,tone*(1+agitation*2),.928+agitation+i*.013+.017*Math.sin(t+i),t)
+   set(level*strength,dir,tone*voice.brightness,voice.pitch+i*.008+.017*Math.sin(t+i),t)
   })
   if(points&&walkMode.flying>=0)return solo(.054+.027*walkMode.pace,0,1600,1.03+.17*walkMode.pace+.01*Math.sin(t*6),t)
   const u=t%7.4-3.7

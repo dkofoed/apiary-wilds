@@ -1,6 +1,6 @@
 import {lap,adapt,summarize} from './grove-perf.mjs'
 import {layout,hiveParts,garden,limit,random,entranceCamera,pickHive} from './grove-world.mjs'
-import {assets,bakeGround,finishes,sun,floorMap,sky,lakeSurface} from './grove-art.mjs'
+import {assets,bakeGround,finishes,sun,floorMap,sky,lakeSurface,seasonArt,seasonLight} from './grove-art.mjs'
 import {software,hive} from './grove-canvas.mjs'
 
 let artPromise
@@ -10,11 +10,13 @@ async function loadArt(){
  return images
 }
 export async function createGrove(container,api){
- const art=await (artPromise??=loadArt().catch(error=>{artPromise=null;throw error}))
+ const baseArt=await (artPromise??=loadArt().catch(error=>{artPromise=null;throw error}))
  if(api.cancelled?.())return {destroy(){}}
  const {sin,cos,hypot}=Math
+ let art=seasonArt(baseArt,api.weather)
  const water=lakeSurface(art)
  let watch=-1,baseFov,saved,tilt=.49,orbit=.27,orbitGoal=orbit,tiltGoal=tilt
+ let lighting
  const inputs=new AbortController(),listen=(el,type,fn)=>el.addEventListener(type,fn,{signal:inputs.signal})
  const find=id=>container.querySelector('#'+id)
  const launch=find('lakeFly')
@@ -55,7 +57,8 @@ export async function createGrove(container,api){
   if(!h)return
   launch.disabled=!h.flights
   status.firstElementChild.textContent=h.name
-  status.lastElementChild.textContent=!h.flights?'No flights':h.routes?.length?'Recruiting · '+h.routes.map(r=>r.type==='p'?'pollen':'nectar').join(' + '):h.flights<24?'Light traffic':h.flights<65?'Steady traffic':'Busy entrance'
+  const activity=!h.flights?'No flights':h.routes?.length?'Recruiting for '+h.routes.map(r=>r.type==='p'?'pollen':'nectar').join(' + '):h.flights<24?'Light traffic':h.flights<65?'Steady traffic':'Busy entrance'
+  status.lastElementChild.textContent=h.cue?h.cue+' · '+activity:activity
   for(const b of pick.children)b.setAttribute('aria-pressed',Number(b.dataset.id)===watch?'true':'false')
  }
  function observe(i){
@@ -78,7 +81,8 @@ export async function createGrove(container,api){
   const hives=api.read()
   // Traffic, sound cues and advertised routes change without moving a
   // single board. Preserve the render targets and ground bake on a dance.
-  const signature=JSON.stringify(hives.map(h=>[h.id,h.name,h.boxes,h.shade,h.screen]))
+  const autumn=api.weather?.season==='Autumn',dry=!!api.weather?.dry
+  const signature=JSON.stringify([autumn,dry,hives.map(h=>[h.id,h.name,h.boxes,h.shade,h.screen])])
   if(signature===trafficKey){
    for(const h of hives)Object.assign(world.hives[h.id],h)
    watchInfo()
@@ -88,7 +92,8 @@ export async function createGrove(container,api){
   const stands=layout(hives.length)
   for(const h of hives)Object.assign(h,stands[h.id],hiveParts(h))
   contactMap=null
-  world={...garden(hives),hives}
+  if(world&&(world.autumn!==autumn||world.dry!==dry))art=seasonArt(baseArt,api.weather)
+  world={...garden(hives),hives,autumn,dry}
   world.targets=[world.shed,...hives]
   // Reuse the same flowers and selected grass clumps beyond the clearing.
   world.verge=world.plants.filter(p=>p.type.startsWith('wild')||p.type==='rush'||p.type==='tuft'&&p.k<.86)
@@ -110,11 +115,11 @@ export async function createGrove(container,api){
  }
  function tint(){
   // WebGL handles its grade in linear space. Keep CSS on the fallback.
-  const grade=sun[light].filter+(api.rain?' brightness(.82) saturate(.74)':'')
+  const grade=sun[light].filter+(api.rain?' brightness(.82) saturate(.74)':lighting.cloud?' brightness(.94) saturate(.88)':'')
   view.style.filter=gpu?'':grade
  }
  function relight(){
-  const l=sun[light]
+  const l=lighting=seasonLight(sun[light],api.weather)
   tint()
   container.dataset.time=light
   const ground=gpu?(contactMap??=floorMap(world,art,l,true)):floorMap(world,art,l)
@@ -237,8 +242,8 @@ export async function createGrove(container,api){
    economy:quality===1||(!quality&&ratio<.8)||weight<1})
   const key=[p.yaw,p.pitch,fp].join()
   const changed=key!==skyID
-  if(changed){sky(skyCtx,art,visitor,sun[light],api.rain);skyID=key}
-  water(skyCtx,visitor,sun[light],t,changed,api.rain)
+  if(changed){sky(skyCtx,art,visitor,lighting,api.rain);skyID=key}
+  water(skyCtx,visitor,lighting,t,changed,api.rain)
   airCtx.clearRect(0,0,cam.w,cam.h)
   drawField(visitor,t)
   if(!g)return
@@ -296,10 +301,10 @@ export async function createGrove(container,api){
   const skyStart=test?performance.now():0
   const sk=[cam.pitch,cam.yaw].join()
   const changed=sk!==skyID
-  if(changed){sky(skyCtx,art,cam,sun[light],api.rain);skyID=sk}
+  if(changed){sky(skyCtx,art,cam,lighting,api.rain);skyID=sk}
   cam.watch=watch
   cam.economy=quality===1||(!quality&&ratio<.8)
-  if(watch<0)water(skyCtx,cam,sun[light],t,changed,api.rain)
+  if(watch<0)water(skyCtx,cam,lighting,t,changed,api.rain)
   const fieldStart=test?performance.now():0
   markerID=[cam.x,cam.z,cam.yaw,cam.pitch,cam.eye].join()
   if(!api.still||markerID!==lastRender){
@@ -391,14 +396,16 @@ export async function createGrove(container,api){
      fps=Math.round(1000/(sorted[Math.ceil(sorted.length*.5)-1]||1000))
      if(!quality&&!api.still)[ratio,healthy]=adapt(ratio,healthy,sorted,!mobile&&!!gpu)
     },
-    sky:(g,p)=>sky(g,art,p,sun[light],api.rain),
+    shrub:()=>art.shrub,
+    sky:(g,p)=>sky(g,art,p,lighting,api.rain),
     height:id=>world.hives[id]?.height,
-    stand:(g,id,p)=>hive(g,id==='store'?world.shed:world.hives[id],p,wood,sun[light]),
+    stand:(g,id,p)=>hive(g,id==='store'?world.shed:world.hives[id],p,wood,lighting),
     pick:(x,y)=>pickHive(visitor,world.targets,x*visitor.w,y*visitor.h)}},
 
   pause(){paused=true;clear();timings.length=0;resizePending=true},
-  resume(rain=api.rain,damp=api.damp){
-   const weatherChanged=rain!==api.rain||damp!==api.damp
+  resume(rain=api.rain,damp=api.damp,weather=api.weather){
+   const weatherChanged=rain!==api.rain||damp!==api.damp||weather?.icon!==api.weather?.icon||weather?.season!==api.weather?.season
+   api.weather=weather
    api.rain=rain;api.damp=damp
    if(refresh()){
     renderer.dispose()

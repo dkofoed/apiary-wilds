@@ -58,13 +58,13 @@ export function sunlight(scene,renderer){
   const dir=sunDir.value.set(Math.sin(light.az??-.53),light.alt??.312,-Math.cos(light.az??-.53)).normalize()
   for(const lamp of lights){
    lamp.position.copy(dir).multiplyScalar(42)
-   lamp.color.set(key);lamp.intensity=power*(rain?.29:1)
+   lamp.color.set(key);lamp.intensity=power*(rain?.29:light.cloud?.54:1)
   }
   hemi.color.set(sky);hemi.groundColor.set(soil);hemi.intensity=fill
   skyTint.value.copy(hemi.color).multiplyScalar(fill*.89)
   scene.fog.color.set(haze).lerp(hemi.color,rain?.55:0)
-  scene.fog.density=density*(rain?1.46:1)
-  scattering=rain?shafts*.18:shafts
+  scene.fog.density=density*(rain?1.46:light.cloud?1.18:1)
+  scattering=shafts*(rain?.18:light.cloud?.31:1)
   // Low-order diffuse sky/ground probe. The sunlit clearing bounces warm
   // light onto the fronts of the boxes, opposite the direct light.
   const c=probe.sh.coefficients
