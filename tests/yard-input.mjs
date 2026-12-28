@@ -76,6 +76,27 @@ assert.ok(surfaces<=8)
 tiles=0
 detail.drawNear(null,pose,390,844,1,.03)
 detail.capture(world,390,844)
+// Hold the quality setting fixed while crossing the first blend pixel.
+game.quality(2)
+const seam=z=>{
+ tiles=draws=0
+ const weight=cedarLayout.detail(0,z,1.46,.1)
+ detail.drawNear(world,{...pose,z,F:880},1360,920,weight,0)
+ // The crossfade copies three layers into one extra composite.
+ return draws-(weight<1?4:3)
+}
+seam(9.9998)
+surfaces=0
+const before=seam(9.9999),outside=seam(10.0001),after=seam(9.9999)
+assert.ok(before>100)
+assert.equal(surfaces,2,'only the blend surface may resize')
+assert.equal(before,outside)
+assert.equal(after,outside)
+surfaces=0
+seam(10.0001);seam(9.9999)
+assert.equal(surfaces,0,'recrossing must reuse blend and ground surfaces')
+game.quality(0)
+tiles=0
 detail.sample(Array(50).fill(41))
 detail.drawNear(world,pose,844,390,.61,.03)
 const p=game.profile()

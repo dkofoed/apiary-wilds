@@ -24,6 +24,7 @@ const walkMode=(()=>{
   if(hike.blocked(X,Z))return reset()
   goal=wilds.yards.find(readyHere)||chooseGoal()
  }
+ let vergeGroups=[]
  const pics={},plants=[],objects=[],bounds=[],labels=[],keys=new Set()
  const layer=document.createElement('canvas'),lc=layer.getContext('2d'),floor=document.createElement('canvas'),fc=floor.getContext('2d',{willReadFrequently:true})
  let on=false,can,c,w,h,F,X,Z,eye,yaw,tilt,sy,cy,st,ct,grass,field,cache='',last=0,joy,look,tip=0,gait=0,moving=0
@@ -109,6 +110,7 @@ const walkMode=(()=>{
    let a=r()*tau,d=.52+r()*.26
    if(cos(a)<.45)plant(q.x+sin(a)*d,q.z+cos(a)*d,3+j%5,.13+r()*.17)
   }
+  vergeGroups=cedarLayout.plantGroups(plants)
  }
  let previewing=false,stable=0,dynamic=1,ticks=0,slow=0,frameId=''
  function quality(ratio){
@@ -293,7 +295,7 @@ const walkMode=(()=>{
   objects.push({q,cabin,rect,dist,ground,fade,front,foot:p,radius,span:dim.width,p:[0,0,F/d,d]})
  }
  function visibleAt({row},x,y){
-  return !row||y<=(row.line[clamp(Math.floor(x*row.line.length/w),0,row.line.length-1)]+1)*h/row.H
+  return !row||y<=(row.line[clamp(Math.floor(x*row.W/w),0,row.W-1)]+1)*h/row.H
  }
  function drawStructure(o){
   const {q,cabin,rect,ground,fade,dist,foot,radius,span}=o
@@ -390,6 +392,14 @@ const walkMode=(()=>{
   }
   for(const m of labels)if(!selected.has(m)&&!m.hidden)m.hidden=true
  }
+ function localPlants(t){
+  // A clump near the outer edge can still be in view 30 m from home.
+  // Cull its 4 m cell against the 18 m fade radius plus the half diagonal.
+  for(const group of bridge?.vergeGroups??vergeGroups){
+   if((group.x-X)**2+(group.z-Z)**2>21*21)continue
+   for(const a of group.items)sortInto(a,0,t)
+  }
+ }
  function render(t,idle=false){
   const direct=nearWeight===1&&!!bridge?.direct
   bridge?.direct?.(direct)
@@ -398,7 +408,7 @@ const walkMode=(()=>{
   objects.length=0;bounds.length=0;taps=[]
 
   if(nearWeight<1){
-   if(alt<30&&X*X+Z*Z<810)for(const a of bridge?.verge||plants)sortInto(a,0,t)
+   if(alt<30)localPlants(t)
    if(alt<30)for(const tile of wilds.near){
     if((tile.i*16+8-X)**2+(tile.j*16+8-Z)**2>870)continue
     for(const group of wilds.detailGroups(tile)){

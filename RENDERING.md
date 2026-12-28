@@ -71,3 +71,9 @@ In a separate offscreen OpenGL ES test using the vendored Three.js r180 renderer
 | High | 34 | 20 |
 
 These counts measure submissions only. High increases fragment work. Verify actual frame rates on hardware in World settings using the 20-second and two-minute walks. Target desktop median 60 FPS and p95 frame time below 25 ms, mobile median 30 FPS and p95 below 45 ms. Check the six-hive layout, wet sunset, close observation, context loss, viewport rotation and extended walks across the detail boundary. Browser and physical GPU timings remain unverified.
+
+### Clearing and trail continuity
+
+Use the graphics tier to select foliage density, water detail and the Canvas ground budget. Blend weight controls opacity only. On the trail, the yard and streamed tiles group their final plant coordinates in 4 m squares. A cell centre can be nearly 3 m farther away than a visible stem. Keep this margin when changing the 18 m fade limit.
+
+Terrain depth rows retain their widest allocation. Use the current row width `W` for projection, clipping and hit tests. Storage past that width is outside the current view. Once every column reaches the top of the screen, the last mask also covers greater depths. Run `node tests/terrain-resize.cjs` and `node tests/grounding.cjs` together when modifying this path.

@@ -14,8 +14,8 @@ const terrain=(()=>{
    else r=m
   }
   if(!l)return null
-  const row=rows[l-1],{line,H}=row
-  const a=max(0,floor(left*line.length/w)),b=min(line.length-1,Math.ceil(right*line.length/w))
+  const row=rows[l-1],{line,H,W}=row
+  const a=max(0,floor(left*W/w)),b=min(W-1,Math.ceil(right*W/w))
   let hi=0,lo=H
   for(let i=a;i<=b;i++){
    hi=max(hi,line[i]);lo=min(lo,line[i])
@@ -24,9 +24,9 @@ const terrain=(()=>{
   if((hi+1)*h/H<top)return false
   return (lo+1)*h/H>=bottom?null:row
  }
- function clip(c,{line,H},left,right,w,h){
-  const sx=w/line.length,sy=h/H
-  const a=max(0,floor(left/sx)-2),b=min(line.length-1,Math.ceil(right/sx)+2)
+ function clip(c,{line,H,W},left,right,w,h){
+  const sx=w/W,sy=h/H
+  const a=max(0,floor(left/sx)-2),b=min(W-1,Math.ceil(right/sx)+2)
   c.beginPath();c.moveTo(a*sx,0)
   for(let i=a;i<=b;i++){
    if(i>a&&i<b&&line[i]===line[i-1]&&line[i]===line[i+1])continue
@@ -43,8 +43,11 @@ const terrain=(()=>{
  function terrainMap(field,source,x,z,y,sy,cy,st,ct,focal,w,h){
   const W=field.width,H=field.height,scale=focal*W/w,F=focal*H/h,half=H*.5
   const elev=wilds.height,tone=wilds.pigment
-  if(ceiling.length!==W)ceiling=new Int32Array(W)
-  ceiling.fill(H);used=0
+  // Keep capacity across changes in motion quality and orientation. Only
+  // the first W columns are valid for this frame, including in tap masks.
+  if(ceiling.length<W)ceiling=new Int32Array(W)
+  ceiling.fill(H,0,W);used=0
+  let open=W
   if(pixels?.buffer!==field.data.buffer)pixels=new Uint32Array(field.data.buffer)
   pixels.fill(0)
   const bias=y-wilds.ground(x,z)
@@ -59,6 +62,7 @@ const terrain=(()=>{
    const ox=x+sy*f-du*W*.5,oz=z-cy*f-dv*W*.5
    const fog=max(0,min(1,(90-f)/39))
    const alpha=(floor((.39+.61*fog)*255)<<24)
+   const air=min(.62,max(0,(d-14)*.008))
    const factor=d<6?6:d<18?5:3
    let lastY=0,R=0,G=0,B=0
    for(let j=0;j<W+factor;j+=factor){
@@ -74,7 +78,6 @@ const terrain=(()=>{
     const water=level<=.02
     const c0=tone[top+left],c1=tone[top+right],c2=tone[bot+left],c3=tone[bot+right]
     const e=(1-u)*(1-v),f1=u*(1-v),g=(1-u)*v,l=u*v
-    const air=min(.62,max(0,(d-14)*.008))
     const r=((c0&255)*e+(c1&255)*f1+(c2&255)*g+(c3&255)*l)*(1-air)+167*air
     const gg=(((c0>>8)&255)*e+((c1>>8)&255)*f1+((c2>>8)&255)*g+((c3>>8)&255)*l)*(1-air)+182*air
     const b=((c0>>16)*e+(c1>>16)*f1+(c2>>16)*g+(c3>>16)*l)*(1-air)+165*air
@@ -102,15 +105,18 @@ const terrain=(()=>{
        pixels[pos]=alpha|max(0,min(255,R+lum))|(max(0,min(255,G+lum*.91))<<8)|(max(0,min(255,B+lum*.51))<<16)
        pos+=W;xx-=dx;zz-=dz
       }
+      if(!hi)open--
       ceiling[col]=hi
      }
     }
     lastY=screen;R=r;G=gg;B=b
    }
    if(d>=2){
-    if(rows[used]?.line.length!==W)rows[used]={line:new Int32Array(W)}
-    const row=rows[used++]
-    row.d=d;row.H=H;row.line.set(ceiling)
+    const row=rows[used++]??={line:new Int32Array(ceiling.length)}
+    if(row.line.length<ceiling.length)row.line=new Int32Array(ceiling.length)
+    row.d=d;row.H=H;row.W=W;row.line.set(ceiling)
+    // Once every column reaches the top, all farther masks are identical.
+    if(!open)break
    }
    previous=d
   }

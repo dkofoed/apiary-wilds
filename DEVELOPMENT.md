@@ -4,7 +4,17 @@ The public-facing plan is in [the roadmap](dist/roadmap.html). The static site s
 
 ## Current handoff
 
-This work builds on the v21 handoff `49725ff`. The tested game revision is `ced1141`. The baseline passed 14 Node scripts. All 24 scripts and syntax checks passed on Node 24.24.0 at the tested revision. The game keeps the original save key. Use a separate local origin for experiments. Test migrations with a copy of a save before rollout. GitHub and the hosted game have separate release histories. After each tested milestone, verify main, deploy its matching `dist/` tree to the existing game and check the live version. Preserve the current audience and save key.
+The v23 clearing update builds on v22 at `5b233e7`. The tested Git tree for `dist/` is `ca678c7a659488f4673b25108f727772de7921d3`. All 25 Node scripts and game syntax checks passed on Node 24.24.0. The game keeps the original save key. Use a separate local origin for experiments. Test migrations with a copy of a save before rollout. GitHub and the hosted game have separate release histories. After each tested milestone, verify main, deploy its matching `dist/` tree to the existing game and check the live version. Preserve the current audience and save key.
+
+### Clearing to forest
+
+Walk backwards along the path facing the stands on High. Cross 10 m, reload partway through the 10–14 m blend and return. Grass, flowers and ground resolution should keep the selected quality. Beyond the clearing, follow individual clumps as they fade. Check a crest at walking speed and again at rest. Verify that the shadow and tap region disappear with the hidden stand.
+
+- At x = 0, z = 9.9999 → 10.0001 → 9.9999 m, four colonies, 1360 × 920, pitch 0.1, High, the Canvas mock counted 490 → 329 → 490 image calls in v22 and 490 → 490 → 490 in v23, excluding final composition. The first crossing sizes one blend canvas. Recrossing leaves all dimensions unchanged. The extra detail has a cost. A separate 64-frame sweep starting at z = 10.5 m with 5 mm steps averaged 317 then 450 image calls. Median local scene work increased from 2.97 to 3.95 ms on this host, excluding rasterization and the distant pass. GPU cost remains unmeasured.
+- The former 28.46 m home cutoff could remove visible flowers. A test follows one 15.5 m from home as the player backs from 28.4 to 33.6 m. It now fades by its own 18 m limit. The shared 4 m bins use the final plant coordinates.
+- Run `node tests/terrain-resize.cjs --bench /path/to/v22/dist` and again without the directory. Seed 42, four colonies, constant grain sample 114, 1360 × 920 viewport, alternating 920 and 562 px terrain widths, z = 10–13.75 m. After 16 warm-up frames, 64 frames at pitch 0.14 and 0.95 allocated 8,512 and 7,360 terrain Int32Arrays in v22 and zero in v23. Both pixel sequences matched across builds. Retained mask capacity follows the widest buffer seen. The regression also compares active columns against fresh renders after resizing. Timing varied enough that no speedup is claimed.
+- Cloud Chromium Canvas, Apr 11, 17 °C, morning, four colonies. The 20 s High diagnostic at 1363 × 936 averaged 2 FPS both times. Median FPS was 4 then 3, p95 frame interval 1,017 then 1,033 ms. Game work median / p95 was 13.1 / 40.1 then 16.9 / 107.0 ms. Of 28 then 30 intervals above 100 ms, zero then two followed over 100 ms in game code. The scripted route runs the local scene alone. It does not exercise the world crossfade. A separate manual walk crossed 10 m. A reload at 11 m restored the same flowers, view and distance.
+- The two-minute Low walk on that save at 640 × 440 returned to 11 m. Median and average were 1 FPS, with p95 interval 1,017 ms and 121 of 148 intervals above 100 ms. None of those followed over 100 ms in game code. Game work measured 7.7 ms median and 16.6 ms p95. The cloud preview still stalls. No game console errors were observed.
 
 ### What to play
 
@@ -13,7 +23,7 @@ This work builds on the v21 handoff `49725ff`. The tested game revision is `ced1
 - Buy a matched deep or super with the final supply. Fit it in an inspection or through Tools. A stale confirmation cannot consume another box. Check the stack after reloading.
 - World settings → Field session starts a bounded recorder. Its clock excludes inspections, menus, hidden time and scripted walks. The report counts completed inspections and samples JS heap when available. Record it before reloading. Heap estimates omit GPU memory.
 
-### Measurements
+### Earlier measurements through v22
 
 The paired Node benchmark used the route and settings below. Both versions made 342,401 image draws and allocated zero image buffers during the measured interval. This comparison does not establish a frame rate improvement.
 
@@ -32,7 +42,7 @@ The paired Node benchmark used the route and settings below. Both versions made 
 
 Phase 1 remains open. The Canvas preview covered Poppy's pollen flight and reload, Violet's angled return, recruitment, a 96 m climb, Bluebell Wood, the shed reservation and refund across reload, and closing Aster with the cover off at the same 1.5 m position. The browser session stopped before the final frame swap and visit report checks. The final changes to equipment, frame handling and flight feedback rely on automated checks. The Mesa llvmpipe GLES 3 test sampled the atlas selection expression for all six normals. A full browser WebGL2 run and subjective audio comparison remain outstanding.
 
-1. Resume with a visual check of marked comb on both sides at phone width, a swap and reload, then a last-supply installation and the visit report after recruitment. Recheck the same saved ridge and forest route in Canvas and WebGL2, including turns, pitch, cold and warm entry, and a return from altitude.
+1. Investigate the slow High frames with a browser trace separating main-thread work, raster, compositing and scheduling. Compare the hand-walked transition in both directions on both renderers. Continue with a visual check of marked comb on both sides at phone width, a swap and reload, then a last-supply installation and the visit report after recruitment. Recheck the same saved ridge and forest route in Canvas and WebGL2, including turns, pitch, cold and warm entry, and a return from altitude.
 2. Run the desktop GPU and physical iPhone protocol below, including 30 minutes of world time and 50 inspections on each device. Capture a trace of every reproducible interval above 100 ms. Retain the phase gate until the results pass.
 3. Keep frame identity separate from local IDs. The persistent `mark` travels with contents. The local `id` is still used for box depth, queen and swarm-cell references. Older saves acquire marks once. The current model stores 21 age cohorts, food and drawn fraction per frame. Area patterns and worker coverage are derived. Persistent per-area cohorts, full physical inventory and the longer calendar remain open.
 

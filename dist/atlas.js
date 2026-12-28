@@ -277,14 +277,7 @@ const wilds=(()=>{
  }
  // Group the final plant coordinates since clusters can straddle tile edges.
  function detailGroups(tile){
-  if(tile.groups)return tile.groups
-  const table=new Map()
-  for(const p of detail(tile)){
-   const i=floor(p.x/4),j=floor(p.z/4),id=i*65537+j
-   if(!table.has(id))table.set(id,{x:4*i+2,z:4*j+2,items:[]})
-   table.get(id).items.push(p)
-  }
-  return tile.groups=[...table.values()]
+  return tile.groups??=cedarLayout.plantGroups(detail(tile))
  }
  const byDistance=(x,z)=>(a,b)=>(a.x-x)**2+(a.z-z)**2-(b.x-x)**2-(b.z-z)**2
  function streamAround(x,z){

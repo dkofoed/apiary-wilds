@@ -44,12 +44,28 @@ function probe(){
   paint(goat,2)
   assert.equal(events[0],'clip')
   const {row}=taps[0],p=project(goat.x,wilds.ground(goat.x,goat.z),goat.z)
-  const cutoff=(row.line[Math.floor(row.line.length*p[0]/w)]+1)*h/row.H
+  assert.equal(row.W,field.width)
+  const cutoff=(row.line[Math.floor(row.W*p[0]/w)]+1)*h/row.H
   assert(cutoff<p[1]&&cutoff>p[1]-goat.size*p[2],'partial goat silhouette')
   usingTerrain=false
   paint(flower)
   assert(events.includes(sprite),'aerial views must ignore previous terrain masks')
  }
+ // Moving backwards across the old home-radius cutoff must leave visible
+ // flower clusters intact. At 18 m the ordinary per-plant fade takes over.
+ st=0;ct=1
+ const stem={x:0,z:15.5,pic:'wild1',size:.4,texture:sprite}
+ bridge={vergeGroups:cedarLayout.plantGroups([stem])}
+ let last=1
+ for(Z of [28.4,28.5,30,33,33.6]){
+  objects.length=0;localPlants(0)
+  if(Z<33.5){
+   assert.equal(objects[0]?.a,stem)
+   assert(objects[0].alpha>0&&objects[0].alpha<=last)
+   last=objects[0].alpha
+  }else assert.equal(objects.length,0)
+ }
+ Z=0;bridge=null
  // A distant stand behind the crest must not cast a detached shadow.
  st=0;ct=1;cy=-1;eye=3.08;alt=1.46
  view3d=structureView(lc,w,h,vertex)

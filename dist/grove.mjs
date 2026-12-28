@@ -96,8 +96,9 @@ export async function createGrove(container,api){
   world={...garden(hives),hives,autumn,dry}
   world.targets=[world.shed,...hives]
   // Reuse the same flowers and selected grass clumps beyond the clearing.
-  world.verge=world.plants.filter(p=>p.type.startsWith('wild')||p.type==='rush'||p.type==='tuft'&&p.k<.86)
+  const verge=world.plants.filter(p=>p.type.startsWith('wild')||p.type==='rush'||p.type==='tuft'&&p.k<.86)
     .map(p=>({x:p.x,z:p.z,size:p.h,width:p.w,pic:p.type,texture:art[p.type]}))
+  world.vergeGroups=cedarLayout.plantGroups(verge)
   if(!art.wood||art.woodCount<hives.length){
    art.wood=finishes(hives);art.woodCount=hives.length
   }
@@ -239,7 +240,8 @@ export async function createGrove(container,api){
   elapsed+=dt
   const t=api.still?0:elapsed,fp=p.F/h
   Object.assign(visitor,p,{w:cam.w,h:cam.h,F:fp*cam.h,fov:360/Math.PI*Math.atan(.5/fp),
-   economy:quality===1||(!quality&&ratio<.8)||weight<1})
+   // Crossfade opacity must not switch vegetation density or ground resolution.
+   economy:tier()==='low'})
   const key=[p.yaw,p.pitch,fp].join()
   const changed=key!==skyID
   if(changed){sky(skyCtx,art,visitor,lighting,api.rain);skyID=key}
@@ -303,7 +305,7 @@ export async function createGrove(container,api){
   const changed=sk!==skyID
   if(changed){sky(skyCtx,art,cam,lighting,api.rain);skyID=sk}
   cam.watch=watch
-  cam.economy=quality===1||(!quality&&ratio<.8)
+  cam.economy=tier()==='low'
   if(watch<0)water(skyCtx,cam,lighting,t,changed,api.rain)
   const fieldStart=test?performance.now():0
   markerID=[cam.x,cam.z,cam.yaw,cam.pitch,cam.eye].join()
@@ -390,7 +392,7 @@ export async function createGrove(container,api){
      // WebGL can discard its buffer immediately after presentation.
      if(gpu)drawField(visitor,api.still?0:elapsed)
      g.drawImage(back,0,0,w,h);g.drawImage(field,0,0,w,h);g.drawImage(air,0,0,w,h)
-    },get verge(){return world.verge},get filter(){return view.style.filter},get light(){return light},get quality(){return quality},
+    },get vergeGroups(){return world.vergeGroups},get filter(){return view.style.filter},get light(){return light},get quality(){return quality},
     sample(sorted){
      p95=Math.round(sorted[Math.ceil(sorted.length*.95)-1]||0)
      fps=Math.round(1000/(sorted[Math.ceil(sorted.length*.5)-1]||1000))

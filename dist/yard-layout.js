@@ -26,6 +26,15 @@ globalThis.cedarLayout??=Object.freeze({
    return {x:col*1.66+(i>=3&&count!==5?.83:0),z:.22*Math.abs(col)-Math.floor(i/3)*2.24,a:-col*.19}
   })
  },
+ plantGroups(plants){
+  const table=new Map()
+  for(const p of plants){
+   const i=Math.floor(p.x/4),j=Math.floor(p.z/4),id=i*65537+j
+   if(!table.has(id))table.set(id,{x:4*i+2,z:4*j+2,items:[]})
+   table.get(id).items.push(p)
+  }
+  return [...table.values()]
+ },
  path:z=>1.18*Math.sin(.42*z)-.26,
  bank:x=>-8.6-.13*x-.85*Math.sin(x*.56)-.43*Math.sin(x*1.47),
  trees:[[-6.8,-3.4,9],[7.1,-5.4,8.3],[10,-4,12],[-9,2,10],[6,5.6,8],[-6,8,8],[3.1,12,11],[-4.6,14,9],[-11,7.5,11],[10.3,2,9],[11,9,8]],
