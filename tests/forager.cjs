@@ -41,7 +41,23 @@ function verify(){
  assert.deepEqual(plus,replay(delivered))
  assert.deepEqual(plus.slice(1),base.slice(1))
  assert(plus[0].scoutReturn.n>0&&plus[0].scoutReturn.p>0)
+ assert.match(forageRun.receipts(plus[0]),/g nectar and .*g pollen/)
+ assert.equal(forageRun.receipts(plus[1]),'')
+ const copy=JSON.stringify(G)
+ plus[0].scoutReturn.n=plus[0].scoutReturn.p=0
+ assert.match(forageRun.receipts(plus[0]),/no stores/)
+ G=JSON.parse(copy)
  for(let i=0;i<2;i++)nextDay()
+ assert.equal(recruitment(G.hives[0]),0)
+ G=JSON.parse(saved)
+ G.day=41
+ assert(forageRun.sample(G.hives[0],nectar,origin))
+ forageRun.report(G.hives[0])
+ assert.match(forageRun.summary(G.hives[0]),/1 visit left/)
+ G.day=42
+ assert(forageRun.sample(G.hives[0],nectar,origin))
+ forageRun.report(G.hives[0])
+ assert.equal(forageRun.summary(G.hives[0]),'')
  assert.equal(recruitment(G.hives[0]),0)
  G=JSON.parse(saved)
  const legacy=G.hives[0]

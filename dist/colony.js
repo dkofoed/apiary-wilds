@@ -407,7 +407,7 @@ function evolve(h,w,step=0){
  const scoutP=p?Math.max(0,p-put(h,'p',p,pollenFrames,.085)):0
  const scoutN=n?Math.max(0,n-put(h,'n',n,edges,.3)):0
  if(h.scouted){
-  if(!step)h.scoutReturn={day:G.day,p:0,n:0}
+  if(!step)h.scoutReturn={day:G.day,p:0,n:0,active:bonus('p')+bonus('n')>0}
   h.scoutReturn.p+=scoutP;h.scoutReturn.n+=scoutN
  }
  const pressure=(boxCount(h)===1?3.1:boxCount(h)===2?1.35:boxCount(h)===4?-1.3:0)+(h.bees-21000)/5700+young/19000+s[5]/25-3.5+(w.flow>1?.9:0)

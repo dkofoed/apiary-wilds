@@ -43,14 +43,30 @@ const forageRun=(()=>{
  function reserve(h,origin,p){
   return Math.floor(100*(1-plan(h,origin,p).total/budget))
  }
+ function windowLeft(){
+  const visits=Math.min(3,42-G.day)
+  return visits===0?'The season has ended. You can still practise the dance.':
+   'Workers can follow this route for '+visits+(visits===1?' more visit.':' more visits.')
+ }
+ function receipts(h){
+  const r=h.scoutReturn
+  if(r?.day!==G.day)return ''
+  const grams=[],amount=v=>v<.001?'under 1':Math.round(v*1000)
+  if(r.n>0)grams.push(amount(r.n)+' g nectar')
+  if(r.p>0)grams.push(amount(r.p)+' g pollen')
+  if(grams.length)return 'Recruits stored '+grams.join(' and ')+'.'
+  return r.active?'Recruits added no stores this visit. Check the available comb and pollen reserves.':''
+ }
  function summary(h){
-  const latest=h.scoutReturn
-  const routes=Object.entries(h.scouted||{}).filter(([,a])=>a.until>=G.day)
-  const total=latest&&latest.day===G.day?Math.round((latest.p+latest.n)*1000):0
-  if(!routes.length&&!total)return ''
+  const last=receipts(h)
+  const routes=Object.entries(h.scouted||{}).filter(([,a])=>h.bees&&G.day<42&&a.until>=G.day)
+  if(!routes.length&&!last)return ''
   return '<div class="order"><h3>Forage flights</h3>'+
-   (total?'<p>Last visit · '+Math.round(latest.n*1000)+' g extra nectar · '+Math.round(latest.p*1000)+' g extra pollen</p>':'')+
-   routes.map(([k,a])=>'<div><b>'+a.name+'</b> · '+(k==='n'?'Nectar':'Pollen')+' · '+a.metres+' m at '+a.bearing+'° · '+(a.until-G.day+1)+' turns left</div>').join('')+'</div>'
+   (last?'<p>'+last+'</p>':'')+
+   routes.map(([k,a])=>{
+    const visits=Math.min(42,a.until+1)-G.day
+    return '<div><b>'+a.name+'</b> · '+(k==='n'?'Nectar':'Pollen')+' · '+a.metres+' m at '+a.bearing+'° · '+visits+(visits===1?' visit':' visits')+' left</div>'
+   }).join('')+'</div>'
  }
  function canSample(h,p){
   const pack=cargo(h.id)
@@ -78,8 +94,8 @@ const forageRun=(()=>{
   for(const p of found){
    bag.used.push(p.id,p.type)
    h.scouted??={}
-   h.scouted[p.type]={from:G.day,until:G.day+2,name:p.name,amount:p.amount*effort,bearing:p.bearing,metres:p.metres}
-   memo(h,'Waggle dance · '+p.name+' · '+p.metres+' m at '+p.bearing+'° · '+(p.type==='n'?'Nectar':'Pollen')+' route for three turns.')
+   h.scouted[p.type]={from:G.day,until:Math.min(41,G.day+2),name:p.name,amount:p.amount*effort,bearing:p.bearing,metres:p.metres}
+   memo(h,'Waggle dance · '+p.name+' · '+p.metres+' m at '+p.bearing+'° · '+(p.type==='n'?'Nectar':'Pollen')+' · '+windowLeft())
   }
   data().reports+=found.length
   tally('dance');save()
@@ -154,6 +170,6 @@ const forageRun=(()=>{
   }
   c.restore()
  }
- return {wind,cost,reserve,data,cargo,report,sample,canSample,pilot,summary}
+ return {wind,cost,reserve,data,cargo,report,sample,canSample,pilot,summary,receipts,windowLeft}
 })()
 

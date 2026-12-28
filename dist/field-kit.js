@@ -38,8 +38,11 @@ const fieldKit=(()=>{
   const w=weather(G.day)
   panel(calendarDay(G.day)+' · Visit '+G.day,timeline()+'<p>'+w.desc+' · '+w.temp+'°C · '+w.bloom+'</p>'+
    '<div class="row"><b>Honey change</b><b>'+(change>0?'+':'')+kg(change)+'</b></div>'+
-   G.hives.map(h=>'<div class="row"><span><b>'+h.name+'</b><br><small>'+fmt(h.bees)+' bees · '+stageOf(h)+'</small></span>'+
-    (h.call?btn('case:'+h.id,'Report'):btn('journal'+h.id,'Journal'))+'</div>').join('')+btn('close','Back to the field','gold'))
+   G.hives.map(h=>{
+    const stored=forageRun.receipts(h)
+    return '<div class="row"><span><b>'+h.name+'</b><br><small>'+fmt(h.bees)+' bees · '+stageOf(h)+'</small>'+
+     (stored?'<br><small>'+stored+'</small>':'')+'</span>'+
+    (h.call?btn('case:'+h.id,'Report'):btn('journal'+h.id,'Journal'))+'</div>'}).join('')+btn('close','Back to the field','gold'))
  }
  function tools(id){
   const h=G.hives[id]

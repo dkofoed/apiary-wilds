@@ -1046,8 +1046,8 @@ const walkMode=(()=>{
   panel('Fly as a forager','<p>Choose your colony. Scout flowers, then fly home and dance to share their location. Each colony can learn one nectar and one pollen route per visit.</p>'+
    G.hives.map(h=>{
     const pack=forageRun.cargo(h.id),found=pack.loads.map(material)
-    const active=Object.values(h.scouted||{}).filter(a=>a.until>=G.day)
-    const line=found.length?'Resume at flower · '+found.join(' + '):active.length?'Working '+active.map(a=>a.name+' to '+calendarDay(a.until+1)).join(' · '):h.bees.toLocaleString()+' bees · Scout a new route'
+    const active=Object.values(h.scouted||{}).filter(a=>G.day<42&&a.until>=G.day)
+    const line=found.length?'Resume at flower · '+found.join(' + '):active.length?'Working '+active.map(a=>a.name+' to '+calendarDay(Math.min(42,a.until+1))).join(' · '):h.bees.toLocaleString()+' bees · Scout a new route'
     return pickButton('exp-launch-'+h.id,title(h),h.bees?line:'Colony lost','hive'+h.id%3,!h.bees)
    }).join(''))
  }
@@ -1061,7 +1061,7 @@ const walkMode=(()=>{
   const info=material(p)+' · Up to '+Math.round(p.amount*1000)+' g each day'
   panel('In bloom',specimen(p,info)+(flying<0?'<p>Come back as a forager to give your colony the location.</p>'+btn('exp-track','Fly here as a bee','gold'):
    left<0?'<p>This trip would use the energy you need to get back. Try a closer patch.</p>'+btn('walkHome','Return home','gold'):
-   can?'<p>'+left+'% reserve after the round trip. Carry this location back to '+home[flying].name+'. Recruited workers can visit for three turns, depending on the weather and available comb.</p>'+btn('exp-sample','Sample '+material(p).toLowerCase(),'gold'):
+   can?'<p>'+left+'% reserve after the round trip. Carry this location back to '+home[flying].name+'. '+forageRun.windowLeft()+'</p>'+btn('exp-sample','Sample '+material(p).toLowerCase(),'gold'):
    '<p>Your colony already has a '+material(p).toLowerCase()+' location for today.</p>')+btn('exp-blooms','Other flowers'))
  }
  function sample(){
@@ -1079,7 +1079,7 @@ const walkMode=(()=>{
   if(!atEntrance(home[flying]))return navigate(home[flying])
   const h=G.hives[flying],bag=forageRun.cargo(flying)
   panel('Back at '+h.name,bag.loads.map(a=>specimen(a,material(a)+' · '+a.metres+' m · Bearing '+a.bearing+'°')).join('')+
-   '<p>Waggle to share direction and distance. Your colony will send workers out on the next three visits.</p>'+btn('exp-report','Waggle dance','gold')+btn('exp-blooms','Keep scouting'))
+   '<p>Waggle to share direction and distance. '+forageRun.windowLeft()+'</p>'+btn('exp-report','Waggle dance','gold')+btn('exp-blooms','Keep scouting'))
  }
  function report(){
   if(flying<0||!atEntrance(home[flying]))return closePop()
@@ -1089,7 +1089,7 @@ const walkMode=(()=>{
   chime(830,.4)
   goal=chooseGoal()
   const next=goal?.kind==='patch'
-  panel('Dance complete','<div class="waggle"><img src="bee0.webp" alt=""></div><p><b>'+h.name+'</b> is recruiting for '+found.map(s=>s.name.toLowerCase()).join(' and ')+'. Watch the entrance now. Advance a visit and check Forage flights in the journal for the grams actually stored.</p>'+
+  panel('Dance complete','<div class="waggle"><img src="bee0.webp" alt=""></div><p><b>'+h.name+'</b> '+(G.day===42?'learned the dance. The season has ended, so no new stores will arrive.':'is recruiting for '+found.map(s=>s.name.toLowerCase()).join(' and ')+'. Watch the entrance now. Advance a visit to see how much the workers stored.')+'</p>'+
    btn('exp-overview','Return to beekeeper','gold')+(next?btn('exp-return','Scout '+material(goal).toLowerCase()):btn('fly','Fly for another colony'))+btn('close','Explore'))
  }
  function neighbour(a){
