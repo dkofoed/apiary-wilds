@@ -2,6 +2,9 @@
 // supplies the entrance camera and an isolated benchmark.
 const grove=(()=>{
  let scene,session=0,running=false,loading=false,contextKey=''
+ // Keep numeric save values 1 (Battery) and 2 (Detail) compatible.
+ const qualityNames=['Auto','Low','High','Medium']
+ const dampGround=()=>G.day>1&&weather(G.day-1).icon==='rain'
  const root=()=>$('lake')
  function read(){
   return G.hives.map(h=>({id:h.id,name:h.name,boxes:boxCount(h),screen:h.screen>=G.day,shade:h.shade>=G.day,
@@ -72,11 +75,11 @@ const grove=(()=>{
   try{
    const {createGrove}=await import('./grove.mjs')
    if(id!==session)return
-   const instance=await createGrove(el,{read,results,depart,returnToWorld:back,cancelled:()=>id!==session,light:G.light==='dusk'?3:G.light==='sunset'?2:0,rain:weather(G.day).icon==='rain',still:G.still,
+   const instance=await createGrove(el,{read,results,depart,returnToWorld:back,cancelled:()=>id!==session,light:G.light==='dusk'?3:G.light==='sunset'?2:0,rain:weather(G.day).icon==='rain',damp:dampGround(),still:G.still,
     busy:()=>dialog.open,open:i=>{if(scene)inspect(i)},listen:points=>beeAudio.update(points)})
    if(id!==session){instance.destroy();return}
    scene=instance;scene.pause()
-   if(G.detailLevel===1||G.detailLevel===2)scene.quality(G.detailLevel)
+   if([1,2,3].includes(G.detailLevel))scene.quality(G.detailLevel)
    $('lakeTip').hidden=true
   }catch(error){
    if(session!==id)return
@@ -103,7 +106,7 @@ const grove=(()=>{
     const status=calendarDay(G.day)+' · '+w.temp+'°C · '+count+(count===1?' colony':' colonies')
     const info=root().querySelector('.lakeTitle small')
     if(info.textContent!==status)info.textContent=status
-    scene.resume(w.icon==='rain');scene.pause()
+    scene.resume(w.icon==='rain',dampGround());scene.pause()
    }
   })
   return detail
@@ -113,7 +116,7 @@ const grove=(()=>{
   const p=scene.profile()
   panel('World settings','<div class="eyeline"><span>'+p.name+'</span><span>'+p.w+' × '+p.h+(p.fps?' · '+p.fps+' fps':'')+'</span></div>'+
    (p.p95?'<p>95% of recent frames took '+p.p95+' ms or less.</p>':'')+
-   '<h3>Rendering quality</h3><div class="tabs">'+['Auto','Battery','Detail'].map((s,i)=>btn('lakeQuality'+i,s,p.quality===i?'gold':'soft')).join('')+'</div>'+
+   '<h3>Rendering quality</h3><div class="tabs">'+[0,1,3,2].map(i=>btn('lakeQuality'+i,qualityNames[i],p.quality===i?'gold':'soft')).join('')+'</div>'+
    '<div class="tabs">'+btn('lakeTime','Light · '+scene.lightName)+(p.watching?'':btn('photo','Photo')+btn('walkHelp','Controls'))+'</div>'+
    (p.watching?'<p>Leave Observe to run a performance test.</p>':
     '<h3>Test walk</h3><p>Take an automatic walk to the shore and back to measure smoothness. You’ll return to this spot.</p>'+
@@ -123,11 +126,11 @@ const grove=(()=>{
  function results(r){
   const detail=[r.cpu+' ms in game code',r.gpu?r.gpu+' ms on GPU':''].filter(Boolean).join(' · ')
   back()
-  panel('Walk results','<div class="eyeline"><span>'+r.name+' · '+['Auto','Battery','Detail'][r.quality]+'</span><span>'+r.seconds+'s · '+r.count+(r.count===1?' colony':' colonies')+'</span></div>'+
+  panel('Walk results','<div class="eyeline"><span>'+r.name+' · '+qualityNames[r.quality]+'</span><span>'+r.seconds+'s · '+r.count+(r.count===1?' colony':' colonies')+'</span></div>'+
    '<div class="walkStats"><div><b>'+r.fps+'</b>Median FPS</div><div><b>'+r.p95+' ms</b>95th percentile</div></div>'+
    '<p>Average '+r.average+' FPS over the full walk. '+r.stalls+' of '+r.frames+' frames took longer than 100 ms.</p>'+
    '<p>Median work per frame<br>'+detail+'<br>Resolution '+r.start+(r.start===r.end?'':' → '+r.end)+'</p>'+
-   (r.p95>45&&r.quality!==1?'<p>Try Battery quality for a lighter rendering load.</p>':'')+
+   (r.p95>45&&r.quality!==1?'<p>Try Low quality for a lighter rendering load.</p>':'')+
    '<div class="tabs">'+btn('lakeOptions','Settings')+btn('close','Resume','gold')+'</div>')
  }
  function action(a){

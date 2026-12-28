@@ -13,7 +13,8 @@ function parts(items,coarse){
   for(let i=0;i<v.count;i++){
    const u=v.getX(i)*w,b=v.getZ(i)*d
    positions.push(.001*(x+u*Math.cos(roll)+b*Math.sin(roll)),.001*(y+v.getY(i)*h),.001*(z+b*Math.cos(roll)-u*Math.sin(roll)))
-   colors.push(color.r,color.g,color.b)
+   const shade=coarse?1:.78+.33*v.getY(i)+.13*Math.sin(i*713)
+   colors.push(color.r*shade,color.g*shade,color.b*shade)
   }
   for(const index of seed.index.array)indices.push(base+index)
  }
@@ -25,11 +26,11 @@ function parts(items,coarse){
  return geometry
 }
 
-export function workers(scene,world,keep){
+export function workers(scene,world,keep,light){
  const count=world.hives.reduce((sum,h)=>sum+h.flights,0)
  if(!count)return ()=>{}
- const dark=0x251708,gold=0xe79820
- const body=[[dark,0,.4,6.5,2.78,2.48,2.45],[0x8c5718,0,.6,2.2,3.28,3.08,3.61],
+ const dark=0x38210d,gold=0xf9af37
+ const body=[[dark,0,.4,6.5,2.78,2.48,2.45],[0xba7525,0,.6,2.2,3.28,3.08,3.61],
  [dark,0,0,-3.98,3.05,2.79,4.55],[gold,0,.08,-2.37,3.15,2.9,1.52],[0xde8912,0,0,-5.32,3,2.74,.79]]
  const wings=[],pollen=[]
  for(const s of [-1,1]){
@@ -39,15 +40,27 @@ export function workers(scene,world,keep){
   wings.push([0xfff2d1,s*4.12,2.44,-1.81,2.45,.34,5.8,-s*.67])
  }
  function layer(items,alpha=1,coarse=false){
-  const mat=keep(new T.MeshLambertMaterial({vertexColors:true,transparent:alpha<1,opacity:alpha,depthWrite:alpha===1}))
+  const mat=keep(new T.MeshStandardMaterial({roughness:alpha<1?.22:coarse?.81:.54,metalness:alpha<1?.09:0,vertexColors:true,transparent:alpha<1,opacity:alpha,depthWrite:alpha===1}))
+  light.bind(mat,'worker')
   const mesh=keep(new T.InstancedMesh(keep(parts(items,coarse)),mat,count))
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  mesh.receiveShadow=!coarse
   mesh.frustumCulled=false;scene.add(mesh)
   return mesh
  }
  const detail=layer(body),baskets=layer(pollen),wing=layer(wings,.61)
  const distant=layer([[dark,0,0,0,5,4,10],[gold,0,0,-2,5.3,4.5,3],[0xffeecc,0,3,0,11,1,4]],1,true)
- const meshes=[detail,baskets,wing,distant],q=new T.Object3D()
+ // Decals follow walking bees without invalidating the static cascades.
+ const contact=keep(new T.InstancedMesh(keep(new T.PlaneGeometry(.017,.026).rotateX(-Math.PI/2)),
+  keep(new T.ShaderMaterial({transparent:true,depthWrite:false,
+   vertexShader:`varying vec2 st;
+    void main(){st=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
+   fragmentShader:`varying vec2 st;
+    void main(){gl_FragColor=vec4(.026,.013,.004,.61*(1.-smoothstep(.035,1.,dot(st,st))));}`
+  })),count))
+ contact.instanceMatrix.setUsage(T.DynamicDrawUsage)
+ contact.frustumCulled=false;scene.add(contact)
+ const meshes=[detail,baskets,wing,distant,contact],q=new T.Object3D()
  function add(mesh){
   q.updateMatrix();mesh.setMatrixAt(mesh.count++,q.matrix)
  }
@@ -70,6 +83,10 @@ export function workers(scene,world,keep){
    q.scale.x=flying?1.42+.22*Math.sin(t*98+j):.59
    q.rotation.x=flying?.21*Math.sin(t*80+j):0
    add(wing)
+   if(!flying){
+    q.scale.setScalar(1);q.position.y=.33825
+    add(contact)
+   }
   })
   for(const mesh of meshes){
    if(!mesh.count)continue

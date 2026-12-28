@@ -27,9 +27,9 @@ export function summarize(samples){
  return {median:percentile(sorted,.5),p95:percentile(sorted,.95),stalls:sorted.filter(t=>t>100).length}
 }
 // Ignore a lone hitch. Wait for two comfortable windows before increasing load.
-export function adapt(ratio,healthy,sorted){
+export function adapt(ratio,healthy,sorted,desktop=false){
  const n=sorted.length
- if(n<2||percentile(sorted,.5)>37||n>=20&&percentile(sorted,.95)>46)
+ if(n<2||percentile(sorted,.5)>(desktop?20:35)||n>=20&&percentile(sorted,.95)>(desktop?27:45))
   return [Math.max(.58,ratio-.125),0]
  if(percentile(sorted,.95)>22||percentile(sorted,.5)>19)return [ratio,0]
  return healthy?[Math.min(1,ratio+.06),0]:[ratio,1]

@@ -28,6 +28,19 @@ export async function createGrove(container,api){
  const timings=[]
  let p95=0,healthy=0,test=null,report=null
  let look=null
+ let contactMap
+ const mobile=globalThis.matchMedia?.('(pointer: coarse)').matches
+ function tier(){
+  if(quality===1||!quality&&ratio<.8)return 'low'
+  if(quality===2)return 'high'
+  return 'medium'
+ }
+ function cap(){
+  if(quality===1)return gpu?850:640
+  if(quality===2)return 1920
+  if(quality===3)return 1280
+  return gpu?(mobile?1100:1520):1120
+ }
  let skyID='',markerID='',trafficKey='',lastRender=0
  const keys=new Set(),rand=random(234)
  const drops=Array.from({length:195},()=>[rand(),rand(),rand()])
@@ -68,6 +81,7 @@ export async function createGrove(container,api){
   trafficKey=signature
   const stands=layout(hives.length)
   for(const h of hives)Object.assign(h,stands[h.id],hiveParts(h))
+  contactMap=null
   world={...garden(hives),hives}
   world.targets=[world.shed,...hives]
   // Reuse the same flowers and selected grass clumps beyond the clearing.
@@ -89,13 +103,16 @@ export async function createGrove(container,api){
   return true
  }
  function tint(){
-  view.style.filter=sun[light].filter+(api.rain?' brightness(.82) saturate(.74)':'')
+  // WebGL handles its grade in linear space. Keep CSS on the fallback.
+  const grade=sun[light].filter+(api.rain?' brightness(.82) saturate(.74)':'')
+  view.style.filter=gpu?'':grade
  }
  function relight(){
   const l=sun[light]
   tint()
   container.dataset.time=light
-  renderer.setLight(floorMap(world,art,l),l)
+  const ground=gpu?(contactMap??=floorMap(world,art,l,true)):floorMap(world,art,l)
+  renderer.setLight(ground,l,api.rain,api.damp)
   skyID='';lastRender=0
  }
  function replaceField(){
@@ -127,8 +144,7 @@ export async function createGrove(container,api){
  function resize(){
   width=container.clientWidth;height=container.clientHeight;resizePending=false
   const density=Math.min(devicePixelRatio||1,quality===2?1.8:1.4)
-  const cap=quality===2?1920:quality===1?gpu?850:640:gpu?1520:1120
-  const scale=Math.min(density,cap/Math.max(width,height))*(quality?1:watch>=0?Math.max(.88,ratio):ratio)
+  const scale=Math.min(density,cap()/Math.max(width,height))*(quality?1:watch>=0?Math.max(.88,ratio):ratio)
   const w=cam.w=Math.max(1,Math.round(width*scale)),h=cam.h=Math.max(1,Math.round(height*scale))
   for(const el of (gpu?[air,back]:[air,back,field])){if(el.width!==w)el.width=w;if(el.height!==h)el.height=h}
   cam.fov=baseFov=cedarLayout.fov(w/h)
@@ -198,8 +214,7 @@ export async function createGrove(container,api){
  function drawNear(g,p,w,h,weight,dt){
   if(disposed||!paused||!weight)return
   // Match the live viewport even when the observation canvas is off screen.
-  const cap=quality===2?1920:quality===1?gpu?850:640:gpu?1520:1120
-  const scale=Math.min(1,cap/Math.max(w,h))*(quality?1:ratio)
+  const scale=Math.min(1,cap()/Math.max(w,h))*(quality?1:ratio)
   const nw=Math.max(1,Math.round(w*scale)),nh=Math.max(1,Math.round(h*scale))
   if(nw!==cam.w||nh!==cam.h){
    cam.w=nw;cam.h=nh
@@ -212,8 +227,8 @@ export async function createGrove(container,api){
    economy:quality===1||(!quality&&ratio<.8)||weight<1})
   const key=[p.yaw,p.pitch,fp].join()
   const changed=key!==skyID
-  if(changed){sky(skyCtx,art,visitor,sun[light]);skyID=key}
-  water(skyCtx,visitor,sun[light],t,changed)
+  if(changed){sky(skyCtx,art,visitor,sun[light],api.rain);skyID=key}
+  water(skyCtx,visitor,sun[light],t,changed,api.rain)
   airCtx.clearRect(0,0,cam.w,cam.h)
   drawField(visitor,t)
   if(!g)return
@@ -229,6 +244,7 @@ export async function createGrove(container,api){
   }
  }
  function drawField(p,t){
+  p.tier=tier()
   try{return renderer.render(p,t)}
   catch(err){
    if(!gpu)throw err
@@ -269,10 +285,10 @@ export async function createGrove(container,api){
   const t=api.still?0:elapsed
   const sk=[cam.pitch,cam.yaw].join()
   const changed=sk!==skyID
-  if(changed){sky(skyCtx,art,cam,sun[light]);skyID=sk}
+  if(changed){sky(skyCtx,art,cam,sun[light],api.rain);skyID=sk}
   cam.watch=watch
   cam.economy=quality===1||(!quality&&ratio<.8)
-  if(watch<0)water(skyCtx,cam,sun[light],t,changed)
+  if(watch<0)water(skyCtx,cam,sun[light],t,changed,api.rain)
   markerID=[cam.x,cam.z,cam.yaw,cam.pitch,cam.eye].join()
   if(!api.still||markerID!==lastRender){
    airCtx.clearRect(0,0,cam.w,cam.h)
@@ -291,8 +307,8 @@ export async function createGrove(container,api){
    timings.sort((a,b)=>a-b)
    p95=Math.round(timings[Math.ceil(timings.length*.95)-1]||0)
    fps=Math.round(frames*1000/(ms-stamp));stamp=ms;frames=0
-   if(!quality&&!api.still&&watch<0){
-    const [target,next]=adapt(ratio,healthy,timings)
+   if(!quality&&!api.still){
+    const [target,next]=adapt(ratio,healthy,timings,!mobile&&!!gpu)
     healthy=next
     if(target!==ratio){ratio=target;resizePending=true}
    }
@@ -360,16 +376,17 @@ export async function createGrove(container,api){
     sample(sorted){
      p95=Math.round(sorted[Math.ceil(sorted.length*.95)-1]||0)
      fps=Math.round(1000/(sorted[Math.ceil(sorted.length*.5)-1]||1000))
-     if(!quality&&!api.still)[ratio,healthy]=adapt(ratio,healthy,sorted)
+     if(!quality&&!api.still)[ratio,healthy]=adapt(ratio,healthy,sorted,!mobile&&!!gpu)
     },
-    sky:(g,p)=>sky(g,art,p,sun[light]),
+    sky:(g,p)=>sky(g,art,p,sun[light],api.rain),
     height:id=>world.hives[id]?.height,
     stand:(g,id,p)=>hive(g,id==='store'?world.shed:world.hives[id],p,wood,sun[light]),
     pick:(x,y)=>pickHive(visitor,world.targets,x*visitor.w,y*visitor.h)}},
 
   pause(){paused=true;clear();timings.length=0;resizePending=true},
-  resume(rain=api.rain){
-   if(rain!==api.rain){api.rain=rain;tint()}
+  resume(rain=api.rain,damp=api.damp){
+   const weatherChanged=rain!==api.rain||damp!==api.damp
+   api.rain=rain;api.damp=damp
    if(refresh()){
     renderer.dispose()
     if(gpu){
@@ -377,13 +394,13 @@ export async function createGrove(container,api){
      catch{gpu=null;fallback()}
     }else renderer=software(field,world,art,wood)
     relight()
-   }
+   }else if(weatherChanged)relight()
 
    markerID=skyID='';lastRender=0
    then=stamp=0;paused=false
   },
   profile(){then=stamp=0;timings.length=0;return {watching:watch>=0,name:renderer.name,fps,p95,quality,w:cam.w,h:cam.h}},
-  quality(i){healthy=0;quality=i;resizePending=true;stamp=0},
+  quality(i){healthy=0;quality=i;resizePending=true;lastRender=0;stamp=0},
   destroy(){disposed=true;inputs.abort();renderer.dispose()}
  }
 }

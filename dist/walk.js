@@ -430,7 +430,14 @@ const walkMode=(()=>{
   const g=lc.createLinearGradient(0,0,0,h)
   g.addColorStop(0,'#0d251e2e');g.addColorStop(.22,'#12271200');g.addColorStop(.72,'#14251600');g.addColorStop(1,'#11221162')
   lc.fillStyle=g;lc.fillRect(0,0,w,h)
-  if(bridge?.sky)return
+  if(bridge?.sky){
+   // Ease the distant 2D terrain into the same light as the near 3D pass.
+   if(!bridge.filter&&nearWeight<1){
+    const wash=weather(G.day).icon==='rain'?'#53789261':[null,null,'#ee8b3938','#0b1d49a1'][bridge.light]
+    if(wash){lc.globalAlpha=1-nearWeight;lc.fillStyle=wash;lc.fillRect(0,0,w,h);lc.globalAlpha=1}
+   }
+   return
+  }
   if(weather(G.day).icon==='rain'){lc.fillStyle='#24395140';lc.fillRect(0,0,w,h)}
   const sun=Math.abs(delta(yaw+.79))
   if(tilt<.74&&sun<1.1&&G.light!=='dusk'&&weather(G.day).icon==='sun'){

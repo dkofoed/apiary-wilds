@@ -13,11 +13,11 @@ export async function assets(){
   art[name]=img
  }))
  const r=random(718),tuft=sheet(128,84),g=tuft.getContext('2d')
- for(let i=0;i<68;i++){
-  const x=21+r()*86,y=79+r()*5,w=(x-64)*.31+27*r()-10,h=17+r()*(61-Math.abs(w))
+ for(let i=0;i<47;i++){
+  const x=17+r()*94,y=77+r()*9,w=(x-64)*.31+33*r()-16,h=10+r()*(71-Math.abs(w)*.85)
   const c=g.createLinearGradient(x,y,x+w,y-h)
-  c.addColorStop(0,'#36420c');c.addColorStop(.5,r()<.55?'#789523':'#92ac39');c.addColorStop(1,r()<.56?'#eddb65':'#bcd864')
-  g.beginPath();g.moveTo(x-2,y);g.quadraticCurveTo(x+w*.2,y-h*.75,x+w,y-h);g.quadraticCurveTo(x+w*.23+2,y-h*.75,x+1,y);g.fillStyle=c;g.fill()
+  c.addColorStop(0,'#667134');c.addColorStop(.5,r()<.55?'#809748':'#93a657');c.addColorStop(1,r()<.56?'#eddb85':'#bcd87b')
+  g.beginPath();g.moveTo(x-1.4,y);g.quadraticCurveTo(x+w*.12,y-h*.75,x+w,y-h);g.quadraticCurveTo(x+w*.13+1.3,y-h*.75,x+.9,y);g.fillStyle=c;g.fill()
  }
  const rush=sheet(160,256),ctx=rush.getContext('2d')
  ctx.lineCap='round'
@@ -57,6 +57,26 @@ function board(seed,paint,face,sign,metal=false){
   const y=r()*290
   g.strokeStyle='#70300923';g.beginPath();g.moveTo(-10,y)
   g.bezierCurveTo(130,y-12*r(),210,y+r()*18,530,y-6*r());g.stroke()
+ }
+ // Tapered latewood bands wrap around pin knots in the softer grain.
+ if(!metal){
+  const knotX=65+r()*380,knotY=28+r()*225
+  for(let i=0;i<112;i++){
+   const y=r()*288
+   g.beginPath()
+   for(let x=-8;x<=528;x+=8){
+    const dx=(x-knotX)/49,dy=(y-knotY)/11
+    const bend=8*Math.sign(dy)*Math.exp(-dx*dx-.3*dy*dy)
+    g.lineTo(x,y+bend+2.2*Math.sin(x*.015+y*.025)+r()*.45)
+   }
+   g.lineWidth=.25+r()*1.26;g.strokeStyle=i%4?'#36160232':'#ffe9b52b';g.stroke()
+  }
+  g.fillStyle='#44230665';g.beginPath();g.ellipse(knotX,knotY,9,2.7,0,0,7);g.fill()
+ }else{
+  for(let i=0;i<740;i++){
+   g.fillStyle=r()<.5?'#12202d21':'#f7f9ff54'
+   g.fillRect(r()*560-48,r()*288,14+75*r(),.46)
+  }
  }
  const shade=g.createLinearGradient(0,0,0,288)
  for(const [stop,col] of [[0,'#29190690'],[.055,'#36140d18'],[.24,'#ffe09513'],[.97,'#5019030c'],[1,'#3513038c']])shade.addColorStop(stop,col)
@@ -151,9 +171,9 @@ export function finishes(hives){
  return art
 }
 export const sun=[
- {name:'Morning',az:-.53,alt:.312,glow:'#ffe4aa',sky:'#5799cc',cast:'#ffeece',dx:.82,dz:.47,shade:.36,filter:''},
+ {name:'Morning',az:-.5,alt:.253,glow:'#ffe4aa',sky:'#5799cc',cast:'#ffeece',dx:.82,dz:.47,shade:.36,filter:''},
  {name:'Daylight',az:.21,alt:.85,glow:'#fffaf1',sky:'#6fb7f3',cast:'#fffbef',dx:-.3,dz:.27,shade:.29,filter:'brightness(1.07) saturate(1.1)'},
- {name:'Sunset',az:.395,alt:.272,glow:'#ffae45',sky:'#847592',cast:'#ffb275',dx:-1.32,dz:.57,shade:.47,filter:'sepia(.32) saturate(1.32) brightness(.94)'},
+ {name:'Sunset',az:.395,alt:.225,glow:'#ffae45',sky:'#847592',cast:'#ffb275',dx:-1.32,dz:.57,shade:.47,filter:'sepia(.32) saturate(1.32) brightness(.94)'},
  {name:'Dusk',az:.37,alt:.32,glow:'#bcd5ff',sky:'#24395d',cast:'#a0c0ff',dx:-.61,dz:.42,shade:.21,filter:'brightness(.58) saturate(.73)'}
 ]
 export function groundTexture(grass){
@@ -196,7 +216,7 @@ export async function bakeGround(grass){
  }catch{return groundTexture(grass)}
  finally{clearTimeout(deadline);worker?.terminate();bitmap?.close()}
 }
-export function floorMap(world,art,light){
+export function floorMap(world,art,light,shadowMaps=false){
  const N=1536,c=sheet(N,N),g=c.getContext('2d'),unit=N/(2*extent)
  g.drawImage(art.base,0,0)
  g.translate(N/2,N/2);g.scale(unit,unit)
@@ -208,15 +228,16 @@ export function floorMap(world,art,light){
  for(const p of world.plants){
   if(p.type==='tuft')continue
   stain(p.x,p.z,p.w*.66,p.w*.37,.55)
-  if(p.type==='fir')for(let n=0;n<9;n++)stain(p.x+light.dx*p.h*n/11,p.z+light.dz*p.h*n/11,p.w*(.54-n*.04),p.w*(.45-n*.03),.17)
+  if(!shadowMaps&&p.type==='fir')for(let n=0;n<9;n++)stain(p.x+light.dx*p.h*n/11,p.z+light.dz*p.h*n/11,p.w*(.54-n*.04),p.w*(.45-n*.03),.17)
  }
  if(world.shed){
   const q=world.shed
   stain(q.x,q.z,2.46,2.42,.96)
-  for(let k=1;k<=6;k++)stain(q.x+k*.42*light.dx,q.z+k*.42*light.dz,1.9,1.78,.34)
+  if(!shadowMaps)for(let k=1;k<=6;k++)stain(q.x+k*.42*light.dx,q.z+k*.42*light.dz,1.9,1.78,.34)
  }
  for(const h of world.hives){
   stain(h.x,h.z,.66,.76,.94)
+  if(shadowMaps)continue
   const a=h.height*light.dx,b=h.height*light.dz
   g.fillStyle='rgba(22,21,19,'+light.shade+')'
   g.beginPath()
@@ -263,7 +284,7 @@ function horizonTexture(art){
  }
  return map
 }
-export function sky(c,art,cam,light){
+export function sky(c,art,cam,light,rain=false){
  const {w,h,F,yaw,pitch}=cam,horizon=h/2-F*Math.tan(pitch),scale=F/Math.cos(pitch)
  c.fillStyle=light.sky;c.fillRect(0,0,w,h)
  c.fillStyle='#186466';c.fillRect(0,horizon,w,h+Math.abs(horizon))
@@ -284,6 +305,17 @@ export function sky(c,art,cam,light){
  const fog=c.createLinearGradient(0,horizon-.49*scale,0,horizon)
  fog.addColorStop(0,light.sky);fog.addColorStop(.24,light.sky+'00');fog.addColorStop(.8,'#fff1cf00');fog.addColorStop(1,'#e3f5ff22')
  c.fillStyle=fog;c.fillRect(0,0,w,Math.max(0,horizon))
+ // Keep the same horizon grade in photos, on trail and in the live layers.
+ const evening=light.name==='Sunset',night=light.name==='Dusk'
+ const veil=c.createLinearGradient(0,horizon-.54*scale,0,horizon+.13*scale)
+ veil.addColorStop(0,night?'#09152adb':evening?'#692f535e':'#4495ba04')
+ veil.addColorStop(.76,night?'#192949a8':evening?'#ffb7675a':'#ffdfab23')
+ veil.addColorStop(1,night?'#162a4a7a':evening?'#ffb37a28':'#e0faff0b')
+ c.fillStyle=veil;c.fillRect(0,0,w,h)
+ if(rain){
+  c.fillStyle='#6b8297a3';c.fillRect(0,0,w,h)
+  return
+ }
  const {x,y}=orb(cam,light)
  const moon=light.name==='Dusk',r=scale*(moon?.013:.02)
  if(x< -scale||x>w+scale||y>h+scale)return
@@ -310,9 +342,12 @@ export function sky(c,art,cam,light){
 function orb(cam,light){
  const {w,h,F,pitch,yaw}=cam
  const scale=F/Math.cos(pitch),d=light.az-yaw
- const x=w*.5+scale*2.24/Math.PI*Math.atan2(Math.sin(d),Math.cos(d))
- const horizon=h*.5-F*Math.tan(pitch)
- return {x,y:horizon-scale*light.alt,horizon,scale}
+ // Project the same world-space vector used by the WebGL shadow cameras.
+ const ahead=Math.cos(d),cos=Math.cos(pitch),sin=Math.sin(pitch)
+ const z=ahead*cos-light.alt*sin
+ const x=z>.04?w*.5+F*Math.sin(d)/z:-4*scale
+ const y=z>.04?h*.5-F*(light.alt*cos+ahead*sin)/z:-4*scale
+ return {x,y,horizon:h*.5-F*Math.tan(pitch),scale}
 }
 
 // The lake sits behind the shoreline geometry. Only update the visible band.
@@ -331,7 +366,7 @@ export function lakeSurface(art){
   for(let x=0;x<512;x++)field[y*512+x]=.58*Math.sin(x*.049087+drift)+.24*Math.cos(x*.13499+off)+.15*Math.cos(x*.34361+drift)+r()*.16
  }
  let last=-1
- return function update(g,cam,light,t,changed){
+ return function update(g,cam,light,t,changed,rain=false){
   const {x,horizon,scale}=orb(cam,light),{w:W,h:H,yaw}=cam
   if(horizon>=H||Math.cos(yaw)<-.84||!changed&&t-last<.055)return
   last=t
@@ -367,7 +402,7 @@ export function lakeSurface(art){
     const row=Math.min(519,Math.max(0,(v+wave*gain*6)|0))
     const k=4*(row*w+sx),out=4*(j*pitchPixels+i)
     const delta=(i-shineX)*invSpread
-    const glitter=gain*(Math.max(0,wave-.87)*590+15)/(1+delta*delta)
+    const glitter=(rain?.06:1)*gain*(Math.max(0,wave-.87)*590+15)/(1+delta*delta)
     const flash=glitter*(night?.56:evening?1.31:1),lit=gain*wave*11
     data[out]=reflection[k]*reflect+tintR+lit+flash
     data[out+1]=reflection[k+1]*reflect+tintG+lit+flash*(evening?.68:.94)
@@ -377,5 +412,9 @@ export function lakeSurface(art){
   }
   c.putImageData(pixels,0,0,0,0,width,rows)
   g.drawImage(ripples,0,0,width,rows,0,top,W,height)
+  if(night||evening||rain){
+   g.fillStyle=night?'#122139a6':rain?'#66869682':'#e695503d'
+   g.fillRect(0,top,W,height)
+  }
  }
 }

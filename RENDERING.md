@@ -1,0 +1,64 @@
+# Apiary Wilds · Cedar Lake rendering
+
+## What changed first
+
+The old grove rendered groups of boards by finish, sampled their paint as bump height, used diffuse-only ground shading and left vegetation unlit. The sun in the panorama moved independently of the shadow direction. This made a new paint colour affect surface relief, and the grass stayed bright behind a stand.
+
+The main changes are independent material maps, a single sun direction for the sky and WebGL scene, and shadow reception on the meadow. A wood atlas pays for the extra screen passes by reducing the number of objects drawn. The overlay, walking camera, layout, forage paths, interaction distances and simulation remain separate from the effect passes.
+
+## Files and controls
+
+| File under dist | Responsibility |
+| --- | --- |
+| grove-materials.mjs | board() builds physical cedar and brushed metal. terrain() uses a physical soil material. flora() and rock() use standard materials. surface() generates reusable linear maps. |
+| grove-art.mjs | Painted boards, wood fibres, pin knots, brushed finish, grass tufts, sun projection and horizon haze. floorMap() keeps contact shading and omits duplicate cast shadows in WebGL. |
+| grove-gl.mjs | Instanced atlas offsets, vegetation movement and lighting, batch density, scenery cache and render dispatch. |
+| grove-light.mjs | Time presets, diffuse probe, two fixed shadow cascades, fog and ACES exposure. |
+| grove-post.mjs | Depth reconstruction, ambient occlusion, volumetric integration, highlight bloom, wet reflections, edge filtering, observation focus and display conversion. |
+| grove-workers.mjs | Lit worker bodies, glossy translucent wings and one instanced contact layer for landed workers. |
+| grove.mjs | Quality, resizing, rain and ground moisture, rendering, layer composition and Canvas recovery. |
+| grove-entry.js | World settings and forecast inputs. Saved Battery and Detail choices map to Low and High. |
+| grove-perf.mjs | Separate desktop and mobile thresholds for Auto resolution. |
+| walk.js | A light wash fades into the distant Canvas terrain outside the clearing. |
+
+## Material response
+
+The wood and metal close-up calls for long highlights on brushed metal and grain that survives changes in paint. The atlas only changes the colour UV. Separate repeating tangent-space normals and packed AO, roughness, metalness and water retention use the original coordinates. Metallic flakes vary across the lid, with anisotropy 0.68. Wood uses dielectric shading and a warm grazing-angle term to approximate edge scattering. The painted handholds and joints are still flat.
+
+The wet floor reference informed the separation between wet soil and standing water. The meadow uses a tiled retention mask, darkened albedo, flatter normals and reduced roughness. Wetness is 1 in rain, 0.65 on the following dry game day and zero afterward. This is an artistic drying rule with no effect on colony weather. Reflections use the existing panorama and a maximum of 15 screen-space samples on visible wet ground in High. Reflections cannot recover objects behind the camera.
+
+## Light and atmosphere
+
+The pool images informed the contrast between amber sun and cool shadow. Morning and Sunset put the sun low over the lake. Daylight gives shorter shadows and Dusk uses a cooler, dimmer key. World settings cycles the four presets independently of the simulation clock.
+
+A hemisphere light and a hand-tuned spherical harmonic probe supply diffuse fill. The probe changes with light direction, time and rain. It approximates ground bounce without measuring scene radiance. The soft shadow maps cover 12 m and 50 m around the clearing, with an overlap fade. Static shadow casters update when the world, lighting or tier changes. Moving bees use small contact decals and swaying foliage uses a fixed shadow silhouette.
+
+The light beam reference informed the reduced-resolution pass. It marches through the cached shadows up to the visible surface. The same buffer holds depth-based SSAO and highlight spill. A full-resolution pass applies directional edge filtering, optional background blur in Observe, wet-ground reflection, grading, ACES and output conversion. The transparent sky remains a separate layer. These are raster techniques. There is no path tracing, dynamic multi-bounce GI, temporal AA or full subsurface transport.
+
+## Quality choices
+
+| Mode | Longest edge cap in WebGL | Shadow maps | Effects |
+| --- | ---: | --- | --- |
+| Auto | 1,520 desktop or 1,100 coarse pointer, scaled | Medium or Low | Starts on Medium. Steps down below 0.8 resolution scale. |
+| Low | 850 | 768 | Direct ACES, one shadow map, fewer grass instances, panorama reflections |
+| Medium | 1,280 | 1,024 + 512 | One-third width and height lighting pass, 7 shaft steps, SSAO, bloom, edge filtering |
+| High | 1,920 | 2,048 + 1,024 | Half width and height lighting pass, 14 shaft steps, wet SSR and Observe background blur |
+
+The walking canvas also has a 1,620 px cap. Availability of float colour targets gates the post effects. The renderer can draw directly without HDR, then use the original Canvas fallback if WebGL2 fails. Distant terrain and high-altitude flight use the existing lighter Canvas path.
+
+Start on Auto. Use High for desktop screenshots and entrance observation. For sustained mobile play, try Medium and switch to Low if frame pacing slips. The terrain and leaf silhouettes still depend on the existing art and crossed plant cards.
+
+## Verification
+
+Run the standard suite in DEVELOPMENT.md, including tests/rendering.mjs. This additional test checks data maps, six-hive atlas capacity, tier transitions, weather, camera focus, render targets and shadow caching using a renderer double.
+
+In a separate offscreen OpenGL ES test using the vendored Three.js r180 renderer, four hives with 85 flights each at 880 × 495 gave the following counts. The same camera was at (0, 1.46, 3.85), yaw 0, pitch 0.175 radians and vertical field of view 55 degrees. Renderer statistics were reset once per complete frame, including post passes.
+
+| Morning | First frame | Warm frame |
+| --- | ---: | ---: |
+| Previous | 68 | 41 |
+| Low | 24 | 17 |
+| Medium | 34 | 20 |
+| High | 34 | 20 |
+
+These counts measure submissions only. High increases fragment work. Verify actual frame rates on hardware in World settings using the 20-second and two-minute walks. Target desktop median 60 FPS and p95 frame time below 25 ms, mobile median 30 FPS and p95 below 45 ms. Check the six-hive layout, wet sunset, close observation, context loss, viewport rotation and extended walks across the detail boundary. Browser and physical GPU timings remain unverified.
