@@ -1,7 +1,7 @@
 // Walk renderer regression. Preloaded sprites straddle a ridge, so no asset
 // request, worker, or network delay can affect the expected visibility.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
-const src=['colony','yard-layout','atlas','terrain','meadow','fauna','walk']
+const src=['colony','yard-layout','atlas','terrain','meadow','structures','hardware','fauna','walk']
  .map(name=>fs.readFileSync(path.join(__dirname,'../dist/'+name+'.js'),'utf8')).join('\n')
 const noop=()=>{},events=[]
 let stack=0
@@ -50,6 +50,35 @@ function probe(){
   paint(flower)
   assert(events.includes(sprite),'aerial views must ignore previous terrain masks')
  }
+ // A distant stand behind the crest must not cast a detached shadow.
+ st=0;ct=1;cy=-1;eye=3.08;alt=1.46
+ view3d=structureView(lc,w,h,vertex)
+ usingTerrain=true
+ const stand={x:0,z:10,a:0,n:0,boxes:2}
+ const level=wilds.land(0,10)
+ const ridge=height=>{
+  for(let z=4;z<=5;z+=.5)for(let x=-12;x<=12;x+=.5)
+   wilds.height[wilds.idx(x,z)]=height
+  terrain.paint(field,[],X,Z,eye,sy,cy,st,ct,F,w,h)
+  events.length=objects.length=bounds.length=0
+  structure(stand,false,1)
+  assert.equal(objects.length,1)
+  bridge={stand:()=>events.push('stand'),height:()=>1.28}
+  drawStructure(objects[0]);balanced()
+ }
+ wilds.height.fill(level)
+ ridge(4)
+ assert.deepEqual(events,[],'no shadow behind a ridge')
+ assert.equal(bounds.length,0)
+ ridge((level+eye)/2+.25)
+ assert(events.includes('stand'))
+ assert(bounds[0].row,'partially occluded stand must retain its tap mask')
+ assert(!visibleAt(bounds[0],w/2,bounds[0].bottom))
+ assert(visibleAt(bounds[0],w/2,bounds[0].top))
+ usingTerrain=false
+ ridge(4)
+ assert(events.includes('stand')&&!bounds[0].row)
+ cy=1
  // Record actual projected vertices on a cross slope. Each planted hoof
  // should reach the surface, even when moving across a grid-cell boundary.
  for(let z=-10;z<=-6;z+=.5)for(let x=-3;x<=1;x+=.5)

@@ -271,15 +271,24 @@ const walkMode=(()=>{
   const p=project(q.x,ground,q.z)
   const radius=hypot(hx,hz)
   const front=depth-radius*ct-max(0,st)*dim.height
-  const o={q,cabin,rect,dist,ground,fade,front,p:[0,0,F/d,d]}
-  objects.push(o)
-  if(p&&p[3]>radius*.65&&dist<63)shadow(p,cabin?4.3:.78*dim.width,.9*fade)
-  if(!truck&&dist<30&&eye>ground&&fade===1)baseShadow(view3d,q,ground,cabin?2.12:.28*dim.width,cabin?2:.36*dim.width)
+  objects.push({q,cabin,rect,dist,ground,fade,front,foot:p,radius,span:dim.width,p:[0,0,F/d,d]})
+ }
+ function visibleAt({row},x,y){
+  return !row||y<=(row.line[clamp(Math.floor(x*row.line.length/w),0,row.line.length-1)]+1)*h/row.H
  }
  function drawStructure(o){
-  const {q,cabin,rect,ground,fade,dist}=o
+  const {q,cabin,rect,ground,fade,dist,foot,radius,span}=o
+  const row=nearWeight<1&&usingTerrain?terrain.cover(rect.left,rect.right,rect.top,rect.bottom,o.front,w,h):null
+  if(row===false)return
   lc.save()
-  if(nearWeight<1&&usingTerrain&&!terrain.mask(lc,rect,o.front,w,h)){lc.restore();return}
+  // Keep the contact patch, geometry and hit tests behind the same ridge.
+  const reach=cabin?4.3:.78*span
+  if(row){
+   const pad=foot?reach*foot[2]:0
+   terrain.clip(lc,row,rect.left-pad,rect.right+pad,w,h)
+  }
+  if(foot&&foot[3]>radius*.65&&dist<63)shadow(foot,reach,.9*fade)
+  if(q.kind!=='truck'&&dist<30&&eye>ground&&fade===1)baseShadow(view3d,q,ground,cabin?2.12:.28*span,cabin?2:.36*span)
   lc.globalAlpha=fade
   const x=(rect.left+rect.right)*.5,width=rect.right-rect.left
   if(q.kind==='truck'){
@@ -295,14 +304,14 @@ const walkMode=(()=>{
     }
    }
    drawPickup(view3d,q,ground,X,Z,eye,dist<14)
-   taps.push({x,y:rect.top,w:width,h:rect.bottom-rect.top,item:q})
+   taps.push({row,x,y:rect.top,w:width,h:rect.bottom-rect.top,item:q})
   }else if(q.kind==='shed'){
    if(bridge?.stand)bridge.stand(lc,q.id,{w,h,x:X,z:Z,eye:eye-ground,project:(x,y,z)=>project(x,ground+y,z)})
    else drawCabin(view3d,q,ground,X,Z,eye,img('lodge'))
-   taps.push({x,y:rect.top,w:width,h:rect.bottom-rect.top,item:q})
+   taps.push({row,x,y:rect.top,w:width,h:rect.bottom-rect.top,item:q})
   }else if(cabin){
    drawCabin(view3d,q,ground,X,Z,eye,img('lodge'))
-   taps.push({x,y:rect.top,w:width,h:rect.bottom-rect.top,item:q.yard})
+   taps.push({row,x,y:rect.top,w:width,h:rect.bottom-rect.top,item:q.yard})
   }else{
    const compact=o.p[2]<34
    if(bridge?.stand&&!q.owner&&!compact){
@@ -311,7 +320,7 @@ const walkMode=(()=>{
     const material=compact?hardware.simple(q):q.owner?hardware.materials(q):work.exterior(q.n)
     walkHive(view3d,q,q.n,ground,X,Z,material,eye-ground,compact)
    }
-   bounds.push({i:q.n,dist,x,width:width*.5,top:rect.top,bottom:rect.bottom,owner:q.owner})
+   bounds.push({row,i:q.n,dist,x,width:width*.5,top:rect.top,bottom:rect.bottom,owner:q.owner})
   }
   lc.restore()
  }
@@ -1190,10 +1199,10 @@ const walkMode=(()=>{
      if(id==='store')return toShed()
      if(id>=0)return approach(id)
     }
-    const b=bounds.slice().sort((a,b)=>a.dist-b.dist).find(v=>Math.abs(v.x-x)<v.width&&v.top<y&&v.bottom>y)
+    const b=bounds.slice().sort((a,b)=>a.dist-b.dist).find(v=>Math.abs(v.x-x)<v.width&&v.top<y&&v.bottom>y&&visibleAt(v,x,y))
     if(b)return b.owner?navigate(b.owner):approach(b.i)
     const a=taps.slice().reverse().find(v=>v.h>8&&Math.abs(v.x-x)<v.w*.48+7&&v.y-6<y&&v.y+v.h+6>y&&
-     (!v.row||y<=(v.row.line[Math.floor(x*v.row.line.length/w)]+1)*h/v.row.H))
+     visibleAt(v,x,y))
     if(a&&['truck','shed'].includes(a.item.kind)&&flying>=0)return
     if(a)navigate(a.item)
     else if(goal&&readyHere(goal)&&Math.abs(x-w/2)<w*.17&&Math.abs(y-h/2)<h*.16)interact(goal)
