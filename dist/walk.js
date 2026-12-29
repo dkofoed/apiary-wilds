@@ -965,17 +965,18 @@ const walkMode=(()=>{
     $('expObserve').hidden=!bridge||!hive
     $('travelKeys').hidden=!!hive||shedHere||atTruck
     $('shedHere').hidden=!shedHere
-    $('carrying').hidden=!G.carriedBox
-    if(G.carriedBox)textAt('carryLabel',fieldKit.label(G.carriedBox)+' in hand')
+    const cargo=fieldKit.cargoLabel()
+    $('carrying').hidden=!cargo
+    if(cargo)textAt('carryLabel',cargo+' in hand')
     if(hive){
      textAt('focusName',hive.name)
      const log=$('beltJournal');if(log.dataset.act!=='journal'+selected)log.dataset.act='journal'+selected
      const seconds=Math.ceil((fieldKit.calmUntil(hive)-ms)/1000)
-     const install=carriedFor(hive)&&hive.bees&&boxCount(hive)<4
+     const install=G.carriedFrame||carriedFor(hive)&&hive.bees&&boxCount(hive)<4
      $('kitFit').hidden=!install
      $('kitSmoke').disabled=!hive.bees
      textAt('puffLabel',seconds>0?'Calm '+seconds+'s':'Smoke')
-     if(install)textAt('fitLabel',G.carriedBox==='deep'?'Fit deep':'Fit super')
+     if(install)textAt('fitLabel',G.carriedFrame?'Find slot':G.carriedBox==='deep'?'Fit deep':'Fit super')
     }
    }
    textAt('telemetry',bee?base.name+'  ·  '+alt.toFixed(1)+' m up'+(pack.loads.length?'  ·  '+pack.loads.map(material).join(' + '):''):comp(yaw)+'  ·  '+calendarDay(G.day)+'  ·  '+weather(G.day).temp+'°C')

@@ -17,7 +17,7 @@ function canvas(id){
 }
 const ui={assert,colors,brands,pointers,$:id=>nodes[id]??=canvas(id),document:{createElement:()=>canvas()},
  Image:class {},Path2D:class {lineTo(){} closePath(){}},devicePixelRatio:2,addEventListener:noop,
- matchMedia:()=>({matches:false}),fieldKit:{calmUntil:()=>pointers.smoke},scenes:[],round:noop,btn:a=>a,icon:noop,
+ matchMedia:()=>({matches:false}),fieldKit:{calmUntil:()=>pointers.smoke,frameCard:f=>String(f.mark)},scenes:[],round:noop,btn:a=>a,icon:noop,
  fmt:String,kg:String,closePop:noop,say:noop}
 // Tag the actual projected hit shapes to drive the real pointer handlers.
 const stage=src.replace('targets.push({poly,act})','poly.slot=act;targets.push({poly,act})')
@@ -195,6 +195,33 @@ function check(){
   assert(work.state().closed)
   assert.equal(JSON.stringify(colony.frames),frames)
  }
+ // Fit a spare while another frame is still parked. Reload before closing.
+ active=pack.id
+ assert(takeSpare('deep'))
+ const incoming=G.carriedFrame.mark
+ work.start();doAction('lift');doAction('lift');doAction('space')
+ const parked=work.state().rest
+ assert.equal(parked,9)
+ doAction('pull0');doAction('swap')
+ assert(!menu.includes('wkfit:'),'an occupied cage cannot go on the rack')
+ doAction('lower');doAction('pull5');doAction('flip');doAction('swap')
+ const outgoing=pack.frames[5].mark
+ const command=menu.match(/wk(fit:[0-9-]+)/)?.[1]
+ assert(command)
+ doAction(command)
+ assert.equal(pack.frames[5].mark,incoming)
+ assert.equal(brands.at(-1),frameMark(pack.frames[5]))
+ assert.equal(work.state().rest,parked)
+ assert.equal(G.carriedFrame.mark,outgoing)
+ const committed=stored
+ doAction(command)
+ assert.equal(JSON.stringify(G),committed,'replayed fitting')
+ work.stop();G=JSON.parse(stored);prepareSeason(G)
+ assert.equal(G.hives[active].frames[5].mark,incoming)
+ assert.equal(G.carriedFrame.mark,outgoing)
+ assert(returnSpare(outgoing))
+ assert.equal(G.shedFrames[0].mark,outgoing)
+ console.log('Fitting on side B with an occupied rest, stale action and interruption passed.')
  console.log(pairs+' spacing pairs and '+boxes+' boxes passed cancellation, clearance and reassembly checks.')
  console.log('Lift, flip, hang, occupied slot, swap, interrupted reload, matching comb and reassembly passed.')
 }

@@ -1,8 +1,11 @@
-// The field kit reads the live colony. Only the carried box belongs in
-// the save. Smoke dissipates on a real-time clock and ends at the next visit.
+// Equipment lives in the save. Smoke dissipates on a real-time clock and ends at the next visit.
 const fieldKit=(()=>{
  const smokes=new WeakMap()
  const label=kind=>kind==='deep'?'Brood deep':'Honey super'
+ function cargoLabel(){
+  const f=G.carriedFrame
+  return f?frameSize(f)+' '+frameMark(f):G.carriedBox?label(G.carriedBox):''
+ }
  function smoke(h){
   const until=performance.now()+30000
   smokes.set(h,{day:G.day,until});h.alarm=0
@@ -21,7 +24,7 @@ const fieldKit=(()=>{
    grid([link('apiary','apiary','Colonies',G.hives.length+' stands'),
     link('mail','mail','Field reports',pending?pending+' pending':'All caught up'),
     link('journal'+id,'journal','Journal','History and notes'),
-    link('kit-shed','tools','Equipment shed',G.carriedBox?label(G.carriedBox)+' in hand':walkMode.shedDistance()),
+    link('kit-shed','tools','Equipment shed',cargoLabel()?cargoLabel()+' in hand':walkMode.shedDistance()),
     link('harvest','harvest','Harvest',kg(G.harvest)+' collected'),
     link('timeline','sun','Season','Timeline and forecast')])+
    btn('run-truck',icon('truck')+'Pickup truck · '+walkMode.truckDistance(),'truckShortcut')+
@@ -58,15 +61,44 @@ const fieldKit=(()=>{
    (h.bees&&boxCount(h)<4?equipment(h):'')+
    btn('kit-shed','Equipment shed · '+walkMode.shedDistance())+btn('close','Resume','gold'))
  }
+ function frameCard(f){
+  const mark=frameMark(f)
+  return '<div class="combCard"><i aria-hidden="true" class="miniComb '+frameDepth(f)+'" style="--drawn:'+Math.round((f.drawn??1)*100)+'%"><span>'+mark+'</span></i><span><b>'+frameSize(f)+' frame '+mark+'</b><small>'+drawnLabel(f)+' · Empty</small></span></div>'
+ }
+ function frameRack(){
+  const rack=G.shedFrames||[]
+  return '<h3>Spare frames</h3><p>Drawn comb gives bees empty cells right away. A deep fits a brood box. A shorter frame fits a honey super.</p>'+
+   rack.map(f=>btn('kit-take:'+f.mark,frameCard(f)+'<b>Take</b>','rackPick')).join('')+
+   '<div class="tabs">'+['deep','super'].map(k=>btn('kit-spare:'+k,(k==='deep'?'Deep':'Super')+' · 1 supply','soft',G.supplies<1)).join('')+'</div>'+
+   '<small>New drawn frames cost one supply each. Return an unused purchase for a refund.</small>'
+ }
+ function destinations(){
+  return G.hives.map(h=>{
+   const i=spareSlot(h)
+   const details=i>=0?boxName(h,Math.floor(i/10))+' · Slot '+(i%10+1):
+    frameDepth(G.carriedFrame)==='super'&&boxCount(h)<3?'No honey super':
+    !h.bees?'Colony lost':combRestricted(h)?'Check colony health':'No empty frame of this depth'
+   return pickButton('kit-route:'+h.id,'Walk to '+h.name,i>=0?details:'Unavailable · '+details,'hive'+h.id%3,i<0)
+  }).join('')
+ }
  function shed(){
-  const held=G.carriedBox
-  panel('Equipment shed','<div class="eyeline"><span>'+supply()+'</span><span>'+ (held?'Carrying · '+label(held):'Hands free')+'</span></div>'+
-   (held?'<p>Carry this box to a compatible colony. The supply has already been deducted.</p>'+
+  const held=G.carriedBox,f=G.carriedFrame
+  panel('Equipment shed','<div class="eyeline"><span>'+supply()+'</span><span>'+ (cargoLabel()?'Carrying · '+cargoLabel():'Hands free')+'</span></div>'+
+   (f?frameCard(f)+btn('kit-return:'+f.mark,G.frameReceipt===f.mark?'Return unused frame · Recover 1 supply':'Store '+frameMark(f)+' on rack','gold')+
+    '<p>At the stand, choose Find slot or lift an empty frame and choose Swap. Bring the removed frame back here.</p>'+destinations():
+    held?'<p>Ten frames · '+frameMark(G.boxFrames[0])+' – '+frameMark(G.boxFrames[9])+'. Carry this box to a compatible colony. Return it unused for a refund.</p>'+
     G.hives.map(h=>btn('kit-route:'+h.id,'Walk to '+h.name+' · '+boxCount(h)+(boxCount(h)===1?' box':' boxes'),'soft',!carriedFor(h)||!h.bees||boxCount(h)>=4)).join('')+
     btn('kit-load:return','Return box · Recover 1 supply'):
-    '<p>Choose one box with ten foundation frames. Carry it to a hive or bring it back here for a refund.</p>'+
-    ['deep','super'].map(k=>pickButton('kit-load:'+k,label(k)+' · 1 supply',k==='deep'?'For a colony with one brood box':'For a colony with two or three boxes',k==='deep'?'hive0':'hive2',G.supplies<1)).join(''))+
+    '<h3>Boxes with ten foundation frames</h3>'+
+    ['deep','super'].map(k=>pickButton('kit-load:'+k,label(k)+' · 1 supply',k==='deep'?'For a colony with one brood box':'For a colony with two or three boxes',k==='deep'?'hive0':'hive2',G.supplies<1)).join('')+frameRack())+
    '<div class="tabs">'+btn('moreStock','Add colony')+btn('orders','Honey orders')+'</div>'+btn('close','Leave shed','gold'))
+ }
+ function findSlot(h){
+  const f=G.carriedFrame,i=spareSlot(h)
+  if(i<0){say('No suitable empty frame here. Try another hive or return to the shed.');return}
+  const old=h.frames[i]
+  panel('Find a slot · '+h.name,frameCard(f)+'<p>'+boxName(h,Math.floor(i/10))+' · Slot '+(i%10+1)+' holds '+frameMark(old)+' · '+drawnLabel(old)+'. Inspect both sides, then choose Swap to fit '+frameMark(f)+'.</p>'+
+   btn('kit-check:'+spareQuote(h,i),'Inspect '+frameMark(old),'gold')+btn('close','Cancel'))
  }
  function action(a){
   if(!a.startsWith('kit-'))return false
@@ -79,15 +111,25 @@ const fieldKit=(()=>{
    case 'kit-advance':closePop();advance();break
    case 'kit-shed':walkMode.toShed();break
    case 'kit-route':walkMode.toStand(+value);break
-   case 'kit-load':
-    if(walkMode.atShed()&&carryBox(value)){save();chime(672,.21);shed()}
+   case 'kit-load':case 'kit-take':case 'kit-spare':case 'kit-return':{
+    if(!walkMode.atShed())break
+    const ok=key==='kit-load'?carryBox(value):key==='kit-return'?returnSpare(+value):takeSpare(key==='kit-take'?+value:value)
+    if(ok){save();chime(672,.21);shed()}
     break
+   }
+   case 'kit-check':{
+    const h=G.hives[walkMode.focused],i=h&&G.carriedFrame?spareSlot(h):-1
+    if(i>=0&&value===spareQuote(h,i))inspect(h.id,i)
+    else{closePop();say('Check the stand and frame again.')}
+    break
+   }
    case 'kit-tool':case 'kit-inspect':case 'kit-smoke':case 'kit-install':{
     const id=walkMode.focused,h=G.hives[id]
     if(!h)return true
     if(key==='kit-tool')tools(id)
     if(key==='kit-inspect')inspect(id)
-    if(key==='kit-install'&&carriedFor(h)&&boxCount(h)<4&&h.bees)offerSuper(h)
+    if(key==='kit-install'&&G.carriedFrame)findSlot(h)
+    else if(key==='kit-install'&&carriedFor(h)&&boxCount(h)<4&&h.bees)offerSuper(h)
     if(key==='kit-smoke'&&h.bees){
      smoke(h);save();walkMode.puff(id)
     }
@@ -96,5 +138,5 @@ const fieldKit=(()=>{
   }
   return true
  }
- return {action,arrived,smoke,calmUntil,shed,label}
+ return {action,arrived,smoke,calmUntil,shed,label,cargoLabel,frameCard}
 })()

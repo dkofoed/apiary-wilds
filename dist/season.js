@@ -193,7 +193,7 @@ function selectQueen(h,i,local){
  afterAction(h)
 }
 function swapSlot(h,f,x){
- const safe=y=>y.bees&&!y.treat&&y.mite<3&&!['chalk','sac'].includes(danger(y))
+ const safe=y=>y.bees&&!combRestricted(y)
  if(!h||!x||h===x||!h.frames.includes(f)||!safe(h)||!safe(x)||h.queen===f.id||h.caged&&f.id===4||f.id>=20||h.call?.frame===f.id||!brood(f))return -1
  const list=nest.filter(j=>x.frames[j]&&x.frames[j].id!==x.queen&&!(x.caged&&x.frames[j].id===4)&&x.frames[j].id!==x.call?.frame&&brood(x.frames[j])<brood(f)*.45&&total(x,'h')+f.h-x.frames[j].h>=Math.min(5,total(x,'h')))
  return list.sort((a,b)=>brood(x.frames[a])-brood(x.frames[b])+.12*(x.frames[a].h-x.frames[b].h)*cap)[0]??-1
@@ -291,7 +291,7 @@ function equipment(h){
  return '<div class="row"><div><b>'+(n===1?'Single deep':'Two deeps · ')+(n===1?'':n===2?'No supers':n===3?'One super':'Two supers')+'</b><br><small>'+hint+'</small></div>'+(n<4?btn('expand:'+h.id,n===1?'Add deep':'Add super','soft',!possible||!canFitBox(h)):'')+'</div>'
 }
 // A confirmation applies to one stack and one source of equipment.
-function fitting(h){return boxCount(h)+(carriedFor(h)?'held':'supply')}
+function fitting(h){return boxCount(h)+(carriedFor(h)?'held'+G.boxFrames[0].mark:'supply')}
 function offerSuper(h){
  const n=boxCount(h)
  panel(n===1?'Add a second deep':'Add a honey super','<div class="eyeline"><span>'+title(h)+'</span><span>'+supply()+'</span></div><div class="row"><img class="tiny" src="hive'+h.id%3+'.webp" alt=""><h3>'+n+(n===1?' box to ':' boxes to ')+(n+1)+' · '+(n+1)*10+' frames</h3></div><p>'+(n===1?'Add ten frames of foundation above the brood nest. The bees need time, food and enough workers to draw new comb.':'Add ten frames for incoming nectar. More room eases crowding. A second super slows smaller colonies until they reach 24,500 workers.')+'</p><p>'+fmt(h.bees)+' workers · '+kg(total(h,'h'))+' honey</p>'+btn('fit:'+h.id+':'+fitting(h),carriedFor(h)?'Install carried box':'Install · 1 supply','gold',!canFitBox(h)||active>=0&&!work.canExpand())+btn('close','Cancel'))

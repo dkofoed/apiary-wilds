@@ -550,7 +550,7 @@ const work=(()=>{
   const brief=held?frameInfo(f,h):''
   const report=h.call?.frame==null?-1:h.frames.findIndex(f=>f.id===h.call.frame)
   const outer=opened&&!held&&rest==null?edgeSlot():null
-  const hint=held?(zoom?'Move over the cells to magnify.':'Drag sideways to flip or down to return.'):
+  const hint=held?(zoom?'Move over the cells to magnify.':G.carriedFrame?'Carrying '+frameMark(G.carriedFrame)+' · Choose Swap to check the fit.':'Drag sideways to flip or down to return.'):
    rest!=null?frameMark(h.frames[rest])+' on the rest · Lift another frame with extra clearance.':
    report>=0?'Swarm cells reported · '+names[Math.floor(report/10)]+' · Frame '+(report%10+1):
    !opened?'Drag up to lift the cover. Drag sideways to orbit.':
@@ -596,8 +596,22 @@ const work=(()=>{
   pos=to;cached=false;note('Hive '+(active+1)+' · '+names[top]+' · Swapped '+frameMark(f[to])+' and '+frameMark(f[old])+' in slots '+(old%10+1)+' and '+(j+1)+'.')
   save();ui();say('Return this frame to slot '+(j+1))
  }
+ function spareChoice(h,f){
+  const spare=G.carriedFrame
+  if(!spare)return ''
+  const reason=spareBlock(h,f)
+  return fieldKit.frameCard(spare)+(reason?'<p>'+reason+'</p>':
+   '<p>Replace '+frameMark(f)+' ('+drawnLabel(f)+') in slot '+(pos%10+1)+'. Carry the removed frame back to the shed.</p>'+
+   btn('wkfit:'+spareQuote(h,pos),'Fit '+frameMark(spare)+' · Take '+frameMark(f),'gold'))
+ }
  function action(a){
   if(!canvas||motion||hand)return
+  if(a.startsWith('fit:')){
+   if(!held||rest===pos||!fitSpare(hive(),pos,a.slice(4)))return
+   closePop();save();refresh()
+   say('Fitted '+frameMark(frame())+' · Return '+frameMark(G.carriedFrame)+' to the shed')
+   return
+  }
   if(a.startsWith('pull'))return pull(Number(a.slice(4)))
   if(a.startsWith('slot'))return swap(Number(a.slice(4)))
   switch(a){
@@ -612,7 +626,7 @@ const work=(()=>{
    case 'done':finish();break
    case 'flip':flip();break
    case 'lens':zoom=!zoom;lens=null;ui();break
-   case 'swap':panel('Swap '+frameMark(frame())+' in slot '+(pos%10+1),'<p>Choose another slot in the '+names[top].toLowerCase()+'. The other frame will take your empty spot.</p><div class="swapgrid">'+hive().frames.slice(top*10,top*10+10).map((f,i)=>btn('wkslot'+i,(i+1)+'<small>'+frameMark(f)+'<br>'+(brood(f)?'Brood':kg(f.h))+'</small>','soft',pos%10===i||rest===top*10+i)).join('')+'</div>'+(pos<20&&brood(frame())?btn('transfer','Share brood with another hive') :''));break
+   case 'swap':panel('Swap '+frameMark(frame())+' in slot '+(pos%10+1),spareChoice(hive(),frame())+'<p>Choose another slot in the '+names[top].toLowerCase()+'. The other frame will take your empty spot.</p><div class="swapgrid">'+hive().frames.slice(top*10,top*10+10).map((f,i)=>btn('wkslot'+i,(i+1)+'<small>'+frameMark(f)+'<br>'+(brood(f)?'Brood':kg(f.h))+'</small>','soft',pos%10===i||rest===top*10+i)).join('')+'</div>'+(pos<20&&brood(frame())?btn('transfer','Share brood with another hive') :''));break
    case 'near':scale=Math.min(1.38,scale+.15);break
    case 'far':scale=Math.max(.58,scale-.15);break
    case 'reset':angle=camera(top).a;pitch=camera(top).p;scale=1;break

@@ -55,3 +55,13 @@
  #walk #fieldBelt:has(#kitFit:not([hidden])) .beltMain b{display:block}
  #walk #fieldBelt:has(#kitFit:not([hidden])) .beltMain svg{display:none}
 }
+
+/* The miniature follows the depth and the fraction of drawn wax. */
+#pop .combCard{display:flex;text-align:left;align-items:center;gap:17px;padding:12px 8px;line-height:1.45}
+#pop .combCard small{display:block;color:#c3d2ca;font-weight:500}
+#pop .rackPick{display:flex;align-items:center;justify-content:space-between;width:100%;padding:0 14px 0 4px}
+#pop .rackPick>b{color:#ffd174}
+.miniComb{display:block;position:relative;width:88px;height:48px;flex:none;border:5px solid #c58b46;border-top:0;background:#654126;box-shadow:inset 0 0 4px #311c0d,0 3px 6px #0005;margin-top:8px}
+.miniComb.super{height:35px}
+.miniComb:before{content:"";position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7' viewBox='0 0 12 7'%3E%3Cpath d='M0 0h2l2 3.5L2 7H0m12 0h-2L8 3.5 10 0h2M4 3.5h4' fill='none' stroke='%23ffdf87' stroke-width='.9'/%3E%3C/svg%3E"),linear-gradient(115deg,#ffbf3d,#a55312);clip-path:ellipse(calc(var(--drawn)*.85) calc(var(--drawn)*1.4) at 50% 0)}
+.miniComb span{position:absolute;inset:-8px -10px auto;text-align:center;color:#4b2e12;font:bold 11px/14px monospace;background:linear-gradient(#ffe5ac,#d89c4c);box-shadow:0 2px 3px #68391688;border-radius:2px}

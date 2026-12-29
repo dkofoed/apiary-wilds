@@ -89,3 +89,7 @@ The four-face cache stores geometry and sorted references. Each draw applies cur
 In the inspection view, the ten frame centres are 3.6 cm apart. A frame on the rest leaves one slot free. In the first fifth of a spaced lift, the intervening bars slide one pitch toward the free slot and the selected bar moves half a pitch. Its nearest neighbour is now at least 5.4 cm away. Workers on the other bars use the same positions. The frame rises upright until clear of the rim before turning toward the camera. Reversing the motion closes the space. All offsets belong to the current view. The saved frame array stays in slot order.
 
 Check both edges, orbit around the hanging frame and cancel a partial drag. Look for a numbered bar on the two supports, a matching amber slot, no second copy in the box and no visible comb through the wall. Use the inspection test for geometry and accounting. Check occlusion, tap targets and animation timing in the browser.
+
+### Spare frames in v26
+
+The shed uses a small labelled comb in the inventory panel. Its proportions distinguish deep and super frames and the wax pattern shows the approximate extent of drawn comb. The percentage beside the mark is authoritative. Fitting a spare calls the same inspection refresh used after colony changes so the new mark and wax appear on the current face. Compare both sides, especially when a second frame is on the rest, and check the carrying label after reloading. The shed artwork adds no world geometry.
