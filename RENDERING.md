@@ -83,3 +83,9 @@ Terrain depth rows retain their widest allocation. Use the current row width `W`
 A deep draws 3,400 cells on each side. The mark and side seed a permanent order within ten bands of wax. Consecutive runs of 100 worker addresses alternate between faces. Each saved triple in `f.areas` gives the first address, length and age in days. When wax expands or an adjacent worker emerges, surviving occupants retain their addresses. Changing the grid, ordering or seed needs a migration to preserve the visible pattern.
 
 The four-face cache stores geometry and sorted references. Each draw applies current ages, fills stores into spare drawn cells and favours open brood for nurse placement. The magnifier samples those same painted cells and snaps its ring to the closest centre. The age is a simulation aid. Store weights per face are estimates. Test with `node tests/areas.cjs`, `node tests/comb.cjs --bench` and `node tests/inspection.cjs`.
+
+### Making room in v25
+
+In the inspection view, the ten frame centres are 3.6 cm apart. A frame on the rest leaves one slot free. In the first fifth of a spaced lift, the intervening bars slide one pitch toward the free slot and the selected bar moves half a pitch. Its nearest neighbour is now at least 5.4 cm away. Workers on the other bars use the same positions. The frame rises upright until clear of the rim before turning toward the camera. Reversing the motion closes the space. All offsets belong to the current view. The saved frame array stays in slot order.
+
+Check both edges, orbit around the hanging frame and cancel a partial drag. Look for a numbered bar on the two supports, a matching amber slot, no second copy in the box and no visible comb through the wall. Use the inspection test for geometry and accounting. Check occlusion, tap targets and animation timing in the browser.

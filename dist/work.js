@@ -119,18 +119,51 @@ const work=(()=>{
   if(!bugs[0].naturalWidth)return
   c.save();c.translate(x,y);c.rotate(a);c.drawImage(bugs[0],-size*.45,-size*.6,size*.9,size*1.2);c.restore()
  }
+ // Slot identities stay fixed. With one frame hanging, slide the intervening
+ // bars into its space and centre the selected frame between its neighbours.
+ const pitchCm=3.6,hookX=-25
+ function barX(j,gap,selected,progress){
+  const x=(j-4.5)*pitchCm
+  if(gap==null||j<Math.min(gap,selected)||j>Math.max(gap,selected))return x
+  return x+Math.sign(gap-selected)*pitchCm*progress*(j===selected?.5:1)
+ }
+ function rackX(k,j){
+  const sliding=k===top&&held&&rest!=null
+  const p=motion?.type==='pull'?segment(motion.p,0,.2):1
+  return barX(j,sliding?rest%10:null,pos%10,p)
+ }
+ function absent(slot){
+  return held&&pos===slot||rest===slot||motion?.type==='space'&&motion.slot===slot
+ }
+ function topBar(v,slot,x,y){
+  const id=hive().frames[slot].id,bar=texture('bar'+id,0,null,'bar',id*83+9)
+  const p=(i,b)=>pt(v,i,y,b)
+  plane(p(x-1.58,23.9),p(x-1.58,-23.9),p(x+1.58,23.9),bar)
+  c.save();c.translate(...pt(v,x,y,20.2));c.scale(1,v.sp);c.rotate(v.a)
+  c.font='700 '+v.s*1.83+'px Nunito';c.fillStyle='#522209';c.textAlign='center';c.textBaseline='middle';c.fillText(slot%10+1,0,0);c.restore()
+ }
+ // Expose only the section above the rim while the frame is seated.
+ function upright(slot,x,rise,visible){
+  const rim=levels[top]+heights[top],v=at(cam,x,rim+rise,0,Math.PI*.5)
+  if(visible>1.8){
+   block(v,0,-visible,0,44.5,visible-1.75,2.2,'#a56221',null)
+   for(const i of [-1,1])block(v,i*21.6,-visible,0,1.85,visible-1.75,2.85,wood())
+  }
+  if(visible>0)block(v,0,-Math.min(1.8,visible),0,48,Math.min(1.8,visible),3.16,wood())
+  topBar(cam,slot,x,rim+rise+.03)
+ }
  function beesOn(v,k,t,cover){
   const h=hive()
   if(!h.bees)return
   const load=cover?null:frameCoverage(h),activity=density()
   for(let j=0;j<10;j++){
    const slot=k*10+j
-   if(!cover&&((held&&pos===slot)||rest===slot))continue
+   if(!cover&&absent(slot))continue
    const r=rng(498+slot*8383+active)
    const n=cover?Math.round(.8*activity*h.bees/25000+r()-.5):Math.round(visibleWorkers(load[slot],693,activity)/20)
    for(let i=0;i<n;i++){
     const a=r()*6.28,phase=t*(.47+r()*.7)+a
-    const x=(j-4.5)*3.6+Math.sin(phase)*1.3,z=((i+.18+.64*r())/n-.5)*38+1.4*Math.cos(phase*.72)
+    const x=rackX(k,j)+Math.sin(phase)*1.3,z=((i+.18+.64*r())/n-.5)*38+1.4*Math.cos(phase*.72)
     const [X,Y]=pt(v,x,0,z)
     bee(X,Y,v.s*(1.62+r()*.76),a+Math.sin(phase)*1.15)
    }
@@ -158,18 +191,11 @@ const work=(()=>{
   if(lift&&k!==0)target(v,0,h/2,25.5,40,h,lift,true)
   if(covered)return
   block(v,0,h,0,36.4,.01,48,'#38200a')
-  const bare=held&&top===k
   for(let j=0;j<10;j++){
-   let x=(j-4.5)*3.6
-   if((bare&&pos%10===j)||rest===k*10+j)continue
-   const id=hive().frames[10*k+j].id
-   const bar=texture('bar'+id,0,null,'bar',id*83+9)
-   const p=(i,b)=>pt(v,i,h+.03,b)
-   plane(p(x-1.58,23.9),p(x-1.58,-23.9),p(x+1.58,23.9),bar)
-   const a=pt(v,x,h+.04,20.2)
-   c.save();c.translate(...a);c.scale(1,v.sp);c.rotate(v.a)
-   c.font='700 '+v.s*1.83+'px Nunito';c.fillStyle='#522209';c.textAlign='center';c.textBaseline='middle';c.fillText(j+1,0,0);c.restore()
-   if(access)target(v,x,h+.07,0,3.6,48,'pull'+j)
+   const slot=10*k+j,x=rackX(k,j)
+   if(absent(slot))continue
+   topBar(v,slot,x,h+.03)
+   if(access)target(v,x,h+.07,0,pitchCm,48,'pull'+j)
   }
   beesOn(at(v,0,h+.1,0),k,t,false)
   if(aside)target(v,0,h,0,40,51,'restore')
@@ -203,16 +229,16 @@ const work=(()=>{
   let parked=k<lid
   shadow(at(cam,8,0,4),72,66,.85)
   if(parked||shifting)shadow(right(0),63,67,.67)
+  const parking=motion?.type==='space'
   function hook(){
-   if(rest==null)return
-   const v=at(cam,-25,levels[k]+heights[k],0,Math.PI*.5)
-   const h=heights[k]-2
+   if(rest==null&&!parking&&!motion?.hanger)return
+   const v=at(cam,hookX,levels[k]+heights[k],0,Math.PI*.5)
    for(let x of [-23,23]){
     block(v,x,-1,-3,1.1,1,8,'#a7a69b')
     block(v,x,-1,1,1.1,2,1,'#9b9d93')
    }
-   block(v,0,-h,0,44.5,h,2.4,dark(),wood())
-   block(v,0,-.6,0,48,1.85,3.16,wood())
+   if(rest==null||parking)return
+   upright(rest,hookX,1.25,heights[k]-1.2)
    if(!held)target(v,0,1.3,0,48,5,'rest')
   }
   function stack(){
@@ -233,6 +259,13 @@ const work=(()=>{
    for(let i=lid;i>k;i--)part(right(park[i]),i,t,false,i===k+1,i>k+1)
   }
   if(yaw<.11){pile();stack()}else{stack();pile()}
+  if(parking){
+   // Clear the box before crossing the wall, then settle on the two rails.
+   const {slot,p}=motion,height=heights[k]-1.2
+   const x=mix(rackX(k,slot%10),hookX,segment(p,.36,.68))
+   const rise=mix((height+3)*segment(p,0,.36),1.25,segment(p,.68,1))
+   upright(slot,x,rise,p<.36?Math.min(rise,height):height)
+  }
   if(shifting){
    const f=segment(ratio,.24,.73)
    const Y=levels[k]+segment(ratio,0,.32)*10-(levels[k]+10-park[k])*segment(ratio,.68,1)
@@ -263,8 +296,11 @@ const work=(()=>{
  function heldFrame(t){
   const k=top,j=pos%10,fh=heights[k]-1.2
   const p=motion?.type==='pull'?motion.p:1
-  const amount=segment(p,.32,1),align=segment(p,.4,.95)
-  let from=pt(cam,motion?.hanger?-25:(j-4.5)*3.6,levels[k]+heights[k]-fh*.5+segment(p,0,.43)*(fh+2),0)
+  const hanger=motion?.hanger,baseX=hanger?hookX:rackX(k,j)
+  const rise=mix(hanger?1.25:0,fh+2,segment(p,rest!=null?.2:0,.49))
+  if(p<.49){upright(pos,baseX,rise,hanger?fh:Math.min(fh,rise));return}
+  const amount=segment(p,.49,1),align=segment(p,.49,.95)
+  const from=pt(cam,baseX,levels[k]+heights[k]-fh*.5+rise,0)
   const space=$('workspace').getBoundingClientRect()
   const s=mix(cam.s,Math.min(space.width/49,space.height/fh),amount)
   const x=mix(from[0],space.left+space.width/2,amount),y=mix(from[1],space.top+space.height/2,amount)
@@ -306,11 +342,17 @@ const work=(()=>{
    if(u===1){
     motion=null
     if(m.type==='layer'){
+     const previousTop=top
      top=m.to?m.k-1:m.k
      const dest=m.to?camEnd:camStart;angle=dest.a;pitch=dest.p
-     if(m.from!==m.to&&!smoked)heat=Math.min(4,heat+.29)
+     if(previousTop!==top&&!smoked)heat=Math.min(4,heat+.29)
+    }
+    if(m.type==='space'){
+     rest=m.to?m.slot:null
+     if(m.to)disturb(.45)
     }
     if(m.type==='pull'){
+     if(m.lifting&&m.to&&!m.hanger)disturb(rest==null?1:.45)
      held=!!m.to
      if(m.hanger)rest=held?null:pos
      if(!held){zoom=false;lens=null;side=0;rotation=0}
@@ -359,32 +401,55 @@ const work=(()=>{
   camEnd=back?{a:angle,p:pitch}:camera(k-1)
   scale=1;run('layer',back?1:0,back?0:1,after?310:670,manual,{k,after})
  }
- function pull(j,manual=false,hanger=false){
-  if(top>=inner||held||motion)return
-  if(rest===top*10+j){hanger=true;rest=null}
-  pos=top*10+j;held=true;side=0;rotation=0;zoom=false
+ function disturb(factor){
   const h=hive()
-  if(!smoked){
-   heat=Math.min(5,heat+.95-h.workers[3]*.007)
-   h.alarm=Math.min(5,h.alarm+(104-h.workers[3])*.007)
+  // Disturbance is charged once on completion. Parking and a spaced
+  // lift together cost slightly less than a single tight lift.
+  if(!smoked&&h.bees){
+   heat=Math.min(5,heat+factor*(.95-h.workers[3]*.007))
+   h.alarm=Math.min(5,h.alarm+factor*(104-h.workers[3])*.007)
+   save()
   }
-  drawComb(frame(),h);save()
-  run('pull',0,1,560,manual,{hanger})
+ }
+ function edgeSlot(){
+  const h=hive()
+  // Prefer the outer comb with less brood. Never automatically park a
+  // known queen, her cage or a frame with reported queen cells.
+  const safe=[top*10,top*10+9].filter(i=>{
+   const f=h.frames[i]
+   return f&&f.id!==h.queen&&f.id!==h.call?.frame&&!(h.caged&&f.id===4)
+  })
+  return safe.sort((a,b)=>brood(h.frames[a])-brood(h.frames[b]))[0]
+ }
+ function makeSpace(after){
+  if(held||motion||top>=inner)return
+  const returning=rest!=null,slot=rest??edgeSlot()
+  if(slot==null){say('Choose a frame to inspect and hang by hand.');return}
+  run('space',returning?1:0,returning?0:1,after?560:980,false,{slot,after})
+ }
+ function pull(j,manual=false){
+  if(top>=inner||held||motion||!Number.isInteger(j)||j<0||j>9)return
+  pos=top*10+j
+  const hanger=rest===pos
+  if(hanger)rest=null
+  held=true;side=0;rotation=0;zoom=false
+  drawComb(frame(),hive())
+  run('pull',0,1,rest==null?610:810,manual,{hanger,lifting:true})
  }
  function lower(after,manual=false,hanger=false){
-  if(!held||motion)return
+  if(!held||motion||hanger&&rest!=null)return
   move=false;zoom=false
   if(side&&!manual){flip(()=>lower(after,false,hanger));return}
-  run('pull',1,0,470,manual,{after,hanger})
+  run('pull',1,0,rest==null?530:710,manual,{after,hanger})
  }
  function flip(after){
   if(!held||motion)return
   run('flip',0,1,500,false,{origin:rotation,goal:side?0:Math.PI,after})
  }
  function finish(){
-  if(motion)return
+  if(motion||hand)return
   if(held)lower(finish)
-  else if(rest!=null){pull(rest%10);motion.after=finish}
+  else if(rest!=null)makeSpace(finish)
   else if(top<lid)layer(true,false,finish)
   else goHome()
  }
@@ -422,7 +487,7 @@ const work=(()=>{
     else hand.mode=dy<0&&Math.abs(dy)>Math.abs(dx)&&a?'raise':'orbit'
     if(hand.mode==='raise'){
      if(a.startsWith('pull'))pull(Number(a.slice(4)),true)
-     else if(a==='rest')pull(rest%10,true,true)
+     else if(a==='rest')pull(rest%10,true)
      else layer(a==='restore',true)
     }
     if(hand.mode==='lower')lower(null,true)
@@ -483,12 +548,20 @@ const work=(()=>{
   const label=held?'<span class="rackName">'+hname+' · </span>'+frameMark(f)+' · Slot '+(pos%10+1)+' · Side '+(side?'B':'A'):hname
   const mood=smoked?'Calm':heat>=3?'Defensive':heat>=1?'Alert':'Quiet'
   const brief=held?frameInfo(f,h):''
-  const hint=!held&&h.call?.frame!=null?('Swarm cells reported · '+names[Math.floor(h.frames.findIndex(f=>f.id===h.call.frame)/10)]+' · Frame '+(h.frames.findIndex(f=>f.id===h.call.frame)%10+1)):rest!=null&&!held?'Frame '+(rest%10+1)+' is hanging. Inspect another frame or retrieve it.':held?(zoom?'Move over the cells to magnify.':'Drag sideways to flip or down to return.'):opened?'Lift a numbered frame or drag sideways to orbit.':'Drag up to lift the cover. Drag sideways to orbit.'
+  const report=h.call?.frame==null?-1:h.frames.findIndex(f=>f.id===h.call.frame)
+  const outer=opened&&!held&&rest==null?edgeSlot():null
+  const hint=held?(zoom?'Move over the cells to magnify.':'Drag sideways to flip or down to return.'):
+   rest!=null?frameMark(h.frames[rest])+' on the rest · Lift another frame with extra clearance.':
+   report>=0?'Swarm cells reported · '+names[Math.floor(report/10)]+' · Frame '+(report%10+1):
+   !opened?'Drag up to lift the cover. Drag sideways to orbit.':
+   outer==null?'Lift a numbered frame and choose Hang frame to make space.':
+   'Make space hangs frame '+(outer%10+1)+' for a gentler lift.'
   const smoker=b('smoke','<img src="icon2.webp" alt="">Smoke','soft smoke',false,'Use smoker')
   const left=held?b('lens',icon('zoom')+'<span>Zoom</span>','soft '+(zoom?'on':''),false,'Magnifier')+b('flip',icon('flip')+' Flip')+b('swap','Swap'):smoker
   const right=held?b('lower','Return frame','gold'):b('lift',k===lid?'Lift lid':k===inner?'Lift inner cover':k>=2?'Lift super':'Lift upper box','gold',k===0)
   const restore=k<lid&&!held?b('restore',k===inner?'Replace lid':k===inner-1?'Replace cover':k>=1?'Replace super':'Replace upper box',k?'soft':'gold'):''
   const rightBtn=k||held?right:''
+  const spaceBtn=opened&&!held?(rest==null?b('space','Make space','soft',outer==null):b('space','Close gap','soft')):''
   const restBtn=held?(rest==null?b('hang','Hang frame'):''):rest!=null?b('rest','Retrieve '+(rest%10+1),'gold'):''
   const extra=held&&canPick(h,f)?btn('pick','Harvest '+kg(f.h),'soft harvestBtn'):!held&&rest==null&&k===inner-1&&inner<4&&h.bees?btn('expand:'+active,carriedFor(h)?'Fit carried box':inner===1?'Add deep':'Add super','soft',!canFitBox(h)):''
   busy.innerHTML=`<div class="wtop"><div class="workname glass"><h2>${h.name}</h2><span>${label}</span></div>
@@ -496,8 +569,8 @@ const work=(()=>{
   <div class="wstatus">${b('info','<span class="signal '+(issue(h)?'warn">!':'">')+'</span>'+(issue(h)||'Colony')+' '+icon('down'),'glass infoBtn')}${btn('tools','Hive tools','glass infoBtn')}<span class="glass mood" id="mood">${mood}</span></div>
   ${held?'':`<div class="camera">${b('reset','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/><circle cx="12" cy="12" r="3"/></svg>','round',false,'Reset view')}${b('far','−','round',false,'Zoom out')}${b('near','+','round',false,'Zoom in')}</div>`}
   <div class="wbottom">${brief}<div class="workhint"${held&&zoom?' id="cellReading"':''}>${hint}</div>
-   <div class="toolbar glass">${left}${restBtn}${rest!=null&&!held?'':rightBtn+restore}${extra}</div>
-   ${opened&&!held?'<div class="framekeys">'+h.frames.slice(k*10,k*10+10).map((a,j)=>b('pull'+j,j+1,rest===k*10+j?'key onHook':'key',false,'Pull frame '+(j+1))).join('')+'</div>':''}
+   <div class="toolbar glass">${left}${spaceBtn}${restBtn}${rest!=null&&!held?'':rightBtn+restore}${extra}</div>
+   ${opened&&!held?'<div class="framekeys">'+h.frames.slice(k*10,k*10+10).map((a,j)=>b('pull'+j,j+1,rest===k*10+j?'key onHook':'key',false,(rest===k*10+j?'Retrieve hanging frame ':'Pull frame ')+(j+1))).join('')+'</div>':''}
   </div>`
  }
  function frameInfo(f,h){
@@ -524,10 +597,11 @@ const work=(()=>{
   save();ui();say('Return this frame to slot '+(j+1))
  }
  function action(a){
-  if(motion||hand)return
+  if(!canvas||motion||hand)return
   if(a.startsWith('pull'))return pull(Number(a.slice(4)))
   if(a.startsWith('slot'))return swap(Number(a.slice(4)))
   switch(a){
+   case 'space':makeSpace();break
    case 'hang':if(rest==null)lower(null,false,true);break
    case 'rest':if(rest!=null)pull(rest%10);break
    case 'lift':layer();break
@@ -552,7 +626,7 @@ const work=(()=>{
   if(j!=null)pull(j%10)
  }
  function refresh(){cached=false;if(held)drawComb(frame(),hive());ui()}
- function escape(){if(!motion&&!hand){if(held)lower();else if(rest!=null)pull(rest%10);else if(top<lid)layer(true);else goHome()}}
+ function escape(){if(!motion&&!hand){if(held)lower();else if(rest!=null)makeSpace();else if(top<lid)layer(true);else goHome()}}
  function arrow(dir){if(!motion&&!held){angle=clamp(angle+dir*.12,-1.3,1.3)}}
  function exterior(i){
   const {front,paint,side}=hivePaint.panels(i)
@@ -567,6 +641,6 @@ const work=(()=>{
   if(closed){top=lid;ui()}
   else layer(true)
  }
- return {exterior,start,tick,refresh,escape,arrow,action,density,canExpand,expanded,stop(){canvas=null;held=false;motion=null}}
+ return {exterior,start,tick,refresh,escape,arrow,action,density,canExpand,expanded,stop(){canvas=null;held=false;motion=hand=rest=null;cached=false}}
 })()
 

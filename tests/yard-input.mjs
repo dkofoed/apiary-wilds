@@ -47,12 +47,13 @@ const view=root.querySelector('#lakeView'),stick=root.querySelector('#lakeStick'
 const send=(node,type,props)=>node.dispatchEvent(Object.assign(new Event(type),props))
 const pointer=(node,type,id,x,y)=>send(node,'pointer'+type,{pointerId:id,clientX:x,clientY:y})
 let frames=0,steps=0,first,latest,report
-let trip,traffic=75
+let trip,traffic=75,clock=0,drawCost=0
 const game=await createGrove(root,{
  depart:id=>trip=id,
  results:r=>report=r,read:()=>Array.from({length:4},(_,id)=>({id,name:'Colony '+id,boxes:3,flights:traffic})),
  light:0,rain:false,still:false,busy:()=>false,open:noop,exit:noop,step(){steps++},
  listen(points){
+  clock+=drawCost
   frames++;first??=points;latest=points
   for(const p of points)assert.ok(Object.values(p).every(Number.isFinite),'invalid player pose')
  }
@@ -141,10 +142,24 @@ frame(30)
 assert.deepEqual(latest,origin)
 assert.equal(report,null)
 game.startTest(120)
-for(let i=0;i<=600;i++)frame(200)
+// Pair each interval with the preceding draw. Host scheduling can interrupt
+// even a no-op canvas, so script both clocks for this accounting check.
+// The slow first draw counts. The slow final draw has no following interval.
+Object.defineProperty(performance,'now',{value:()=>clock,configurable:true})
+try{
+ for(let i=0;i<=600;i++){
+  clock=i*200
+  drawCost=i===0||i===600?120:3
+  frame(200)
+ }
+}finally{
+ delete performance.now
+ drawCost=0
+}
 frame(30)
 assert.equal(report.stalls,600)
-assert.equal(report.longWork,0)
+assert.equal(report.longWork,1)
+assert.equal(+report.cpu,3)
 for(const key of ['sky','field','cpu','cpu95'])assert.ok(Number.isFinite(+report[key]))
 assert.ok(+report.cpu95>=+report.cpu)
 assert.equal(report.seconds,120)

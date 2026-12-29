@@ -4,7 +4,16 @@ The public-facing plan is in [the roadmap](dist/roadmap.html). The static site s
 
 ## Current handoff
 
-The v24 living comb update builds on v23 at `1539982`. The tested Git tree for `dist/` is `ed6a23035c81045a1134a98685e726cd75359436`. All 26 test scripts and game syntax checks passed on Node 24.24.0. The game keeps the original save key. Use a separate local origin for experiments. Test migrations with a copy of a save before rollout. GitHub and the hosted game have separate release histories. After each tested milestone, verify main, deploy its matching `dist/` tree to the existing game and check the live version. Preserve the current audience and save key.
+The v25 inspection update builds on v24 at `b9d418a`. The tested Git tree for `dist/` is `d32d2efe555468756ad933047e6d42dd2ea42db2`. All 26 test scripts and game syntax checks passed on Node 24.24.0. The game keeps the original save key. Use a separate local origin for experiments. Test migrations with a copy of a save before rollout. GitHub and the hosted game have separate release histories. After each tested milestone, verify main, deploy its matching `dist/` tree to the existing game and check the live version. Preserve the current audience and save key.
+
+### Working room in v25
+
+Open a brood box. Choose **Make space** (M) to hang an outer frame, then pull a numbered bar by drag, tap or key (0 selects 10). Flip it, return it and choose **Close gap** (M). A direct lift and manual **Hang frame** still work. **Close hive** returns both frames and the boxes. Only a committed swap changes the saved order.
+
+- The local desktop browser showed #031 on the rest and an amber 1. Dragging slot 6 on Poppy’s lower deep exposed #035. The counts for eggs, larvae and capped workers were 100 / 375 / 625 on A and 203 / 352 / 650 on B. Returned both frames, used M and 6, then reloaded with both out. The yard resumed 3.7 m from Poppy and reopening showed ten available slots. No game console warnings or errors. This checks input and visible states. The remote browser was slow and physical touch and GPU frame pacing remain unverified.
+- `node tests/inspection.cjs` samples 21 positions for each of 90 pairs of resting and lifted frames. It exercises all 13 boxes in a six-stand fixture, including a caged package, nuc and deadout. It checks protected frames, interrupted returns, an occupied slot and automatic reassembly. The pointer fixture selects projected targets by action and does not measure finger accuracy.
+- An unsmoked cancelled pull used to raise the seed 5 fixture’s alarm from 0.056 to 0.112. Cancelling a replacement also raised transient heat from 0.29 to 0.58. Both now stay unchanged. For play balance, hanging an outer frame automatically and lifting a second frame each incur 45% of the usual lift disturbance while unsmoked. This is a game tuning choice. There is no saved change to frame locations while making room.
+- On the first full run, `tests/yard-input.mjs` counted one draw over 100 ms in the mock walk, then zero on a repeat. Its 600 intervals were simulated but its CPU clock included real host delays. The test now scripts both clocks for that check, including 120 ms of work on the first and last draws. Only the first has a following interval. This tests attribution, not performance. The game timers and standalone benchmarks are unchanged.
 
 ### Living comb
 
@@ -54,7 +63,7 @@ Phase 1 remains open. The Canvas preview covered Poppy's pollen flight and reloa
 1. Investigate the slow High frames with a browser trace separating main-thread work, raster, compositing and scheduling. Compare the hand-walked transition in both directions on both renderers. Check legibility of both faces, the magnifier and interrupted swaps on a physical phone, then install a box using the last supply. Recheck the same saved ridge and forest route in Canvas and WebGL2, including turns, pitch, cold and warm entry, and a return from altitude.
 2. Run the desktop GPU and physical iPhone protocol below, including 30 minutes of world time and 50 inspections on each device. Capture a trace of every reproducible interval above 100 ms. Retain the phase gate until the results pass.
 3. Keep frame identity separate from local IDs. The persistent `mark` travels with contents. The local `id` is still used for box depth, queen and swarm-cell references. Older saves acquire marks once. Keep `f.b` as the 21-day census and `f.areas` as its compact location index. Change both through the brood helpers. Older saves receive deterministic locations once. Confirm a loaded index is sorted, disjoint and agrees with the census before keeping it.
-4. Next playable task for 2B is making room before lifting a tight brood frame. Use the existing hanging frame and reserved slot, keep the same touch and tap paths, and test interrupted removal and reassembly. Food still has no saved cell locations. Physical inventory and the longer calendar remain open.
+4. Next playable task for 2C is to track spare frames from the shed through carrying, installation and return. Start with the existing box reservation and refund path. Test the last supply, interrupted delivery, old saves and uniqueness of frame marks. Food still has no saved cell locations and the longer calendar remains open.
 
 ## Rendering and diagnostics
 
