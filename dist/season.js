@@ -287,14 +287,15 @@ function yardStack(h){
 }
 function equipment(h){
  const n=boxCount(h),possible=active<0||work.canExpand(),packed=carriedFor(h)
- const hint=n===1?occupiedFrames(h)+' / 10 frames in use · Aim for 7 before adding another deep.':n===4?'Full stack · 40 frames':!possible?'Close the hive or expose the top box first.':packed?'Box in hand. Ready to install.':!G.supplies?'Deliver honey or scout for supplies.':wantsSuper(h)?'Ready for another ten frames.':'Ten frames of foundation · 1 supply'
- return '<div class="row"><div><b>'+(n===1?'Single deep':'Two deeps · ')+(n===1?'':n===2?'No supers':n===3?'One super':'Two supers')+'</b><br><small>'+hint+'</small></div>'+(n<4?btn('expand:'+h.id,n===1?'Add deep':'Add super','soft',!possible||!canFitBox(h)):'')+'</div>'
+ const hint=packed&&G.usedBox&&combRestricted(h)?'Check colony health before fitting used comb.':n===1?occupiedFrames(h)+' / 10 frames in use · Aim for 7 before adding another deep.':n===4?'Full stack · 40 frames':!possible?'Close the hive or expose the top box first.':packed?'Box in hand. Ready to install.':!G.supplies?'Deliver honey or scout for supplies.':wantsSuper(h)?'Ready for another ten frames.':'Ten frames of foundation · 1 supply'
+ const remove=active===h.id&&n>1?btn('wkbox','Remove top box · '+boxTag(h.boxTags.at(-1))):''
+ return '<div class="row"><div><b>'+(n===1?'Single deep':'Two deeps · ')+(n===1?'':n===2?'No supers':n===3?'One super':'Two supers')+'</b><br><small>'+hint+'</small></div>'+(n<4?btn('expand:'+h.id,n===1?'Add deep':'Add super','soft',!possible||!canFitBox(h)):'')+'</div>'+remove
 }
 // A confirmation applies to one stack and one source of equipment.
-function fitting(h){return boxCount(h)+(carriedFor(h)?'held'+G.boxFrames[0].mark:'supply')}
+function fitting(h){return boxCount(h)+(carriedFor(h)?'held'+G.boxTag:'supply')}
 function offerSuper(h){
  const n=boxCount(h)
- panel(n===1?'Add a second deep':'Add a honey super','<div class="eyeline"><span>'+title(h)+'</span><span>'+supply()+'</span></div><div class="row"><img class="tiny" src="hive'+h.id%3+'.webp" alt=""><h3>'+n+(n===1?' box to ':' boxes to ')+(n+1)+' · '+(n+1)*10+' frames</h3></div><p>'+(n===1?'Add ten frames of foundation above the brood nest. The bees need time, food and enough workers to draw new comb.':'Add ten frames for incoming nectar. More room eases crowding. A second super slows smaller colonies until they reach 24,500 workers.')+'</p><p>'+fmt(h.bees)+' workers · '+kg(total(h,'h'))+' honey</p>'+btn('fit:'+h.id+':'+fitting(h),carriedFor(h)?'Install carried box':'Install · 1 supply','gold',!canFitBox(h)||active>=0&&!work.canExpand())+btn('close','Cancel'))
+ panel(n===1?'Add a second deep':'Add a honey super','<div class="eyeline"><span>'+title(h)+'</span><span>'+supply()+'</span></div><div class="row"><img class="tiny" src="hive'+h.id%3+'.webp" alt=""><h3>'+n+(n===1?' box to ':' boxes to ')+(n+1)+' · '+(n+1)*10+' frames</h3></div><p>'+(carriedFor(h)&&G.usedBox?'Reuse '+boxTag(G.boxTag)+' with its ten original slots and existing wax. No supplies will be spent.':n===1?'Add ten frames of foundation above the brood nest. The bees need time, food and enough workers to draw new comb.':'Add ten frames for incoming nectar. More room eases crowding. A second super slows smaller colonies until they reach 24,500 workers.')+'</p><p>'+fmt(h.bees)+' workers · '+kg(total(h,'h'))+' honey</p>'+btn('fit:'+h.id+':'+fitting(h),carriedFor(h)?'Install carried box':'Install · 1 supply','gold',!canFitBox(h)||active>=0&&!work.canExpand())+btn('close','Cancel'))
 }
 function fitSuper(h,quote){
  if(!h||quote!==fitting(h))return

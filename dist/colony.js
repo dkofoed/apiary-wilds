@@ -229,6 +229,7 @@ function restoreMarks(game){
  if(game.carriedBox&&!game.boxFrames)game.boxFrames=foundationSet(game,game.carriedBox)
  const frames=game.hives.flatMap(h=>h.frames)
  if(game.boxFrames)frames.push(...game.boxFrames)
+ for(const box of game.shedBoxes||[])frames.push(...box.frames)
  if(game.carriedFrame)frames.push(game.carriedFrame)
  if(game.shedFrames)frames.push(...game.shedFrames)
  game.nextMark=Math.max(1,game.nextMark||1,...frames.map(f=>Number.isSafeInteger(f.mark)?f.mark+1:1))
@@ -237,6 +238,17 @@ function restoreMarks(game){
   if(!Number.isSafeInteger(f.mark)||f.mark<1||used.has(f.mark))f.mark=game.nextMark++
   used.add(f.mark);restoreBrood(f)
  }
+ // Box tags are independent of the frames. A frame may be replaced later.
+ const rack=game.shedBoxes||[],tags=new Set()
+ const known=game.hives.flatMap(h=>h.boxTags||[]).concat(game.boxTag,rack.map(b=>b.tag))
+ game.nextBox=Math.max(1,game.nextBox||1,...known.filter(Number.isSafeInteger).map(n=>n+1))
+ function claim(n){
+  if(!Number.isSafeInteger(n)||n<1||tags.has(n))n=game.nextBox++
+  tags.add(n);return n
+ }
+ for(const h of game.hives)h.boxTags=Array.from({length:boxCount(h)},(_,i)=>claim(h.boxTags?.[i]))
+ if(game.carriedBox)game.boxTag=claim(game.boxTag)
+ for(const b of rack)b.tag=claim(b.tag)
 }
 function frameMark(f){return '#'+String(f.mark).padStart(3,'0')}
 function prepareSeason(game){
@@ -588,34 +600,80 @@ function fitSpare(h,i,quote){
  memo(h,'Fitted '+frameMark(spare)+' in '+boxName(h,Math.floor(i/10)).toLowerCase()+', slot '+(i%10+1)+'. Carrying '+frameMark(f)+'.')
  return true
 }
+const boxTag=n=>'B'+String(n).padStart(2,'0')
 function carriedFor(h){
  return G.carriedBox===(boxCount(h)===1?'deep':'super')
 }
+function clearBox(){
+ delete G.carriedBox;delete G.boxFrames;delete G.boxTag;delete G.usedBox
+}
 function carryBox(kind){
  if(kind==='return'){
-  if(!['deep','super'].includes(G.carriedBox))return false
-  delete G.carriedBox;delete G.boxFrames;G.supplies++;return true
+  if(!G.carriedBox)return false
+  if(G.usedBox)(G.shedBoxes??=[]).push({tag:G.boxTag,kind:G.carriedBox,frames:G.boxFrames})
+  else G.supplies++
+  clearBox()
+  return true
  }
- if(G.carriedBox||G.carriedFrame||!['deep','super'].includes(kind)||G.supplies<1)return false
+ if(G.carriedBox||G.carriedFrame)return false
+ if(Number.isInteger(kind)){
+  const i=G.shedBoxes?.findIndex(b=>b.tag===kind)??-1
+  if(i<0)return false
+  const [box]=G.shedBoxes.splice(i,1)
+  G.carriedBox=box.kind;G.boxFrames=box.frames;G.boxTag=box.tag;G.usedBox=true
+  return true
+ }
+ if(!['deep','super'].includes(kind)||G.supplies<1)return false
  G.boxFrames=foundationSet(G,kind);stampFrames(G,G.boxFrames)
- G.supplies--;G.carriedBox=kind
+ G.supplies--;G.carriedBox=kind;G.boxTag=G.nextBox++
+ return true
+}
+function removalBlock(h){
+ if(boxCount(h)<2)return 'The bottom deep stays on the stand.'
+ if(G.carriedBox||G.carriedFrame)return 'Return your equipment to the shed first.'
+ if(!h.bees||combRestricted(h))return 'Keep this stack in place until the colony is healthy.'
+ for(const [j,f] of h.frames.slice(-10).entries()){
+  const slot='Slot '+(j+1)+' · '+frameMark(f)
+  if(f.id===h.queen||h.caged&&f.id===4||f.id===h.call?.frame)return slot+' holds the queen, her cage or queen cells.'
+  if(brood(f))return slot+' contains developing brood.'
+  if(f.h||f.n||f.p)return slot+' still holds food.'
+ }
+ return ''
+}
+function removalQuote(h){
+ return [h.id,h.boxTags.at(-1),...h.frames.slice(-10).map(f=>f.mark)].join('-')
+}
+function removeBox(h,quote){
+ if(!G.hives.includes(h)||removalBlock(h)||quote!==removalQuote(h))return false
+ const n=boxCount(h)
+ // Restoring recently removed space cannot be farmed for swarm relief.
+ h.maxBoxes=Math.max(h.maxBoxes||0,n)
+ G.carriedBox=n===2?'deep':'super'
+ G.boxTag=h.boxTags.pop();G.boxFrames=h.frames.splice(-10);G.usedBox=true
+ memo(h,'Removed empty '+boxTag(G.boxTag)+' with all ten frames.')
  return true
 }
 function canFitBox(h){
- return !!h.bees&&boxCount(h)<4&&(carriedFor(h)||G.supplies>0)
+ if(!h.bees||boxCount(h)>=4)return false
+ return carriedFor(h)?!G.usedBox||!combRestricted(h):G.supplies>0
 }
 function installSuper(h){
  if(!canFitBox(h))return false
- const base=h.frames.length
- const frames=carriedFor(h)?G.boxFrames:foundationSet(G,base===10?'deep':'super')
+ const base=h.frames.length,packed=carriedFor(h)
+ const frames=packed?G.boxFrames:foundationSet(G,base===10?'deep':'super')
  if(!frames||frames.length!==10)return false
- if(carriedFor(h)){delete G.carriedBox;delete G.boxFrames}
+ const tag=packed?G.boxTag:G.nextBox++
+ if(packed)clearBox()
  else G.supplies--
  stampFrames(G,frames)
  frames.forEach((f,i)=>{f.id=base+i;h.frames.push(f)})
- h.growth=Math.max(0,h.growth-21)
- const msg=base===10?'Added a second deep brood box.':'Added ten empty frames in a new honey super.'
+ h.boxTags.push(tag)
+ if(boxCount(h)>(h.maxBoxes||0)){
+  h.growth=Math.max(0,h.growth-21)
+  tally('expand')
+ }
+ const msg='Fitted '+boxTag(tag)+(base===10?' as a second deep brood box.':' as a honey super.')
  if(danger(h)==='congestion')resolve(h,msg)
  else memo(h,msg)
- tally('expand');record(h);return true
+ record(h);return true
 }

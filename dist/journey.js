@@ -23,7 +23,7 @@ function makeStock(type,id,r,name,stock){
  }else if(type==='package'){
   h.queenDue=G.day+1;h.caged=true;h.queenDay=G.day
  }
- stampFrames(G,h.frames)
+ stampFrames(G,h.frames);h.boxTags=[G.nextBox++]
  return h
 }
 function openStand(){
@@ -45,7 +45,7 @@ function installStock(type,fresh=false,seed=roll()){
  if(fresh){
   const previous=G
   G=activateYear({...startGame(seed),scene:previous.scene,light:previous.light,still:previous.still,music:previous.music,years:previous.years})
-  G.hives=[];G.nextMark=1;G.log=[];G.supplies=10
+  G.hives=[];G.nextMark=1;G.nextBox=1;G.log=[];G.supplies=10
  }else G.supplies-=prices[type]
  const id=openStand(),r=stream(G.seed,G.day,908+id+(G.tallies.installed||0)*17)
  const h=makeStock(type,id,r,newName(r),lineage(Math.floor(r()*lines.length),r))

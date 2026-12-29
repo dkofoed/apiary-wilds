@@ -23,7 +23,7 @@ const work=(()=>{
   if(!stingAt){stingAt=ms+1250;$('stingText').textContent='Defensive · Use smoke'}
   if(ms<stingAt)return
   stingAt=ms+1950;stingCount++;tally('stings')
-  $('stingText').textContent=stingCount+(stingCount===1?' sting':' stings')+' · Use smoke'
+  $('stingText').textContent=stingCount+(stingCount===1?' sting':' stings')+(G.smokerStored?' · Smoker at shed':' · Use smoke')
   const hit=$('stingHit'),i=stingCount
   hit.style.left=(i%2?13:80)+4*Math.sin(i)+'%'
   hit.style.top=27+(i*29)%44+'%'
@@ -32,7 +32,7 @@ const work=(()=>{
    $('stingEdge').animate([{opacity:.76},{opacity:.1}],{duration:980})
   }
   chime(195,.17)
-  if(stingCount===1)note(h.name+' · Stung during inspection. Smoke calms defensive guards.')
+  if(stingCount===1)note(h.name+(G.smokerStored?' · Stung. Collect the smoker at the shed.':' · Stung during inspection. Smoke calms defensive guards.'))
   save()
  }
  const density=()=>smoked>now()?.47:1+heat*.11
@@ -377,6 +377,8 @@ const work=(()=>{
  }
  function smoke(){
   if(!cam)return
+  if(G.smokerStored){say('Close the hive and choose Get smoker at the stand.');return}
+  if(!hive().bees)return
   smoked=fieldKit.smoke(hive());heat=0;save()
   cached=false;stingAt=0;$('stingAlert').hidden=true
   if(!G.still){
@@ -543,7 +545,7 @@ const work=(()=>{
   const h=hive(),f=frame(),k=top,opened=k<inner
   $('workHud').classList.toggle('holding',held)
   let b=(a,t,cls='soft',disabled=false,title='')=>btn('wk'+a,t,cls,disabled,title)
-  const hname=names[k],busy=$('workHud')
+  const hname=names[k]+(opened?' · '+boxTag(h.boxTags[k]):''),busy=$('workHud')
   busy.classList.toggle('busy',!!motion)
   const label=held?'<span class="rackName">'+hname+' · </span>'+frameMark(f)+' · Slot '+(pos%10+1)+' · Side '+(side?'B':'A'):hname
   const mood=smoked?'Calm':heat>=3?'Defensive':heat>=1?'Alert':'Quiet'
@@ -556,7 +558,7 @@ const work=(()=>{
    !opened?'Drag up to lift the cover. Drag sideways to orbit.':
    outer==null?'Lift a numbered frame and choose Hang frame to make space.':
    'Make space hangs frame '+(outer%10+1)+' for a gentler lift.'
-  const smoker=b('smoke','<img src="icon2.webp" alt="">Smoke','soft smoke',false,'Use smoker')
+  const smoker=G.smokerStored?b('smoke','Smoker at shed'):b('smoke','<img src="icon2.webp" alt="">Smoke','soft smoke',!h.bees,'Use smoker')
   const left=held?b('lens',icon('zoom')+'<span>Zoom</span>','soft '+(zoom?'on':''),false,'Magnifier')+b('flip',icon('flip')+' Flip')+b('swap','Swap'):smoker
   const right=held?b('lower','Return frame','gold'):b('lift',k===lid?'Lift lid':k===inner?'Lift inner cover':k>=2?'Lift super':'Lift upper box','gold',k===0)
   const restore=k<lid&&!held?b('restore',k===inner?'Replace lid':k===inner-1?'Replace cover':k>=1?'Replace super':'Replace upper box',k?'soft':'gold'):''
@@ -604,8 +606,30 @@ const work=(()=>{
    '<p>Replace '+frameMark(f)+' ('+drawnLabel(f)+') in slot '+(pos%10+1)+'. Carry the removed frame back to the shed.</p>'+
    btn('wkfit:'+spareQuote(h,pos),'Fit '+frameMark(spare)+' · Take '+frameMark(f),'gold'))
  }
+ function boxCheck(){
+  const h=hive(),tag=boxTag(h.boxTags.at(-1))
+  const reason=held||rest!=null?'Return all frames and close the gap first.':
+   top!==inner-1?'Lift both covers and leave the top box on the stack.':removalBlock(h)
+  panel('Remove '+tag+' · '+h.name,reason?'<p>'+reason+'</p>'+btn('close','Back to inspection','gold'):
+   '<p>Take the '+names[top].toLowerCase()+' and its ten empty frames off this stand. The bees stay with the colony. Bring the box to the shed or fit it on another hive.</p>'+
+   '<div class="boxMarks">'+h.frames.slice(-10).map(f=>'<span>'+frameMark(f)+'</span>').join('')+'</div>'+
+   btn('wkpack:'+removalQuote(h),'Lift and carry '+tag,'gold')+btn('close','Keep on hive'))
+ }
+ function packBox(quote){
+  const h=hive()
+  if(held||rest!=null||top!==inner-1||removalBlock(h)||quote!==removalQuote(h))return
+  closePop()
+  // Animate first. Until the lift completes the saved stack is intact.
+  layer(false,false,()=>{
+   if(!removeBox(h,quote)){layer(true);return}
+   arrange(h);cached=false;pos=top*10;save();ui()
+   say('Carrying '+boxTag(G.boxTag)+' · Close the hive to walk back')
+  })
+ }
  function action(a){
   if(!canvas||motion||hand)return
+  if(a==='box')return boxCheck()
+  if(a.startsWith('pack:'))return packBox(a.slice(5))
   if(a.startsWith('fit:')){
    if(!held||rest===pos||!fitSpare(hive(),pos,a.slice(4)))return
    closePop();save();refresh()

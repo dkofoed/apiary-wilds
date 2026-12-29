@@ -972,10 +972,10 @@ const walkMode=(()=>{
      textAt('focusName',hive.name)
      const log=$('beltJournal');if(log.dataset.act!=='journal'+selected)log.dataset.act='journal'+selected
      const seconds=Math.ceil((fieldKit.calmUntil(hive)-ms)/1000)
-     const install=G.carriedFrame||carriedFor(hive)&&hive.bees&&boxCount(hive)<4
+     const install=G.carriedFrame||carriedFor(hive)&&canFitBox(hive)
      $('kitFit').hidden=!install
      $('kitSmoke').disabled=!hive.bees
-     textAt('puffLabel',seconds>0?'Calm '+seconds+'s':'Smoke')
+     textAt('puffLabel',G.smokerStored?'Get smoker':seconds>0?'Calm '+seconds+'s':'Smoke')
      if(install)textAt('fitLabel',G.carriedFrame?'Find slot':G.carriedBox==='deep'?'Fit deep':'Fit super')
     }
    }

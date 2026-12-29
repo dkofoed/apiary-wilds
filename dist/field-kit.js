@@ -4,9 +4,10 @@ const fieldKit=(()=>{
  const label=kind=>kind==='deep'?'Brood deep':'Honey super'
  function cargoLabel(){
   const f=G.carriedFrame
-  return f?frameSize(f)+' '+frameMark(f):G.carriedBox?label(G.carriedBox):''
+  return f?frameSize(f)+' '+frameMark(f):G.carriedBox?label(G.carriedBox)+' '+boxTag(G.boxTag):''
  }
  function smoke(h){
+  if(G.smokerStored||!h.bees)return 0
   const until=performance.now()+30000
   smokes.set(h,{day:G.day,until});h.alarm=0
   return until
@@ -81,14 +82,29 @@ const fieldKit=(()=>{
    return pickButton('kit-route:'+h.id,'Walk to '+h.name,i>=0?details:'Unavailable · '+details,'hive'+h.id%3,i<0)
   }).join('')
  }
+ function smokerShelf(){
+  const stored=G.smokerStored
+  return '<div class="row smokerShelf"><img class="tiny" src="icon2.webp" alt=""><div><b>Smoker</b><br><small>'+(stored?'On the shelf':'In field kit')+'</small></div>'+
+   (stored?btn('kit-collect','Take smoker','gold'):btn('kit-stow','Stow smoker'))+'</div>'
+ }
+ function boxRack(){
+  if(!G.shedBoxes?.length)return ''
+  return '<h3>Stored boxes</h3>'+G.shedBoxes.map(b=>pickButton('kit-box:'+b.tag,'Take '+label(b.kind).toLowerCase()+' '+boxTag(b.tag),
+   '10 frames · '+drawnLabel({drawn:sum(b.frames.map(f=>f.drawn??1))/10})+' · No charge',b.kind==='deep'?'hive0':'hive2')).join('')
+ }
+ function boxed(){
+  const tag=boxTag(G.boxTag),frames=G.boxFrames
+  return '<h3>'+label(G.carriedBox)+' '+tag+'</h3><div class="boxMarks">'+frames.map(f=>'<span>'+frameMark(f)+'</span>').join('')+'</div>'+
+   (G.usedBox?btn('kit-store:'+G.boxTag,'Store '+tag+' on rack','gold'):btn('kit-store:'+G.boxTag,'Return box · Recover 1 supply'))+
+   '<p>Walk to a compatible stand to fit this box.</p>'+
+   G.hives.map(h=>btn('kit-route:'+h.id,'Walk to '+h.name+' · '+boxCount(h)+(boxCount(h)===1?' box':' boxes'),'soft',!carriedFor(h)||!canFitBox(h))).join('')
+ }
  function shed(){
   const held=G.carriedBox,f=G.carriedFrame
-  panel('Equipment shed','<div class="eyeline"><span>'+supply()+'</span><span>'+ (cargoLabel()?'Carrying · '+cargoLabel():'Hands free')+'</span></div>'+
+  panel('Equipment shed','<div class="eyeline"><span>'+supply()+'</span><span>'+ (cargoLabel()?'Carrying · '+cargoLabel() : 'Hands free')+'</span></div>'+smokerShelf()+
    (f?frameCard(f)+btn('kit-return:'+f.mark,G.frameReceipt===f.mark?'Return unused frame · Recover 1 supply':'Store '+frameMark(f)+' on rack','gold')+
     '<p>At the stand, choose Find slot or lift an empty frame and choose Swap. Bring the removed frame back here.</p>'+destinations():
-    held?'<p>Ten frames · '+frameMark(G.boxFrames[0])+' – '+frameMark(G.boxFrames[9])+'. Carry this box to a compatible colony. Return it unused for a refund.</p>'+
-    G.hives.map(h=>btn('kit-route:'+h.id,'Walk to '+h.name+' · '+boxCount(h)+(boxCount(h)===1?' box':' boxes'),'soft',!carriedFor(h)||!h.bees||boxCount(h)>=4)).join('')+
-    btn('kit-load:return','Return box · Recover 1 supply'):
+    held?boxed():boxRack()+
     '<h3>Boxes with ten foundation frames</h3>'+
     ['deep','super'].map(k=>pickButton('kit-load:'+k,label(k)+' · 1 supply',k==='deep'?'For a colony with one brood box':'For a colony with two or three boxes',k==='deep'?'hive0':'hive2',G.supplies<1)).join('')+frameRack())+
    '<div class="tabs">'+btn('moreStock','Add colony')+btn('orders','Honey orders')+'</div>'+btn('close','Leave shed','gold'))
@@ -111,9 +127,21 @@ const fieldKit=(()=>{
    case 'kit-advance':closePop();advance();break
    case 'kit-shed':walkMode.toShed();break
    case 'kit-route':walkMode.toStand(+value);break
+   case 'kit-stow':case 'kit-collect':{
+    const store=key==='kit-stow'
+    if(!walkMode.atShed()||!!G.smokerStored===store)break
+    G.smokerStored=store;save();shed()
+    break
+   }
+   case 'kit-box':case 'kit-store':{
+    if(!walkMode.atShed())break
+    const ok=key==='kit-store'?G.boxTag===+value&&carryBox('return'):carryBox(+value)
+    if(ok){save();chime(672,.21);shed()}
+    break
+   }
    case 'kit-load':case 'kit-take':case 'kit-spare':case 'kit-return':{
     if(!walkMode.atShed())break
-    const ok=key==='kit-load'?carryBox(value):key==='kit-return'?returnSpare(+value):takeSpare(key==='kit-take'?+value:value)
+    const ok=key==='kit-load'?value!=='return'&&carryBox(value):key==='kit-return'?returnSpare(+value):takeSpare(key==='kit-take'?+value:value)
     if(ok){save();chime(672,.21);shed()}
     break
    }
@@ -131,7 +159,8 @@ const fieldKit=(()=>{
     if(key==='kit-install'&&G.carriedFrame)findSlot(h)
     else if(key==='kit-install'&&carriedFor(h)&&boxCount(h)<4&&h.bees)offerSuper(h)
     if(key==='kit-smoke'&&h.bees){
-     smoke(h);save();walkMode.puff(id)
+     if(G.smokerStored)walkMode.toShed()
+     else{smoke(h);save();walkMode.puff(id)}
     }
     break
    }

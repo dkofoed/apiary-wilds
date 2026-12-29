@@ -93,3 +93,7 @@ Check both edges, orbit around the hanging frame and cancel a partial drag. Look
 ### Spare frames in v26
 
 The shed uses a small labelled comb in the inventory panel. Its proportions distinguish deep and super frames and the wax pattern shows the approximate extent of drawn comb. The percentage beside the mark is authoritative. Fitting a spare calls the same inspection refresh used after colony changes so the new mark and wax appear on the current face. Compare both sides, especially when a second frame is on the rest, and check the carrying label after reloading. The shed artwork adds no world geometry.
+
+### Tagged boxes in v27
+
+The open stack shows the permanent box tag beside its depth. The ten marks in the removal confirmation and shed follow slot order, including swaps. The inspection reuses the existing box lift. When it completes, rebuild the stack dimensions from the saved equipment and check that the new top tag agrees with the exposed bars. During an interrupted lift the old stack should remain intact. Check both super positions and the second deep. The shed uses the existing smoker artwork and a compact grid of top-bar labels.
