@@ -979,7 +979,7 @@ const walkMode=(()=>{
      if(install)textAt('fitLabel',G.carriedFrame?'Find slot':G.carriedBox==='deep'?'Fit deep':'Fit super')
     }
    }
-   textAt('telemetry',bee?base.name+'  ·  '+alt.toFixed(1)+' m up'+(pack.loads.length?'  ·  '+pack.loads.map(material).join(' + '):''):comp(yaw)+'  ·  '+calendarDay(G.day)+'  ·  '+weather(G.day).temp+'°C')
+   textAt('telemetry',bee?base.name+'  ·  '+alt.toFixed(1)+' m up'+(pack.loads.length?'  ·  '+pack.loads.map(material).join(' + '):''):comp(yaw)+'  ·  '+today()+'  ·  '+weather(G.day).temp+'°C')
    $('expGuide').hidden=selected!==null||shedHere||!goal||cruise||(nearby&&(!readyHere(goal)||goal.kind==='hive'))||(goal.kind==='ground'&&!autoWalk)
    if(goal){
     const ready=readyHere(goal),to=(bee?'Fly':'Walk')+' to '
@@ -1506,7 +1506,7 @@ const walkMode=(()=>{
    '<p>Choose Soar to climb above the canopy. Look down points the camera straight below you. Hold the arrows to adjust altitude. Switch to Bee eyes to see turquoise sparks for nectar and gold for pollen. Wind shows the direction the air is moving. Reserve estimates remaining energy after a direct flight home from the last sampled bloom. Sample flowers near the ground and return home to perform a waggle dance.</p>'+
    '<p>On foot, finish the forage trail for extra forage and a supply. Choose Pickup truck in Apiary to walk to the vehicle. Use it for fast travel and choose Visit at the destination. Jobs change every seven visits. Complete two for one keeper to unlock a queen line for the season. Fast travel home also returns the truck.</p>'+
    (bridge?'<p>Walk back toward the hives at Cedar Lake or use Fast travel home. If you have flowers to report, share their location before returning.</p>':'')+
-   '<p>At home, use Tools for the selected hive or Smoke to calm its entrance before inspection. Use Apiary to open your journal, advance five days or walk to the equipment shed.</p>'+
+   '<p>At home, use Tools for the selected hive or Smoke to calm its entrance before inspection. Use Apiary to open your journal, advance time or walk to the equipment shed.</p>'+
    '<p><b>Keyboard</b> · B for Apiary, J for the journal, WASD to move, Shift for speed, arrows to turn, R and F to rise and descend, V to change flight view, T to soar, Q to look down, E for the route action, M for the map, H for home and Esc to leave.</p>'+btn('close','Keep exploring','gold'))
  }
  function warm(){

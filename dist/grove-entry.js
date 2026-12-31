@@ -56,7 +56,7 @@ const grove=(()=>{
   el.hidden=false;el.classList.add("loading")
   el.innerHTML=`<div id="lakeView"><canvas id="lakeSky"></canvas><canvas id="lakeField"></canvas><canvas id="lakeAir"></canvas></div>
    <div class="lakeHeader">
-    <div class="lakeTitle glass"><img src="mark.svg" alt=""><div><b>${names[G.scene]}</b><small>${calendarDay(G.day)} · ${weather(G.day).temp}°C · ${G.hives.length} ${G.hives.length===1?'colony':'colonies'}</small></div></div>
+    <div class="lakeTitle glass"><img src="mark.svg" alt=""><div><b>${names[G.scene]}</b><small>${today()} · ${weather(G.day).temp}°C · ${G.hives.length} ${G.hives.length===1?'colony':'colonies'}</small></div></div>
     <div class="lakeBar"><span id="lakeSound"></span>${round('lakeOptions','settings','World settings')}${round('lakeExit','close','Return to beekeeper')}</div>
    </div>
    <div id="lakeWatch" class="glass" hidden>
@@ -105,7 +105,7 @@ const grove=(()=>{
    observe(i){show();scene.observe(i)},
    refresh(){
     const w=weather(G.day),count=G.hives.length
-    const status=calendarDay(G.day)+' · '+w.temp+'°C · '+count+(count===1?' colony':' colonies')
+    const status=today()+' · '+w.temp+'°C · '+count+(count===1?' colony':' colonies')
     const info=root().querySelector('.lakeTitle small')
     if(info.textContent!==status)info.textContent=status
     scene.resume(w.icon==='rain',dampGround(),w);scene.pause()

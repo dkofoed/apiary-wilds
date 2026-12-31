@@ -267,10 +267,10 @@ function prepareSeason(game){
  restoreMarks(game)
  Object.assign(game,{seasonVersion:5,supplies:3,completed:0,delivered:0,claims:[],dispatches:[],tallies:{},orders:shuffle(['tea','market','bakery'],r)})
 }
-function note(msg){G.log.unshift([G.day,msg])}
+function note(msg){G.log.unshift([eventDate(),msg])}
 function memo(h,msg){
  note(title(h)+' · '+msg)
- G.dispatches.unshift({day:G.day,i:h.id,msg})
+ G.dispatches.unshift({day:eventDate(),i:h.id,msg})
  G.dispatches.length=Math.min(12,G.dispatches.length)
 }
 function record(h){h.history[G.day-1]=stats(h)}
@@ -336,9 +336,17 @@ function youngBrood(h){return sum(h.frames.map(f=>sum(f.b.slice(0,5))))}
 function loseQueen(h){
  h.queen=null;h.queenDue=0;h.loss=G.day;h.sighted=false;h.growth=0
 }
-function calendarDay(day){
- return G.calendar?new Date(Date.UTC(2025,3,1+(day-1)*5)).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}):'day '+day
-}
+// Visit numbers remain the unit for existing prices, reports and history.
+// A fractional date is used only for display and dated journal entries.
+const visitDays=5,lastVisit=42,autumnDay=(lastVisit-1)*visitDays,yearDays=365
+const dateFormat=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'})
+const dateAt=offset=>dateFormat.format(Date.UTC(2025,3,1+offset))
+const calendarDay=day=>G.calendar?dateAt(Math.round((day-1)*visitDays)):'day '+day
+const daysToVisit=()=>G.day>=lastVisit?0:visitDays-(G.visitStep||0)
+const elapsedDays=()=>G.winter?autumnDay+G.winter.days:(G.day-1)*visitDays+(G.visitStep||0)
+const today=()=>G.calendar?dateAt(elapsedDays()):calendarDay(G.day)
+let advancingDate
+const eventDate=()=>advancingDate??(G.day+(G.visitStep||0)/visitDays)
 const rounds=days=>G.calendar?Math.ceil(days/5):days
 const severe=kind=>['bear','skunk','sac','chalk','wasps','raid','mites','loss','stores','dearth'].includes(kind)
 function deadout(h,why){
@@ -496,7 +504,7 @@ function evolve(h,w,step=0){
  const scoutP=p?Math.max(0,p-put(h,'p',p,pollenFrames,.085)):0
  const scoutN=n?Math.max(0,n-put(h,'n',n,edges,.3)):0
  if(h.scouted){
-  if(!step)h.scoutReturn={day:G.day,p:0,n:0,active:bonus('p')+bonus('n')>0}
+  if(!step||h.scoutReturn?.day!==G.day)h.scoutReturn={day:G.day,p:0,n:0,active:bonus('p')+bonus('n')>0}
   h.scoutReturn.p+=scoutP;h.scoutReturn.n+=scoutN
  }
  const pressure=(boxCount(h)===1?3.1:boxCount(h)===2?1.35:boxCount(h)===4?-1.3:0)+(h.bees-21000)/5700+young/19000+s[5]/25-3.5+(w.flow>1?.9:0)
@@ -508,15 +516,49 @@ function evolve(h,w,step=0){
  dailyCall(h,weather(G.day),r)
  record(h)
 }
-function nextDay(){
- if(G.day>=42)return
- const w=weather(G.day);G.day++
- if(G.calendar&&G.day%3===1){G.supplies+=2;note('Equipment delivery · +2 supplies.')}
- for(const h of shuffle(G.hives,stream(G.seed,G.day,38))){
-  const before=h.bees
-  for(let step=0;step<(G.calendar?5:1);step++)evolve(h,w,step)
-  if(G.calendar&&h.bees&&before<20000&&h.bees>=20000)memo(h,'20,000 workers · Check the brood nest for space.')
+// One tick for the entire yard. Use the original target visit and substep
+// for seeded draws, including when a save resumes between two visits.
+function calendarTick(){
+ if(G.winter)return winterTick()
+ if(G.day>=lastVisit)return false
+ const step=G.visitStep||0,visit=G.day+1,w=weather(G.day)
+ const finish=!G.calendar||step===visitDays-1
+ advancingDate=finish?visit:G.day+(step+1)/visitDays
+ G.day=visit
+ try{
+  if(!step&&G.calendar)G.visitWorkers=G.hives.map(h=>h.bees)
+  if(finish&&G.calendar&&visit%3===1){G.supplies+=2;note('Equipment delivery · +2 supplies.')}
+  for(const h of shuffle(G.hives,stream(G.seed,visit,38))){
+   evolve(h,w,step)
+   if(finish&&G.calendar&&G.visitWorkers[h.id]<20000&&h.bees>=20000)memo(h,'20,000 workers · Check the brood nest for space.')
+  }
+ }finally{
+  advancingDate=undefined
+  if(finish){delete G.visitStep;delete G.visitWorkers}
+  else{G.day--;G.visitStep=step+1}
  }
+ return true
+}
+function nextDay(){
+ if(G.winter||G.day>=lastVisit)return
+ const n=G.calendar?daysToVisit():1
+ for(let i=0;i<n;i++)calendarTick()
+}
+// A deliberate single visit can pass a deadline. Longer jumps always
+// stop on a new report, a deadline, a lost colony or a pending mite check.
+const fieldHold=()=>G.hives.some(h=>h.call?.due<=G.day||h.recheck&&h.bees)
+const visitSpan=()=>daysToVisit()+(daysToVisit()===1?' day':' days')
+function advanceField(days){
+ const start=elapsedDays()
+ if(G.winter||!Number.isInteger(days)||days<1||days>autumnDay)return 0
+ const fast=days>daysToVisit()
+ if(fast&&fieldHold())return 0
+ const seen=G.hives.map(h=>[h.call,h.recheck,!!h.bees])
+ for(let i=0;i<days&&calendarTick();i++){
+  if(fast&&G.hives.some((h,j)=>h.call!==seen[j][0]||h.call?.due<=G.day||
+   h.bees&&h.recheck&&!seen[j][1]||!h.bees&&seen[j][2]))break
+ }
+ return elapsedDays()-start
 }
 function ready(h){return h.bees>=12000&&total(h,'h')>=10&&h.mite<3&&h.queen!==null&&!severe(danger(h))}
 function canPick(h,f){return !!f&&!!h.bees&&!h.treat&&h.queen!==f.id&&!brood(f)&&f.h>=(f.id>=20?2:2.5)&&total(h,'h')-f.h>=5}

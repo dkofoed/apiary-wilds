@@ -97,3 +97,9 @@ The shed uses a small labelled comb in the inventory panel. Its proportions dist
 ### Tagged boxes in v27
 
 The open stack shows the permanent box tag beside its depth. The ten marks in the removal confirmation and shed follow slot order, including swaps. The inspection reuses the existing box lift. When it completes, rebuild the stack dimensions from the saved equipment and check that the new top tag agrees with the exposed bars. During an interrupted lift the old stack should remain intact. Check both super positions and the second deep. The shed uses the existing smoker artwork and a compact grid of top-bar labels.
+
+## Winter management view in v28
+
+The October 23 report closes field work only when the player selects **Begin winter**. The fixed, scrollable winter view draws a seeded SVG landscape once per entry. Its chart sums honey across aligned frame slots. Gold columns share the simulation’s reach mask. Feed above the cluster is included in the accessible figure and excluded from the comb bars. The animation loop skips scene drawing during winter. On reload, open the saved winter view directly. Start the following year from the April 1 report.
+
+Check a full yard with the affected hive below the fold. Warnings also appear beside the time controls. Verify a one-supply debit, disabled same-day repeat, a cold-to-mild transition and the spring choice after a reload. Check narrow touch layouts and keyboard focus after each redraw on target hardware.

@@ -1,0 +1,35 @@
+#winter{position:fixed;inset:0;overflow:auto;z-index:1000;background:radial-gradient(ellipse at top,#264655,#0a181d);color:#f8faf8;padding: max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(22px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));text-align:left;touch-action:pan-y;overscroll-behavior:contain}
+.winterWrap{max-width:1110px;margin:auto}
+#winter header{position:relative;isolation:isolate;overflow:hidden;background:#244555;border-radius:20px;min-height:clamp(157px,16vw,195px);display:flex;align-items:center;padding:24px}
+#winter .panorama,#winter header:after{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
+#winter header:after{content:"";background:linear-gradient(94deg,#102b3bef,transparent 68%);z-index:-1}
+#winter h2{font:700 clamp(32px,4vw,54px)/1 Condensed;margin:8px 0 12px;color:#fff}
+#winter small{display:block;font-size:13px;color:#b8d0dc;line-height:1.6}
+#winterDate small{font-weight:700;color:#ffe7b3;letter-spacing:.1em;text-transform:uppercase}
+.winGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,284px),1fr));gap:12px}
+#winter article{padding:19px;background:#192f39;border:var(--line);border-radius:16px}
+#winter p{font:400 14px/1.55 Inter,sans-serif;color:#d2e4ed;margin:10px 0 15px}
+#winter h3{font-size:17px;color:#a2e3cc;margin:12px 0 0}
+#winter h3.risk,#winter p b{color:var(--gold)}
+.winHead,.winBar,.winKeys{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.winBar{flex-wrap:wrap;margin:16px 0 8px}
+.winHead b{font-size:20px}
+.winGrid .winKeys{margin-top:16px}
+#winter button{flex:auto;cursor:pointer;padding:9px 15px;min-height:44px;margin:0;font:700 14px Inter,sans-serif;letter-spacing:normal;border:var(--line);border-radius:11px;color:white;background:#254651}
+#winter button.gold{color:#162427;background:var(--gold)}
+#winter button:disabled{opacity:.55;cursor:default}
+#winter button:focus-visible,#winter button:hover:enabled{outline:2px solid white;outline-offset:1px}
+#winter .stores{display:flex;height:36px;gap:4px}
+.stores i{flex:1;position:relative;background:#12242e;border-radius:4px 4px 0 0;border-bottom:2px solid #627d8a;overflow:hidden}
+.stores span{position:absolute;bottom:0;left:0;right:0;background:#627d8a;border-radius:4px 4px 0 0}
+.stores .near{border-color:#ffc250}
+.stores .near span{background:linear-gradient(#ffd97b,#db8c21)}
+@media(max-width:630px){
+ #winter .panorama{width:200%;left:-81%}
+ #winter header{padding:15px}
+ #winter header:after{background:linear-gradient(94deg,#102b3bf5,transparent 105%)}
+ #winter button{padding:8px 10px}
+ .winBar .winKeys{width:100%;flex-wrap:wrap}
+}
+#winter .lost{color:#d3bdaf}
+#winter .winNotice{padding:10px 14px;background:#433823;border-left:3px solid var(--gold);color:#ffe6aa;line-height:1.5}

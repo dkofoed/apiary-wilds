@@ -1,4 +1,4 @@
-// Equipment lives in the save. Smoke dissipates on a real-time clock and ends at the next visit.
+// Equipment lives in the save. Smoke dissipates on a real-time clock and ends when the day changes.
 const fieldKit=(()=>{
  const smokes=new WeakMap()
  const label=kind=>kind==='deep'?'Brood deep':'Honey super'
@@ -9,19 +9,19 @@ const fieldKit=(()=>{
  function smoke(h){
   if(G.smokerStored||!h.bees)return 0
   const until=performance.now()+30000
-  smokes.set(h,{day:G.day,until});h.alarm=0
+  smokes.set(h,{day:elapsedDays(),until});h.alarm=0
   return until
  }
  function calmUntil(h){
   const puff=smokes.get(h)
-  return puff?.day===G.day&&puff.until>performance.now()?puff.until:0
+  return puff?.day===elapsedDays()&&puff.until>performance.now()?puff.until:0
  }
  const link=(key,symbol,caption,detail='')=>btn(key,icon(symbol)+'<span><b>'+caption+'</b><small>'+detail+'</small></span>','kitLink')
  const grid=items=>'<div class="kitGrid">'+items.join('')+'</div>'
  function home(){
   const pending=calls().length+G.hives.filter(h=>!h.call&&h.recheck&&h.bees).length
   const w=weather(G.day),id=walkMode.focused??0
-  panel('Apiary', '<div class="kitSummary">'+icon(w.icon)+'<div><b>'+names[G.scene]+' · '+calendarDay(G.day)+'</b><small>'+w.temp+'°C · '+w.bloom+' · Visit '+G.day+' / 42</small></div></div>'+
+  panel('Apiary', '<div class="kitSummary">'+icon(w.icon)+'<div><b>'+names[G.scene]+' · '+today()+'</b><small>'+w.temp+'°C · '+w.bloom+' · Visit '+G.day+' / 42</small></div></div>'+
    grid([link('apiary','apiary','Colonies',G.hives.length+' stands'),
     link('mail','mail','Field reports',pending?pending+' pending':'All caught up'),
     link('journal'+id,'journal','Journal','History and notes'),
@@ -29,24 +29,29 @@ const fieldKit=(()=>{
     link('harvest','harvest','Harvest',kg(G.harvest)+' collected'),
     link('timeline','sun','Season','Timeline and forecast')])+
    btn('run-truck',icon('truck')+'Pickup truck · '+walkMode.truckDistance(),'truckShortcut')+
-   btn(G.day===42?'finale':'kit-confirm',G.day===42?'Season results':'Next visit · '+calendarDay(G.day+1)+' (+5 days)','gold')+
+   btn(G.day===42?'finale':'kit-confirm',G.day===42?'Season results':'Next visit · '+calendarDay(G.day+1)+' (+'+visitSpan()+')','gold')+
    '<div class="tabs">'+btn('kit-overview','Overview')+btn('close','Resume')+'</div>')
+ }
+ function speeds(){
+  return '<div class="tabs">'+btn('kit-day','Advance one day')+btn('kit-advance','+'+visitSpan(),'gold',daysToVisit()===1)+'</div>'+
+   btn('kit-skip','Next decision','soft',fieldHold())+
+   '<small>'+(fieldHold()?'Resolve reports due now or pending mite checks before skipping.':'Stops for reports, deadlines, mite checks and losses.')+'</small>'
  }
  function next(){
   const urgent=calls()
-  panel('Next visit',timeline()+'<p>Advance five days to '+calendarDay(G.day+1)+'. Your colonies will forage, raise brood and consume stores.</p>'+
+  panel('Next visit',timeline()+'<p>Advance '+visitSpan()+' to '+calendarDay(G.day+1)+'. Your colonies will forage, raise brood and consume stores.</p>'+
    (urgent.length?'<div class="dangerNote">'+urgent.map(h=>'<div>'+h.name+' · '+concern[danger(h)]+' · '+dueText(h)+'</div>').join('')+'</div>'+btn('mail','Review field reports'):'')+
-   btn('kit-advance','Advance five days','gold')+btn('close','Stay here'))
+   speeds()+btn('close','Stay here'))
  }
- function arrived(change){
+ function arrived(change,advanced){
   const w=weather(G.day)
-  panel(calendarDay(G.day)+' · Visit '+G.day,timeline()+'<p>'+w.desc+' · '+w.temp+'°C · '+w.bloom+'</p>'+
+  panel(today()+' · +'+advanced+(advanced===1?' day':' days'),timeline()+'<p>'+w.desc+' · '+w.temp+'°C · '+w.bloom+'</p>'+
    '<div class="row"><b>Honey change</b><b>'+(change>0?'+':'')+kg(change)+'</b></div>'+
    G.hives.map(h=>{
     const stored=forageRun.receipts(h)
     return '<div class="row"><span><b>'+h.name+'</b><br><small>'+fmt(h.bees)+' bees · '+stageOf(h)+'</small>'+
      (stored?'<br><small>'+stored+'</small>':'')+'</span>'+
-    (h.call?btn('case:'+h.id,'Report'):btn('journal'+h.id,'Journal'))+'</div>'}).join('')+btn('close','Back to the field','gold'))
+    (h.call?btn('case:'+h.id,'Report'):btn('journal'+h.id,'Journal'))+'</div>'}).join('')+speeds()+btn('close','Back to the field'))
  }
  function tools(id){
   const h=G.hives[id]
@@ -56,7 +61,7 @@ const fieldKit=(()=>{
   panel(h.name+' · Field kit','<div class="kitSummary"><img alt="" src="hive'+id%3+'.webp"><div><b>'+state+' · '+stageOf(h)+'</b><small>'+fmt(h.bees)+' workers · '+kg(total(h,'h'))+' honey</small></div></div>'+
    (h.call?btn('case:'+id,concern[danger(h)]+' · '+dueText(h),'gold'):'')+
    grid([link('inspect'+id,'apiary','Inspect','Open the hive'),link('tools'+id,'tools','Hive tools','Feed, boxes and care'),
-    link('journal'+id,'journal','Journal',h.visited===G.day?'Inspected today':'Colony history'),
+    link('journal'+id,'journal','Journal',h.visited===G.day?'Inspected this visit':'Colony history'),
     link('family:'+id,'fly','Genetics','Queen and workers')])+
    (h.bees?'<div class="row"><span><b>Varroa</b><br><small>'+miteLabel(h)+'</small></span>'+btn('sample','Take sample','soft',!!h.treat)+'</div>':'')+
    (h.bees&&boxCount(h)<4?equipment(h):'')+
@@ -124,6 +129,8 @@ const fieldKit=(()=>{
    case 'kit-home':home();break
    case 'kit-overview':closePop();walkMode.exit();break
    case 'kit-confirm':next();break
+   case 'kit-day':closePop();advance(1);break
+   case 'kit-skip':closePop();advance(autumnDay);break
    case 'kit-advance':closePop();advance();break
    case 'kit-shed':walkMode.toShed();break
    case 'kit-route':walkMode.toStand(+value);break

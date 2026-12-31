@@ -50,7 +50,7 @@ const forageRun=(()=>{
  }
  function receipts(h){
   const r=h.scoutReturn
-  if(r?.day!==G.day)return ''
+  if(r?.day!==G.day+(G.visitStep?1:0))return ''
   const grams=[],amount=v=>v<.001?'under 1':Math.round(v*1000)
   if(r.n>0)grams.push(amount(r.n)+' g nectar')
   if(r.p>0)grams.push(amount(r.p)+' g pollen')

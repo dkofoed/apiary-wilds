@@ -34,7 +34,7 @@ check:'<path d="M4 12l5 5L20 6"/>',book:'<path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 
 function icon(name){return '<svg aria-hidden="true" class="'+(['sun','rain','cloud'].includes(name)?'wx':'')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9">'+shapes[name]+'</svg>'}
 const btn=(a,txt,cls='soft',disabled=false,title='')=>'<button data-act="'+a+'" class="'+cls+'" '+(disabled?'disabled ':'')+(title?'title="'+title+'" aria-label="'+title+'"':'')+'>'+txt+'</button>'
 const round=(a,ic,title)=>btn(a,icon(ic),'round',false,title)
-function save(){if(G.harvest>=6&&G.hives.every(ready))G.winterStamp=true;try{localStorage.setItem(storeKey,JSON.stringify(G))}catch{say('Storage unavailable. Keep this tab open to play.')}}
+function save(){if(!G.winter&&G.harvest>=6&&G.hives.every(ready))G.winterStamp=true;try{localStorage.setItem(storeKey,JSON.stringify(G))}catch{say('Storage unavailable. Keep this tab open to play.')}}
 function say(message){let t=$('toast');t.textContent=message;t.className='show';clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.className='',2950)}
 function chime(f=525,d=.17){
  if(muted||!sound)return
@@ -53,17 +53,17 @@ function yard(){
  document.body.dataset.place=scenes[G.scene]
  $('land').className=w.icon==='rain'?'wet':G.day>28?'fall':''
  $('place').innerHTML=icon('mountains')+names[G.scene]+icon('down')
- $('sky').innerHTML='<span class="date">'+w.season+'<i></i>'+calendarDay(G.day)+'</span><span class="temperature">'+icon(w.icon)+w.temp+'°C</span>'
+ $('sky').innerHTML='<span class="date">'+w.season+'<i></i>'+today()+'</span><span class="temperature">'+icon(w.icon)+w.temp+'°C</span>'
  $('sky').title='Weather and forecast'
  controls()
  const rows=Math.ceil(G.hives.length/3)
  yardPage=Math.min(rows-1,yardPage)
  const group=G.hives.slice(3*yardPage,3*yardPage+3)
- $('seasonBar').innerHTML=btn('timeline','<span>'+calendarDay(1)+'</span><i><b style="width:'+G.day/42*100+'%"></b></i><strong>Visit '+G.day+' / 42</strong><i class="remaining"></i><span>Oct 23</span>','axis glass')+
+ $('seasonBar').innerHTML=btn('timeline','<span>'+calendarDay(1)+'</span><i><b style="width:'+elapsedDays()/autumnDay*100+'%"></b></i><strong>Visit '+G.day+' / 42</strong><i class="remaining"></i><span>Oct 23</span>','axis glass')+
  (rows>1?btn('row:'+(1-yardPage),'Row '+(yardPage+1)+' / 2  ⇄','glass switchRow'):'')
  $('hives').innerHTML=group.map((h,j)=>{const i=h.id;return '<button class="hive" style="--offset:'+(j-(group.length-1)/2)+'" data-act="inspect'+i+'" aria-label="Inspect Hive '+(i+1)+' · '+h.name+', '+(issue(h)||'Healthy')+'" data-colony="'+i+'">'+yardStack(h)+'<span class="tag stack'+boxCount(h)+'">'+(issue(h)?'<span class="signal warn">!</span>':'<span class="signal"></span>')+'<span>'+h.name+'<small>'+(h.bees?fmt(h.bees)+' bees':'Colony lost')+'</small></span></span></button>'}).join('')
  fieldDisplay()
- $('dock').innerHTML=['Grove','Apiary','Journal','Tools','Harvest'].map((n,k)=>btn(n.toLowerCase(),icon(n.toLowerCase())+(n==='Grove'?'Resume':n),'item'+(!k?' active':''))).join('')+'<span class="divider"></span>'+btn('day',icon('next')+(G.day<42?'+5 days':'Results'),'gold').replace('<button','<button id="advance"')
+ $('dock').innerHTML=['Grove','Apiary','Journal','Tools','Harvest'].map((n,k)=>btn(n.toLowerCase(),icon(n.toLowerCase())+(n==='Grove'?'Resume':n),'item'+(!k?' active':''))).join('')+'<span class="divider"></span>'+btn('day',icon('next')+(G.day<42?'+'+visitSpan():'Results'),'gold').replace('<button','<button id="advance"')
  document.querySelectorAll('.hive img').forEach(img=>img.onload=resize)
  resize()
 }
@@ -80,16 +80,18 @@ function panel(title,html,wide=false){
 }
 function goHome(){fieldSession.close();work.stop();active=-1;closePop();$('inspect').hidden=true;$('inspect').innerHTML='';if(grove.on)return grove.resume();if(walkMode.on)return walkMode.resume();$('yard').inert=false;yard()}
 function flash(){if(!G.still)$('yard').animate([{opacity:.48},{opacity:1}],{duration:650})}
-function advance(){
+function advance(days=daysToVisit()){
  if(G.day===42)return result()
  let before=sum(G.hives.map(h=>total(h,'h')))
- nextDay();if(calls().length)yardPage=Math.floor(calls()[0].id/3);save();yard();chime(784,.33)
+ const advanced=advanceField(days)
+ if(calls().length)yardPage=Math.floor(calls()[0].id/3)
+ save();yard();chime(784,.33)
  if(walkMode.on){
   if(G.day===42)return result()
   const change=sum(G.hives.map(h=>total(h,'h')))-before
-  return fieldKit.arrived(change)
+  return fieldKit.arrived(change,advanced)
  }
- if([15,29].includes(G.day))dayChange()
+ if(!G.visitStep&&[15,29].includes(G.day))dayChange()
  dailyNews(sum(G.hives.map(h=>total(h,'h')))-before)
  if(G.day===42)result()
 }
@@ -143,8 +145,9 @@ function overview(){
  colonyBook()
 }
 function result(){
+ if(G.winter)return closePop()
  const n=G.hives.filter(ready).length
- panel(n===G.hives.length&&G.harvest>=6?'A golden season':'Season report','<h3>'+n+' of '+G.hives.length+' colonies ready for winter</h3><p>Honey harvested · '+kg(G.harvest)+' of 6 kg</p><p>'+(G.tallies.split||0)+' splits · '+(G.tallies.stings||0)+' stings this season</p>'+G.hives.map((h,i)=>'<div class="row"><b>Hive '+(i+1)+'</b><span>'+(ready(h)?'Ready':!h.bees?'Lost · '+(h.reason||'No workers'):[severe(danger(h))?concern[danger(h)]:'',(h.bees<12000?'Too few adults':''),(h.queen===null?'No queen':''),(h.mite>=3?'High mites':''),(total(h,'h')<10?'Low stores':'')].filter(Boolean).join(' · '))+'</span></div>').join('')+seasonSummary()+'<p>Review the hives or begin another season.</p>'+btn('close','Review apiary')+btn('spring','Next spring','gold'))
+ panel(n===G.hives.length&&G.harvest>=6?'A golden season':'Season report','<h3>'+n+' of '+G.hives.length+' colonies ready for winter</h3><p>Honey harvested · '+kg(G.harvest)+' of 6 kg</p><p>'+(G.tallies.split||0)+' splits · '+(G.tallies.stings||0)+' stings this season</p>'+G.hives.map((h,i)=>'<div class="row"><b>Hive '+(i+1)+'</b><span>'+(ready(h)?'Ready':!h.bees?'Lost · '+(h.reason||'No workers'):[severe(danger(h))?concern[danger(h)]:'',(h.bees<12000?'Too few adults':''),(h.queen===null?'No queen':''),(h.mite>=3?'High mites':''),(total(h,'h')<10?'Low stores':'')].filter(Boolean).join(' · '))+'</span></div>').join('')+seasonSummary()+'<p>Check stores and finish any hive work. Starting winter closes the autumn yard. Save supplies for feed and insulation.</p>'+btn('close','Review apiary')+btn('winter-start','Begin winter','gold'))
 }
 function journal(i=0){
  let h=G.hives[i]
@@ -188,7 +191,7 @@ function reveal(){
  let h=G.hives[toolHive],v=(sampleCount/3).toFixed(1)
  if(h.check!==G.day)note('Hive '+(toolHive+1)+' · '+sampleCount+' mites in 300 bees ('+v+'%).')
  if(found===sampleCount&&sampleCount>0)G.counted=true;h.check=G.day;h.recheck=false;h.count=sampleCount;if(sampleCount<9&&danger(h)==='mites')resolve(h,'The sample came in below the limit.');save();if(active>=0)showFrame('');else yard()
- panel('Varroa result','<p>Hive '+(toolHive+1)+' · '+calendarDay(G.day)+'</p><h2 class="amber">'+v+'% · '+sampleCount+' mites / 300 bees</h2><p>'+(found===sampleCount?'You found every mite. ':'You marked '+found+' of '+sampleCount+'. ')+(sampleCount>=9?'This colony is above the game’s mite limit. Start care and check again in three turns.':'Below the game’s 3% limit. Check again as the colony grows.')+'</p>'+(sampleCount>=9?btn('treat','Start 3-turn mite care','gold'):'')+btn('close','Done'))
+ panel('Varroa result','<p>Hive '+(toolHive+1)+' · '+today()+'</p><h2 class="amber">'+v+'% · '+sampleCount+' mites / 300 bees</h2><p>'+(found===sampleCount?'You found every mite. ':'You marked '+found+' of '+sampleCount+'. ')+(sampleCount>=9?'This colony is above the game’s mite limit. Start care and check again in three turns.':'Below the game’s 3% limit. Check again as the colony grows.')+'</p>'+(sampleCount>=9?btn('treat','Start 3-turn mite care','gold'):'')+btn('close','Done'))
 }
 function harvest(){
  panel('Honey harvest','<div class="row"><img src="icon3.webp" class="tiny" alt=""><div class="grow"><h3>'+kg(G.harvest)+' collected</h3><small>Season goal · 6 kg</small></div>'+btn('orders','Orders')+'</div><p>Extract brood-free frames with 2 kg in the super or 2.5 kg in a deep. Leave at least 5 kg in each hive, and aim for 10 kg by winter.</p>'+G.hives.map((h,i)=>{
@@ -213,6 +216,8 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('click',e=>{
  const el=e.target.closest('[data-act]');if(!el||el.disabled)return
  let a=el.dataset.act,n=Number(a.slice(-1));chime(a==='mite'?850:480)
+ if(a.startsWith('winter-'))return winterAction(a)
+ if(G.winter&&!/^(spring|close|finale|heir:.+|confirmyear:.+)$/.test(a))return
  if(keeperRuns.action(a))return
  if(fieldKit.action(a))return
  if(grove.action(a))return
@@ -259,5 +264,7 @@ document.addEventListener('click',e=>{
 })
 
 
-yard();if(firstVisit)newYearMenu(true);else{save();grove.enter()}requestAnimationFrame(animate)
+if(G.winter)renderWinter()
+else{yard();if(firstVisit)newYearMenu(true);else{save();grove.enter()}}
+requestAnimationFrame(animate)
 addEventListener('load',()=>{if(window.requestIdleCallback)requestIdleCallback(walkMode.warm,{timeout:3000});else setTimeout(walkMode.warm,1200)})

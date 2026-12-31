@@ -73,7 +73,7 @@ function dayChange(){
  const s=weather(G.day)
  const plate=document.createElement('div')
  plate.className='slate'
- plate.innerHTML='<div>'+icon(s.icon)+'<span>'+s.season+' &nbsp; · &nbsp; '+names[G.scene]+'</span><h2>'+calendarDay(G.day)+'</h2></div>'
+ plate.innerHTML='<div>'+icon(s.icon)+'<span>'+s.season+' &nbsp; · &nbsp; '+names[G.scene]+'</span><h2>'+today()+'</h2></div>'
  if(!G.still){document.body.append(plate);setTimeout(()=>plate.remove(),1450)}
 }
 function stamps(){

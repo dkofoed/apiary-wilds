@@ -37,7 +37,7 @@ function fieldDisplay(){
 }
 let updateTimer
 function dailyNews(honey){
- const el=$('news'),w=weather(G.day),reports=calls(),today=G.dispatches.find(a=>a.day===G.day&&!a.msg.includes('Respond by'))
+ const el=$('news'),w=weather(G.day),reports=calls(),today=G.dispatches.find(a=>a.day===eventDate()&&!a.msg.includes('Respond by'))
  const urgent=reports[0]
  clearTimeout(updateTimer)
  el.innerHTML=btn(urgent?'case:'+urgent.id:'mail','<b>'+w.bloom+' &nbsp; · &nbsp; '+(honey>=0?'+':'')+kg(honey)+'</b><span>'+(urgent?urgent.name+' · '+concern[danger(urgent)]+' · '+dueText(urgent):today?G.hives[today.i].name+' · '+today.msg:'All quiet today')+'</span>','glass')
@@ -46,7 +46,7 @@ function dailyNews(honey){
 function fieldPost(){
  const pending=calls()
  const recheck=G.hives.filter(h=>h.recheck&&!h.call&&h.bees)
- panel('Field reports','<div class="eyeline"><span>'+calendarDay(G.day)+' · '+weather(G.day).bloom+'</span><span>'+supply()+'</span></div>'+
+ panel('Field reports','<div class="eyeline"><span>'+today()+' · '+weather(G.day).bloom+'</span><span>'+supply()+'</span></div>'+
  (pending.length||recheck.length?'':'<p>All quiet today. Check the forecast, inspect a colony or fill a honey order before the next visit.</p>')+
  pending.map(h=>pickButton('case:'+h.id,title(h)+' · '+concern[danger(h)],dueText(h)+' · '+cases[danger(h)][1],'case'+cases[danger(h)][0])).join('')+
  recheck.map(h=>pickButton('tools'+h.id,title(h),'Care complete · Recheck mites','case2')).join('')+
@@ -57,7 +57,7 @@ function showOrders(){
  panel('Honey orders','<div class="row"><img class="tiny" alt="" src="jar.webp"><div class="grow"><h3>'+kg(pantry())+' available</h3><small>'+kg(G.delivered)+' delivered · '+supply()+'</small></div></div>'+
  G.orders.map((k,i)=>{
   const [name,desc,amt]=orders[k],due=14*(i+1),filled=G.claims.includes(k)
-  return '<section class="order"><div class="eyeline"><span>'+kg(amt)+'</span><span>'+(filled?'Delivered ✓':G.day<=due?'+2 supplies by '+calendarDay(due):'+1 supply')+'</span></div><h3>'+name+'</h3><p>'+desc+'</p>'+(filled?'':btn('send:'+k,pantry()>=amt?'Deliver '+kg(amt):kg(amt-pantry())+' to go','gold',pantry()<amt))+'</section>'
+  return '<section class="order"><div class="eyeline"><span>'+kg(amt)+'</span><span>'+(filled?'Delivered ✓':eventDate()<=due?'+2 supplies by '+calendarDay(due):'+1 supply')+'</span></div><h3>'+name+'</h3><p>'+desc+'</p>'+(filled?'':btn('send:'+k,pantry()>=amt?'Deliver '+kg(amt):kg(amt-pantry())+' to go','gold',pantry()<amt))+'</section>'
  }).join('')+'<small>All orders pay one supply, plus a bonus for on-time delivery. Delivered honey counts toward your season total.</small>'+(active<0?btn('mail','Field reports'):btn('close','Back to hive')))
 }
 function accessHive(h){
@@ -83,7 +83,7 @@ function profile(h){
  '<div class="eyeline"><span>Queen traits</span><span>'+['Quiet','Alert','Defensive'][tone(h)<.7?0:tone(h)<1.45?1:2]+' workers</span></div>'+geneBars(q,change?h.workers:null)+
  '<small>'+(change?'Dark ticks show the living workers. Daughters start emerging 21 days after laying begins. ':'')+'Scores are individual game traits, not fixed breed ratings.</small>'+
  '<div class="row"><b>Swarm pressure</b><b>'+Math.round(h.growth)+'%</b></div>'+
- (G.day>h.born?'<span>Last five days · '+fmt(h.activity)+' eggs laid · '+kg(h.lastFlight)+' nectar collected</span>':'')+(effects.length?'<small>'+effects.join(' · ')+'</small>':'')+
+ (G.day>h.born||G.visitStep?'<span>Since last visit · '+fmt(h.activity)+' eggs laid · '+kg(h.lastFlight)+' nectar collected</span>':'')+(effects.length?'<small>'+effects.join(' · ')+'</small>':'')+
  '<div class="tabs">'+btn('tools'+h.id,'Hive tools')+(h.call?btn('case:'+h.id,'Report','gold'):active<0?btn('inspect'+h.id,'Inspect','gold'):btn('close','Back to hive','gold'))+'</div>')
 }
 function candidates(h){
@@ -221,7 +221,7 @@ function trade(h,f,x,quote){
 }
 function deliver(key){
  if(!orders[key]||G.claims.includes(key)||pantry()<orders[key][2])return
- const bonus=G.day<=(G.orders.indexOf(key)+1)*14?2:1
+ const bonus=eventDate()<=(G.orders.indexOf(key)+1)*14?2:1
  G.claims.push(key);G.supplies+=bonus;G.delivered+=orders[key][2];note('Filled the order for '+orders[key][0]+' · +'+bonus+' supplies.');save();fieldDisplay();showOrders()
  chime(880,.45)
 }
@@ -254,19 +254,22 @@ function fieldAction(action){
 }
 
 
+const breeder=h=>h.bees>0&&h.queen!==null
 function chooseLine(){
- const options=G.hives.filter(ready)
- panel('Next spring','<div class="banner"><img src="case1.webp" alt=""><span>Carry a line forward</span></div><p>Choose a winter-ready queen. Her daughter will lead the first colony next spring, alongside two new families.</p>'+
+ if(!G.winter||G.winter.days!==winterLength)return
+ const options=G.hives.filter(breeder)
+ panel('Next spring','<div class="banner"><img src="case1.webp" alt=""><span>Carry a line forward</span></div><p>Choose a queen that survived winter. Her daughter will lead the first colony next spring, alongside two new families.</p>'+
  options.map(h=>pickButton('heir:'+h.id,h.name+' · '+stockLabel(h.stock),'Laying '+h.stock.genes[0]+' · Forage '+h.stock.genes[1]+' · Hygiene '+h.stock.genes[4],'hive'+h.id%3)).join('')+
- (!options.length?'<p>No colonies met the winter goals. Begin with a fresh set of queens.</p>':'')+
- btn('heir:fresh','Three new families')+btn('finale','Season report','reset'))
+ (!options.length?'<p>No laying queens survived. Begin with a fresh set of queens.</p>':'')+
+ btn('heir:fresh','Three new families')+btn('finale','Back to winter results','reset'))
 }
 function nextSpring(choice){
  const parent=G.hives[choice]
- if(G.day!==42||(parent&&!ready(parent)))return
+ if(G.winter?.days!==winterLength||choice!=='fresh'&&(!parent||!breeder(parent)))return
+ $('winter').hidden=true;$('winter').replaceChildren();$('yard').inert=false
  if(walkMode.on)walkMode.exit()
  const log=G.years||[]
- log.push({kg:G.harvest,n:G.hives.filter(ready).length,orders:G.claims.length,calls:G.completed,heir:parent?stockLabel(parent.stock):null})
+ log.push({kg:G.harvest,n:G.winter.ready,survived:G.hives.filter(h=>h.bees).length,orders:G.claims.length,calls:G.completed,heir:parent?stockLabel(parent.stock):null})
  G=activateYear({...startGame(roll(),parent?.stock),scene:G.scene,still:G.still,music:G.music,light:G.light,years:log});yardPage=0
  const focus=G.hives.find(h=>h.call)
  toolHive=focus.id;save();goHome();flash()
@@ -274,10 +277,10 @@ function nextSpring(choice){
 }
 function almanac(){
  const years=G.years||[]
- panel('Season records','<div class="eyeline"><span>Year '+(1+years.length)+'</span><span>'+calendarDay(G.day)+' · '+G.day+'/42</span></div>'+
+ panel('Season records','<div class="eyeline"><span>Year '+(1+years.length)+'</span><span>'+today()+' · '+G.day+'/42</span></div>'+
  '<h3>'+kg(G.harvest)+' harvested this year</h3>'+seasonSummary()+
- (years.length?'<p>Best harvest · '+kg(Math.max(...years.map(y=>y.kg)))+'</p>':'<p>Finish the last visit to choose a winter-ready colony as a breeder for next spring. Each new year brings different weather, blooms and neighbours.</p>')+
- years.map((y,i)=>'<section class="order"><h3>Year '+(i+1)+' · '+kg(y.kg)+'</h3><span>'+y.n+' ready for winter · '+y.orders+' orders · '+y.calls+' calls resolved</span><small>'+(y.heir?'Breeder · '+y.heir:'New bloodlines')+'</small></section>').reverse().join('')+btn('journal0','Journal'))
+ (years.length?'<p>Best harvest · '+kg(Math.max(...years.map(y=>y.kg)))+'</p>':'<p>Finish winter to choose a surviving colony as a breeder for next spring. Each new year brings different weather, blooms and neighbours.</p>')+
+ years.map((y,i)=>'<section class="order"><h3>Year '+(i+1)+' · '+kg(y.kg)+'</h3><span>'+y.n+' ready for winter · '+(y.survived==null?'':y.survived+' survived · ')+y.orders+' orders · '+y.calls+' calls resolved</span><small>'+(y.heir?'Breeder · '+y.heir:'New bloodlines')+'</small></section>').reverse().join('')+btn('journal0','Journal'))
 }
 
 

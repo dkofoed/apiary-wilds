@@ -98,7 +98,7 @@ function makeSplit(h){
 let yardPage=0,installer=null
 function timeline(){
  const stage=G.day<8?'Spring build-up':G.day<15?'Swarm season':G.day<25?'Main flow':G.day<31?'Late summer':'Winter preparation'
- return '<div class="seasonline"><div><b>'+calendarDay(G.day)+'</b><strong>'+stage+'</strong><small>Visit '+G.day+' / 42</small></div><div class="rail"><i style="width:'+G.day/42*100+'%"></i></div><div class="months">'+['Apr','May','Jun','Jul','Aug','Sep','Oct'].map(x=>'<span>'+x+'</span>').join('')+'</div></div>'
+ return '<div class="seasonline"><div><b>'+today()+'</b><strong>'+stage+'</strong><small>Day '+(elapsedDays()+1)+' / 365</small></div><div class="rail"><i style="width:'+elapsedDays()/autumnDay*100+'%"></i></div><div class="months">'+['Apr','May','Jun','Jul','Aug','Sep','Oct'].map(x=>'<span>'+x+'</span>').join('')+'</div></div>'
 }
 function stageOf(h){
  if(!h.bees)return 'Colony lost'
@@ -115,11 +115,11 @@ function calendarPanel(){
  const upcoming=G.day<42?'Next visit · '+calendarDay(G.day+1):'Final visit'
  panel('Season timeline',timeline()+'<small>'+weather(G.day).bloom+' · '+upcoming+'</small>'+
  G.hives.map(h=>pickButton('tools'+h.id,h.name+' · '+stageOf(h),fmt(h.bees)+' adults · '+fmt(total(h,'b'))+' brood · '+kg(total(h,'h'))+' honey','hive'+h.id%3)).join('')+
- '<p>Each turn simulates five days. Workers take 21 days to emerge. Check stores and look for queen cells before adding boxes or making a split.</p>'+
+ '<p>Step one day at a time or advance to the next visit. Winter begins Oct 23 and lasts until Apr 1. Workers take 21 days to emerge. Check stores and look for queen cells before adding boxes or making a split.</p>'+
  btn('journal0','Population history')+btn('forecast','Weather outlook'))
 }
 function newYearMenu(first=false){
- panel(first?'Start your season':'Start a new season', '<div class="seasonIntro"><b>April to October</b><span>42 visits · 5 days per turn</span></div>'+
+ panel(first?'Start your season':'Start a new season', '<div class="seasonIntro"><b>April to April</b><span>42 field visits · 160 winter days</span></div>'+
  (!first?'<p>Starting a new season replaces this year’s progress when you finish installation or confirm an established yard.</p>':'')+
  stockChoices(true)+pickButton('legacy','Established apiary','Three working colonies with brood, stores and different needs.','hive2')+
  (first?'':btn('close','Keep current season')))
